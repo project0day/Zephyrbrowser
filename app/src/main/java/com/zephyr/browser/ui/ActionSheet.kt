@@ -47,7 +47,9 @@ class ActionSheet(private val ctx: Context) {
     private class Item(
         val icon: Int, val iconDrawable: Drawable?, val label: CharSequence,
         val sub: CharSequence?, val danger: Boolean, val accent: Boolean,
-        val app: Boolean, val action: () -> Unit
+        val app: Boolean, val action: () -> Unit,
+        /** v1.9.23: a switch row (non-null) — it flips in place, the sheet stays. */
+        val checked: Boolean? = null, val onToggle: ((Boolean) -> Unit)? = null
     )
 
     private class Group(val title: CharSequence?) { val items = mutableListOf<Item>() }
@@ -89,6 +91,12 @@ class ActionSheet(private val ctx: Context) {
         icon: Int, label: CharSequence, sub: CharSequence? = null,
         danger: Boolean = false, accent: Boolean = false, action: () -> Unit
     ) { current().items += Item(icon, null, label, sub, danger, accent, false, action) }
+
+    /** v1.9.23: a row with a switch; flipping it does not close the sheet. */
+    fun toggle(icon: Int, label: CharSequence, checked: Boolean, sub: CharSequence? = null,
+               onChange: (Boolean) -> Unit) {
+        current().items += Item(icon, null, label, sub, false, false, false, {}, checked, onChange)
+    }
 
     /** A row for another app: its own icon, untinted. */
     fun appItem(icon: Drawable?, label: CharSequence, action: () -> Unit) {
@@ -277,7 +285,7 @@ class ActionSheet(private val ctx: Context) {
             g.items.forEachIndexed { i, it ->
                 if (i > 0) card.addView(View(ctx).apply { setBackgroundColor(ThemePalette.onColor(cardBg, 0.07f)) },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(62) })
-                card.addView(row(it, accent, danger, onBg, onBgSoft) { run(it.action) })
+                card.addView(row(it, accent, danger, onBg, onBgSoft) { if (it.checked == null) run(it.action) })
             }
             col.addView(card, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
@@ -356,6 +364,17 @@ class ActionSheet(private val ctx: Context) {
             ellipsize = TextUtils.TruncateAt.MIDDLE
         })
         r.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (it.checked != null) {
+            val sw = com.google.android.material.materialswitch.MaterialSwitch(ctx).apply {
+                isChecked = it.checked
+                contentDescription = it.label
+                setOnCheckedChangeListener { _, on -> it.onToggle?.invoke(on) }
+            }
+            r.addView(sw, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+            // the whole row flips the switch
+            r.setOnClickListener { sw.toggle() }
+        }
         return r
     }
 

@@ -269,6 +269,7 @@ object BackupManager {
         put("homeTileSize", Prefs.homeTileSize)
         put("homeGridColumns", Prefs.homeGridColumns)
         put("homeToolsColumns", Prefs.homeToolsColumns)
+        put("homeFeedCount", Prefs.homeFeedCount)
         put("homeToolsRound", Prefs.homeToolsRound)
         put("homeToolsPlateRound", Prefs.homeToolsPlateRound)
         put("homeCardsBig", Prefs.homeCardsBig)
@@ -455,6 +456,7 @@ object BackupManager {
         try { if (s.has("homeTileSize")) Prefs.setHomeTileSize(s.getInt("homeTileSize")) } catch (_: Exception) {}
         try { if (s.has("homeGridColumns")) Prefs.setHomeGridColumns(s.getInt("homeGridColumns")) } catch (_: Exception) {}
         try { if (s.has("homeToolsColumns")) Prefs.setHomeToolsColumns(s.getInt("homeToolsColumns")) } catch (_: Exception) {}
+        try { if (s.has("homeFeedCount")) Prefs.setHomeFeedCount(s.getInt("homeFeedCount")) } catch (_: Exception) {}
         try { if (s.has("homeToolsRound")) Prefs.setHomeToolsRound(s.getBoolean("homeToolsRound")) } catch (_: Exception) {}
         try { if (s.has("homeToolsPlateRound")) Prefs.setHomeToolsPlateRound(s.getBoolean("homeToolsPlateRound")) } catch (_: Exception) {}
         try { if (s.has("homeCardsBig")) Prefs.setHomeCardsBig(s.getBoolean("homeCardsBig")) } catch (_: Exception) {}

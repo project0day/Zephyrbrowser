@@ -25,6 +25,9 @@ object PendingOpen {
     @Volatile var url: String? = null
     @Volatile var newTab: Boolean = true
     @Volatile var at: Long = 0L
+    /** v1.9.23: the panel the URL was opened from ("history" / "bookmarks"), or
+     *  null — Back from that page shows the panel again (Prefs.backToPanel). */
+    @Volatile var source: String? = null
 
     /** v1.7.21: set by MainActivity in onCreate, cleared in onDestroy. The
      *  lambda returns true when it applied the URL (the caller then sends a
@@ -34,9 +37,10 @@ object PendingOpen {
 
     private const val FRESH_MS = 8000L
 
-    fun put(url: String, newTab: Boolean) {
+    fun put(url: String, newTab: Boolean, source: String? = null) {
         this.url = url
         this.newTab = newTab
+        this.source = source
         this.at = android.os.SystemClock.uptimeMillis()
     }
 

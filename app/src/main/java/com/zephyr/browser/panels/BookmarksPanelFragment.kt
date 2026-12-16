@@ -384,7 +384,7 @@ class BookmarksPanelFragment : Fragment() {
      */
     private fun openInNewTab(url: String) {
         val ctx = context ?: return
-        com.zephyr.browser.PendingOpen.put(url, true)
+        com.zephyr.browser.PendingOpen.put(url, true, "bookmarks")
         val delivered = com.zephyr.browser.PendingOpen.deliver(url, true)
         startActivity(Intent(ctx, MainActivity::class.java).apply {
             if (!delivered) {
@@ -416,7 +416,7 @@ class BookmarksPanelFragment : Fragment() {
                 1 -> openInNewTab(b.url)
                 2 -> {
                     val ctx2 = context ?: return@setOnMenuItemClickListener true
-                    com.zephyr.browser.PendingOpen.put(b.url, false)
+                    com.zephyr.browser.PendingOpen.put(b.url, false, "bookmarks")
                     // v1.7.21: same in-process-first delivery as openInNewTab()
                     val delivered = com.zephyr.browser.PendingOpen.deliver(b.url, false)
                     startActivity(Intent(ctx2, MainActivity::class.java).apply {

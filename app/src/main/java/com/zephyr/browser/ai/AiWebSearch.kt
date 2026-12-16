@@ -110,7 +110,7 @@ object AiWebSearch {
                 readTimeout = 15000
                 setRequestProperty("User-Agent", UA)
                 setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
-                setRequestProperty("Accept-Language", "ru,en;q=0.8")
+                setRequestProperty("Accept-Language", com.zephyr.browser.AppLanguage.acceptLanguage())
                 setRequestProperty("Accept-Encoding", "gzip")
             }
             if (conn.responseCode !in 200..299) return null

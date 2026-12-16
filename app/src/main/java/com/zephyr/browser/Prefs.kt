@@ -34,6 +34,7 @@ object Prefs {
         val homeTileSize = intPreferencesKey("home_tile_size")          // 0 small 1 medium 2 large
         val homeGridColumns = intPreferencesKey("home_grid_columns")    // 4 | 5 | 6
         val homeToolsColumns = intPreferencesKey("home_tools_columns")  // 1..10
+        val homeFeedCount = intPreferencesKey("home_feed_count")        // FEED_COUNT_MIN..MAX
         val homeToolsRound = booleanPreferencesKey("home_tools_round")
         val homeToolsPlateRound = booleanPreferencesKey("home_tools_plate_round")
         val payAutofill = booleanPreferencesKey("pay_autofill")
@@ -141,6 +142,7 @@ object Prefs {
         val ytLightPrune = booleanPreferencesKey("yt_light_prune")
         val tabsOpenAtCurrent = booleanPreferencesKey("tabs_open_at_current")
         val backToApp = booleanPreferencesKey("back_to_app")
+        val backToPanel = booleanPreferencesKey("back_to_panel")
         val aiFlatAnswers = booleanPreferencesKey("ai_flat_answers")
         val menuSmart = booleanPreferencesKey("menu_smart")
         val customTabs = booleanPreferencesKey("custom_tabs")
@@ -278,6 +280,8 @@ object Prefs {
     var homeGridColumns: Int = 4; private set
     /** v1.9.23: tools on the home screen — tiles per row, and round icons (else rounded squares). */
     var homeToolsColumns: Int = 4; private set
+    /** v1.9.23: cards in the home «Recent» and «Bookmarks» rows (was a fixed 10). */
+    var homeFeedCount: Int = FEED_COUNT_DEFAULT; private set
     var homeToolsRound: Boolean = true; private set
     /** v1.9.23: the translucent plate behind each tool — a circle (else the rounded card). */
     var homeToolsPlateRound: Boolean = false; private set
@@ -379,6 +383,7 @@ object Prefs {
     var menuUsage: String = ""; private set            // v1.9.23: "id:count,…" — how often each menu action runs
     var aiFlatAnswers: Boolean = true; private set     // v1.9.23: assistant answers as plain text on the panel, no bubble
     var aiTypewriter: Boolean = true; private set      // v1.9.23: a streamed answer is typed in at a steady pace
+    var backToPanel: Boolean = true; private set       // v1.9.23: Back from a page opened in History / Bookmarks shows that panel again
     var backToApp: Boolean = true; private set         // v1.9.23: Back from a link's first page returns to the app that sent it
     var tabsOpenAtCurrent: Boolean = true; private set // v1.9.23: tab switcher opens scrolled to the current tab
     var colorSheet: Boolean = true; private set        // v1.9.23: palette/spectrum/HEX sheet for every colour choice
@@ -513,6 +518,7 @@ object Prefs {
             homeTileSize = p[K.homeTileSize] ?: 1
             homeGridColumns = p[K.homeGridColumns] ?: 4
             homeToolsColumns = (p[K.homeToolsColumns] ?: 4).coerceIn(TOOLS_COLUMNS_MIN, TOOLS_COLUMNS_MAX)
+            homeFeedCount = (p[K.homeFeedCount] ?: FEED_COUNT_DEFAULT).coerceIn(FEED_COUNT_MIN, FEED_COUNT_MAX)
             homeToolsRound = p[K.homeToolsRound] ?: true
             homeToolsPlateRound = p[K.homeToolsPlateRound] ?: false
             payAutofill = p[K.payAutofill] ?: true
@@ -642,6 +648,7 @@ object Prefs {
             ytLightPrune = p[K.ytLightPrune] ?: true
             tabsOpenAtCurrent = p[K.tabsOpenAtCurrent] ?: true
             backToApp = p[K.backToApp] ?: true
+            backToPanel = p[K.backToPanel] ?: true
             aiFlatAnswers = p[K.aiFlatAnswers] ?: true
             menuSmart = p[K.menuSmart] ?: false
             customTabs = p[K.customTabs] ?: true
@@ -953,6 +960,12 @@ object Prefs {
     fun setHomeToolsColumns(cols: Int) {
         val c = cols.coerceIn(TOOLS_COLUMNS_MIN, TOOLS_COLUMNS_MAX); homeToolsColumns = c; mutate(K.homeToolsColumns, c)
     }
+    fun setHomeFeedCount(n: Int) {
+        val c = n.coerceIn(FEED_COUNT_MIN, FEED_COUNT_MAX); homeFeedCount = c; mutate(K.homeFeedCount, c)
+    }
+    const val FEED_COUNT_MIN = 5
+    const val FEED_COUNT_MAX = 100
+    const val FEED_COUNT_DEFAULT = 30
     const val TOOLS_COLUMNS_MIN = 1
     const val TOOLS_COLUMNS_MAX = 10
     fun setHomeToolsRound(on: Boolean) { homeToolsRound = on; mutate(K.homeToolsRound, on) }
@@ -1013,6 +1026,7 @@ object Prefs {
     fun setYtLightPrune(on: Boolean) { ytLightPrune = on; mutate(K.ytLightPrune, on) }
     fun setTabsOpenAtCurrent(on: Boolean) { tabsOpenAtCurrent = on; mutate(K.tabsOpenAtCurrent, on) }
     fun setBackToApp(on: Boolean) { backToApp = on; mutate(K.backToApp, on) }
+    fun setBackToPanel(on: Boolean) { backToPanel = on; mutate(K.backToPanel, on) }
     fun setWebDebug(on: Boolean) {
         webDebug = on; mutate(K.webDebug, on)
         try { android.webkit.WebView.setWebContentsDebuggingEnabled(on) } catch (_: Throwable) {}

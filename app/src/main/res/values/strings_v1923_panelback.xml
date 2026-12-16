@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_panel">Back returns to History and Bookmarks</string>
+    <string name="set_back_to_panel_sum">A page opened from History or Bookmarks goes back to that list, as in Chrome</string>
+    <string name="set_home_feed_count">Cards in Recent and Bookmarks</string>
+</resources>

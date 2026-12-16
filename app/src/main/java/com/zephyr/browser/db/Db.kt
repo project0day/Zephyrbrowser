@@ -226,6 +226,9 @@ interface HistoryDao {
     suspend fun insert(h: HistoryEntity)
     @Query("DELETE FROM history WHERE id = :id")
     suspend fun delete(id: Long)
+    /** v1.9.23: every visit of one page (the home «Recent» card's «Delete»). */
+    @Query("DELETE FROM history WHERE url = :url")
+    suspend fun deleteUrl(url: String)
     @Query("DELETE FROM history WHERE visitedAt >= :from AND visitedAt <= :to")
     suspend fun deleteRange(from: Long, to: Long)
     // v1.7.5: Clear Data time ranges — delete everything NEWER than a timestamp.

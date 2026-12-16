@@ -88,6 +88,7 @@ class GeneralPrefsFragment : Fragment() {
                 .setTitle(R.string.lang_title)
                 .setSingleChoiceItems(names, checked) { d, which ->
                     Prefs.setLanguage(tags[which])
+                    com.zephyr.browser.AppLanguage.apply(tags[which])
                     // instant application for ALL activities (pre-13 backport via appcompat)
                     try {
                         AppCompatDelegate.setApplicationLocales(
@@ -113,6 +114,8 @@ class GeneralPrefsFragment : Fragment() {
         // v1.9.23: Back returns to the app a link came from
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_back, getString(R.string.set_back_to_app),
             getString(R.string.set_back_to_app_sum), Prefs.backToApp) { Prefs.setBackToApp(it) })
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_history, getString(R.string.set_back_to_panel),
+            getString(R.string.set_back_to_panel_sum), Prefs.backToPanel) { Prefs.setBackToPanel(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_external, getString(R.string.set_custom_tabs),
             getString(R.string.set_custom_tabs_sum), Prefs.customTabs) { Prefs.setCustomTabs(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_tabs, getString(R.string.set_tabs_open_current),
@@ -889,6 +892,8 @@ class HomePrefsFragment : Fragment() {
             if (!it) com.zephyr.browser.SitePreviews.clearAll()
         })
         // v1.9.23: the card look for recents and bookmarks
+        col.addView(SettingsUi.sliderRow(ctx, R.drawable.ic_bookmark, getString(R.string.set_home_feed_count),
+            Prefs.FEED_COUNT_MIN, Prefs.FEED_COUNT_MAX, Prefs.homeFeedCount) { Prefs.setHomeFeedCount(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_image, getString(R.string.home_cards_big),
             getString(R.string.home_cards_big_sum), Prefs.homeCardsBig) { Prefs.setHomeCardsBig(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_grid, getString(R.string.home_quick_access), getString(R.string.h_home_quick_access),

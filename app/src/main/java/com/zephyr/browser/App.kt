@@ -89,6 +89,13 @@ class App : Application() {
         super.attachBaseContext(applyLanguage(base))
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // a configuration change (rotation, theme, the phone's language) resets the
+        // process locale to the system's — the app's language is put back
+        AppLanguage.apply(Prefs.languageSnapshot(this))
+    }
+
     /**
      * v1.7.6: system-DownloadManager completions finalize the fallback rows in the
      * Downloads panel (path "dm:<id>" → real local URI + done/failed status), so
@@ -204,6 +211,7 @@ class App : Application() {
     private fun applyLanguage(base: Context): Context {
         return try {
             val tag = Prefs.languageSnapshot(base)
+            AppLanguage.apply(tag)
             if (tag == "system") base
             else {
                 val locale = android.os.LocaleList.forLanguageTags(tag)

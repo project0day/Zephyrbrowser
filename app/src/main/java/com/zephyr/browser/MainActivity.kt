@@ -392,17 +392,14 @@ class MainActivity : AppCompatActivity() {
                     // same link from the same app, only moved — it keeps the way back
                     val fromApp = (!wantNewTab && referrer?.host != packageName) ||
                         intent.getBooleanExtra(com.zephyr.browser.ctab.CustomTabActivity.EXTRA_FROM_APP, false)
+                    // a panel's fallback intent: the panel left its name with the URL
+                    val source = PendingOpen.source.takeIf { PendingOpen.url == url }
                     if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                        if (openInNewTab) {
-                            tabs.newTab(url, Prefs.alwaysIncognito)
-                            navigate(url)   // newTab() selects the tab; navigate drives the load
-                        } else {
-                            loadInCurrentTab(url)
-                        }
+                        performPanelOpen(url, openInNewTab, source)
                         tabs.current?.fromApp = fromApp
                         PendingOpen.clear()
                     } else {
-                        PendingOpen.put(url, openInNewTab)
+                        PendingOpen.put(url, openInNewTab, source)
                         pendingFromApp = fromApp
                     }
                 } catch (_: Throwable) {}
@@ -430,7 +427,7 @@ class MainActivity : AppCompatActivity() {
      *  opens the URL while the window is really on screen. */
     private fun openFromPanelDirect(url: String, newTab: Boolean): Boolean = try {
         if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-            performPanelOpen(url, newTab)
+            performPanelOpen(url, newTab, PendingOpen.source)
             PendingOpen.clear()  // delivered — onResume's fallback must no-op
             true
         } else {
@@ -443,13 +440,19 @@ class MainActivity : AppCompatActivity() {
     /** v1.7.22: the ONE open routine for panel taps — always runs while the
      *  activity is resumed and visible (from openFromPanelDirect when already
      *  resumed, and from consumePendingOpen on the deferred path). */
-    private fun performPanelOpen(url: String, newTab: Boolean) {
+    private fun performPanelOpen(url: String, newTab: Boolean, source: String? = null) {
         closeTabSwitcher()   // the opened page must be VISIBLE, not behind the switcher
+        // the page lands one step after the WebView's current entry (none in a new tab)
+        val base = if (newTab) -1 else tabs.current?.webView?.copyBackForwardList()?.currentIndex ?: -1
         if (newTab) {
             tabs.newTab(url, Prefs.alwaysIncognito)
             navigate(url)
         } else {
             loadInCurrentTab(url)
+        }
+        tabs.current?.let { t ->
+            t.returnPanel = source
+            t.returnPanelIndex = base + 1
         }
     }
 
@@ -458,11 +461,12 @@ class MainActivity : AppCompatActivity() {
      *  (activity resumed + visible). onNewIntent no longer consumes here, so
      *  the «open while stopped» white-tab path is unreachable by construction. */
     private fun consumePendingOpen() {
+        val source = PendingOpen.source
         val (url, newTab) = PendingOpen.take() ?: return
         val fromApp = pendingFromApp
         pendingFromApp = false
         try {
-            performPanelOpen(url, newTab)
+            performPanelOpen(url, newTab, source)
             if (fromApp) tabs.current?.fromApp = true
         } catch (_: Exception) {}
     }
@@ -1309,6 +1313,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun historyBack(): Boolean {
         val tab = tabs.current ?: return false
+        // v1.9.23 (user: «из истории открываю ссылку, жму назад — попадаю на
+        // главную, а не в историю»): as in Chrome, the panel is the step before
+        // the page opened from it. The usual step is taken underneath, and the
+        // panel slides up over it.
+        val panel = panelBehind(tab)
+        val moved = historyStep(tab)
+        if (panel != null) openPanel(panel)
+        return moved || panel != null
+    }
+
+    /** The panel the current page was opened from, when Back leaves that page. */
+    private fun panelBehind(tab: TabManager.Tab): String? {
+        val panel = tab.returnPanel ?: return null
+        if (tab.isHome || tab.fromApp || !Prefs.backToPanel) return null
+        val idx = tab.webView?.copyBackForwardList()?.currentIndex ?: return null
+        if (idx > tab.returnPanelIndex) return null
+        tab.returnPanel = null
+        return panel
+    }
+
+    private fun historyStep(tab: TabManager.Tab): Boolean {
         if (tab.isHome) return tab.homeLink == TabManager.HOME_AFTER && returnToPageUnderHome(tab)
         val wv = tab.webView
         if (wv != null && wv.canGoBack()) {
@@ -3421,6 +3446,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupHome() {
         homeView.onNavigate = { url -> navigate(url) }
+        homeView.onOpenInNewTab = { url -> tabs.newTab(url, tabs.current?.incognito == true || Prefs.alwaysIncognito) }
         homeView.onVoice = { startVoiceSearch() }
         homeView.onImageSearch = { openImageSearch(Prefs.engineId) }
         homeView.onAiChat = { openAiChat(Prefs.engineId) }

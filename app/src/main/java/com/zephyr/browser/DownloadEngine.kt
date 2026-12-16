@@ -674,7 +674,7 @@ object DownloadEngine {
                 req.referer?.let { conn.setRequestProperty("Referer", it) }
                 conn.setRequestProperty("Accept",
                     "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")
-                conn.setRequestProperty("Accept-Language", "ru,en-US;q=0.8,en;q=0.6")
+                conn.setRequestProperty("Accept-Language", AppLanguage.acceptLanguage())
                 if (haveBytes > 0) conn.setRequestProperty("Range", "bytes=$haveBytes-")
                 val code = conn.responseCode
                 val loc = conn.getHeaderField("Location")

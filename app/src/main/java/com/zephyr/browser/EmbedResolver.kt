@@ -154,7 +154,7 @@ object EmbedResolver {
                     ua ?: "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
                 )
                 setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*;q=0.8")
-                setRequestProperty("Accept-Language", "ru,en;q=0.8")
+                setRequestProperty("Accept-Language", AppLanguage.acceptLanguage())
                 setRequestProperty("Accept-Encoding", "gzip")
                 referer?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Referer", it) }
                 cookies?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Cookie", it) }

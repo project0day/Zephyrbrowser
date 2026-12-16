@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_panel">«Назад» возвращает в Историю и Закладки</string>
+    <string name="set_back_to_panel_sum">Со страницы, открытой из Истории или Закладок, «Назад» ведёт обратно в этот список, как в Chrome</string>
+    <string name="set_home_feed_count">Карточек в «Недавних» и «Закладках»</string>
+</resources>

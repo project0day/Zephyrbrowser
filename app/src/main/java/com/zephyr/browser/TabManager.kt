@@ -91,6 +91,10 @@ class TabManager(private val context: Context) {
         /** v1.9.23: the tab was opened by a link from another app (Prefs.backToApp):
          *  Back from its first page closes it and returns to that app, as in Chrome. */
         var fromApp: Boolean = false
+        /** v1.9.23: the panel this tab's page was opened from, and the WebView
+         *  history index of that page — Back from it shows the panel again. */
+        var returnPanel: String? = null
+        var returnPanelIndex: Int = -1
         // v1.4.1 FIX: home state must track the CURRENT url, not the birth url —
         // `startUrl == DEFAULT_HOME` kept every new tab "home" forever, which blanked the
         // omnibox URL text and hid the lock icon even after navigating to a real site.

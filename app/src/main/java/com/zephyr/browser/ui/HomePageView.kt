@@ -56,6 +56,8 @@ class HomePageView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs) {
 
     var onNavigate: (String) -> Unit = {}
+    /** v1.9.23: a card's long-press menu → «Open in new tab». */
+    var onOpenInNewTab: (String) -> Unit = {}
     var onVoice: () -> Unit = {}
     var onImageSearch: () -> Unit = {}
     var onAiChat: () -> Unit = {}
@@ -356,11 +358,13 @@ class HomePageView @JvmOverloads constructor(
             val db = com.zephyr.browser.db.AppDb.get(context.applicationContext)
             val q = try { db.quickSiteDao().allOnce() } catch (_: Exception) { emptyList() }
             val since = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
-            val r = try { db.historyDao().recentSince(since, 10) } catch (_: Exception) { emptyList() }
+            // v1.9.23 (user: «импортировал закладки, а на главной листаются не все»):
+            // the rows held a fixed 10 — now Settings → Home → «Cards in the rows»
+            val r = try { db.historyDao().recentSince(since, Prefs.homeFeedCount) } catch (_: Exception) { emptyList() }
             val b = try {
                 // v1.5.1: the private bookmark group is GONE — incognito home shows the
                 // same (regular) bookmarks; they are the user's own picks, not history.
-                db.bookmarkDao().regular(10)
+                db.bookmarkDao().regular(Prefs.homeFeedCount)
             } catch (_: Exception) { emptyList() }
             withContext(kotlinx.coroutines.Dispatchers.Main) {
                 quickSites = q
@@ -1028,13 +1032,16 @@ class HomePageView @JvmOverloads constructor(
     private fun rebuildRecents() {
         // v1.7.9: feed mode — 0 = horizontal swipe row (unchanged), 1 = vertical wide-card grid
         stripSectionBody(recentsSection)
-        val items = recents.filter { it.url != Urls.DEFAULT_HOME }.take(if (Prefs.homeFeedMode == 1) 12 else 14)
+        val items = recents.filter { it.url != Urls.DEFAULT_HOME }.take(Prefs.homeFeedCount)
         if (Prefs.homeFeedMode == 1) {
             buildWideGrid(recentsSection, items.map { it.title.ifEmpty { Urls.domainOf(it.url) } to it.url })
             if (items.isNotEmpty()) recentsSection.addView(feedFooter(R.string.home_recent_more, "history"))
         } else {
             recentsRow.removeAllViews()
-            for (h in items) recentsRow.addView(card(h.title.ifEmpty { Urls.domainOf(h.url) }, h.url, h.visitedAt))
+            for (h in items) recentsRow.addView(card(h.title.ifEmpty { Urls.domainOf(h.url) }, h.url, h.visitedAt) {
+                it.historyDao().deleteUrl(h.url)
+            })
+            if (items.isNotEmpty()) recentsRow.addView(moreCard(R.string.home_recent_more, "history"))
             recentsSection.addView(recentsSwipe)
         }
         if (items.isEmpty()) recentsSection.visibility = View.GONE
@@ -1043,13 +1050,16 @@ class HomePageView @JvmOverloads constructor(
     private fun rebuildBookmarks() {
         // v1.7.9: same two feed modes as recents; the strip also clears any old "bmEmpty" text
         stripSectionBody(bookmarksSection)
-        val items = bookmarks.take(if (Prefs.homeFeedMode == 1) 12 else 14)
+        val items = bookmarks.take(Prefs.homeFeedCount)
         if (Prefs.homeFeedMode == 1) {
             buildWideGrid(bookmarksSection, items.map { it.title.ifEmpty { Urls.domainOf(it.url) } to it.url })
             if (items.isNotEmpty()) bookmarksSection.addView(feedFooter(R.string.panel_bookmarks, "bookmarks"))
         } else {
             bookmarksRow.removeAllViews()
-            for (b in items) bookmarksRow.addView(card(b.title.ifEmpty { Urls.domainOf(b.url) }, b.url))
+            for (b in items) bookmarksRow.addView(card(b.title.ifEmpty { Urls.domainOf(b.url) }, b.url) {
+                it.bookmarkDao().delete(b)
+            })
+            if (items.size >= Prefs.homeFeedCount) bookmarksRow.addView(moreCard(R.string.panel_bookmarks, "bookmarks"))
             bookmarksSection.addView(bookmarksSwipe)
         }
         if (items.isEmpty()) {
@@ -1154,6 +1164,47 @@ class HomePageView @JvmOverloads constructor(
      * v1.7.9 vertical feed footer: soft pill that opens the FULL panel
      * (PanelsActivity hosts history & bookmarks) — same intent as MainActivity.openPanel.
      */
+    private fun openPanel(panel: String) {
+        try {
+            context.startActivity(Intent(context, com.zephyr.browser.panels.PanelsActivity::class.java).apply {
+                putExtra(com.zephyr.browser.panels.PanelsActivity.EXTRA_PANEL, panel)
+                putExtra(com.zephyr.browser.panels.PanelsActivity.EXTRA_INCOGNITO, incognito)
+            })
+            (context as? android.app.Activity)?.let { act ->
+                @Suppress("DEPRECATION")
+                act.overridePendingTransition(R.anim.panel_in, R.anim.hold)
+            }
+        } catch (_: Exception) {}
+    }
+
+    /** v1.9.23: the last card of a swipe row — the whole list in its panel. */
+    private fun moreCard(labelRes: Int, panel: String): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = cardBackground(radius = 20)
+        layoutParams = LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.MATCH_PARENT).apply { marginEnd = dp(12) }
+        isClickable = true
+        isFocusable = true
+        contentDescription = context.getString(labelRes)
+        setOnClickListener { Anim.press(this); openPanel(panel) }
+        val tint = if (incognito) 0xFFEDE7FB.toInt() else accentColor()
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_chevron_right)
+            imageTintList = android.content.res.ColorStateList.valueOf(tint)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(tint and 0x00FFFFFF or 0x24000000) }
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+        })
+        addView(TextView(context).apply {
+            text = context.getString(labelRes)
+            textSize = 12f
+            gravity = Gravity.CENTER
+            maxLines = 2
+            setTextColor(tint)
+            setPadding(dp(6), dp(8), dp(6), 0)
+        })
+    }
+
     private fun feedFooter(labelRes: Int, panel: String): View {
         val btn = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1172,16 +1223,7 @@ class HomePageView @JvmOverloads constructor(
             ).apply { topMargin = dp(2) }
             setOnClickListener {
                 Anim.press(this)
-                try {
-                    context.startActivity(Intent(context, com.zephyr.browser.panels.PanelsActivity::class.java).apply {
-                        putExtra(com.zephyr.browser.panels.PanelsActivity.EXTRA_PANEL, panel)
-                        putExtra(com.zephyr.browser.panels.PanelsActivity.EXTRA_INCOGNITO, incognito)
-                    })
-                    (context as? android.app.Activity)?.let { act ->
-                        @Suppress("DEPRECATION")
-                        act.overridePendingTransition(R.anim.panel_in, R.anim.hold)
-                    }
-                } catch (_: Exception) {}
+                openPanel(panel)
             }
         }
         btn.addView(TextView(context).apply {
@@ -1291,8 +1333,33 @@ class HomePageView @JvmOverloads constructor(
      * (1-line-clamped preview strip + 2-line title block + 1-line domain), so a
      * "YouTube" tile can never end up smaller/taller than a "Wikipedia" one.
      */
-    private fun card(title: String, url: String, visitedAt: Long = 0L): View =
-        if (Prefs.homeCardsBig) bigCard(title, url, visitedAt) else smallCard(title, url)
+    private fun card(title: String, url: String, visitedAt: Long = 0L,
+                     remove: suspend (com.zephyr.browser.db.AppDb) -> Unit): View =
+        (if (Prefs.homeCardsBig) bigCard(title, url, visitedAt) else smallCard(title, url)).apply {
+            isLongClickable = true
+            setOnLongClickListener { v -> cardMenu(v, url, remove); true }
+        }
+
+    /** v1.9.23 (user: «при долгом нажатии на карточки могу ли я их удалить»):
+     *  open in a new tab, or delete — the page's visits from history (Recent) or
+     *  the bookmark (Bookmarks); the section is rebuilt from the database. */
+    private fun cardMenu(anchor: View, url: String, remove: suspend (com.zephyr.browser.db.AppDb) -> Unit) {
+        anchor.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        val menu = android.widget.PopupMenu(context, anchor)
+        menu.menu.add(0, 1, 0, R.string.bm_open_new_tab)
+        menu.menu.add(0, 2, 1, R.string.delete)
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> onOpenInNewTab(url)
+                2 -> io.launch {
+                    try { remove(com.zephyr.browser.db.AppDb.get(context.applicationContext)) } catch (_: Exception) {}
+                    withContext(kotlinx.coroutines.Dispatchers.Main) { reload() }
+                }
+            }
+            true
+        }
+        menu.show()
+    }
 
     /**
      * v1.9.23 (user picked variant B, «большое превью»): the page's snapshot

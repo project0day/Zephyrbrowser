@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_panel">Atrás vuelve al historial y a los marcadores</string>
+    <string name="set_back_to_panel_sum">Una página abierta desde el historial o los marcadores vuelve a esa lista, como en Chrome</string>
+    <string name="set_home_feed_count">Tarjetas en Recientes y Marcadores</string>
+</resources>

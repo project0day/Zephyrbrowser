@@ -122,10 +122,16 @@ class HistoryPanelFragment : Fragment() {
         root.addView(top)
 
         val scroll = android.widget.ScrollView(ctx)
+        // v1.9.23 (user: «в истории при скролле внизу иногда сам чуть вверх
+        // проскролит»): the next page arrived only 900dp before the end — a
+        // fling reached the bottom first, the edge «stretch» started, and the
+        // rows added under it made the release look like a jump up. Pages now
+        // come two screens ahead, and the list has no edge stretch.
+        scroll.overScrollMode = View.OVER_SCROLL_NEVER
         scroll.setOnScrollChangeListener { v, _, sy, _, _ ->
             val sv = v as android.widget.ScrollView
             val child = sv.getChildAt(0)
-            if (child != null && child.height - (sy + sv.height) < dp(900)) appendPage()
+            if (child != null && child.height - (sy + sv.height) < maxOf(dp(900), sv.height * 2)) appendPage()
         }
         list = PanelUi.listColumn(ctx)
         scroll.addView(list)
@@ -586,7 +592,7 @@ class HistoryPanelFragment : Fragment() {
         // if the shell still loses onNewIntent, MainActivity.onResume() opens it.
         // v1.7.21: PRIMARY — hand the URL straight into the live MainActivity
         // (same process); the intent is then a payload-free bring-to-front only.
-        com.zephyr.browser.PendingOpen.put(url, newTab)
+        com.zephyr.browser.PendingOpen.put(url, newTab, "history")
         val delivered = com.zephyr.browser.PendingOpen.deliver(url, newTab)
         startActivity(Intent(ctx, MainActivity::class.java).apply {
             if (!delivered) {

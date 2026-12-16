@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_panel">Indietro torna a Cronologia e Preferiti</string>
+    <string name="set_back_to_panel_sum">Una pagina aperta da Cronologia o Preferiti torna a quell\'elenco, come in Chrome</string>
+    <string name="set_home_feed_count">Schede in Recenti e Preferiti</string>
+</resources>

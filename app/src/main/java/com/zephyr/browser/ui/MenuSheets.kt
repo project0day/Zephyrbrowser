@@ -681,151 +681,73 @@ object MenuSheets {
     // Site info sheet
     // =====================================================================
 
+    /**
+     * v1.9.23 (user: «при тапе на замочек выходит меню — оно очень некрасивое,
+     * топорное»): the site sheet is the app's one [ActionSheet] now — the site's
+     * icon and connection state on top, quick tiles, the per-site switches in a
+     * card (they flip in place), and «Clear site data» apart as the red row.
+     */
     fun showSiteInfo(activity: MainActivity, url: String) {
         val host = Urls.domainOf(url)
         if (host.isEmpty()) return
         val secure = url.startsWith("https://")
-
-        val sheet = BottomSheetDialog(activity)
-        sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        sheet.behavior.skipCollapsed = true
-
-        val root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            fitsSystemWindows = true
-        }
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { v, ins ->
-            v.setPadding(v.paddingLeft, ins.systemWindowInsetTop + v.paddingTop,
-                v.paddingRight, ins.systemWindowInsetBottom + v.paddingBottom)
-            androidx.core.view.ViewCompat.onApplyWindowInsets(v, ins)
-        }
-        val scroll = ScrollView(activity)
-        val col = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(activity, 10), dp(activity, 10), dp(activity, 10), dp(activity, 14))
-        }
-        scroll.addView(col)
-        root.addView(scroll)
-
-        // header: lock + host + security state
-        val header = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(activity, 12), dp(activity, 12), dp(activity, 12), dp(activity, 12))
-        }
-        header.addView(ImageView(activity).apply {
-            setImageResource(if (secure) R.drawable.ic_lock else R.drawable.ic_lock_open)
-            layoutParams = LinearLayout.LayoutParams(dp(activity, 22), dp(activity, 22))
-            imageTintList = android.content.res.ColorStateList.valueOf(
-                if (secure) 0xFF0E9F6E.toInt() else 0xFFD93025.toInt())
-        })
-        header.addView(LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = dp(activity, 12)
-            }
-            addView(TextView(activity).apply {
-                text = host
-                textSize = 16f
-                typeface = Typeface.DEFAULT_BOLD
-            })
-            addView(TextView(activity).apply {
-                text = activity.getString(if (secure) R.string.site_secure else R.string.site_insecure)
-                textSize = 12f
-                setTextColor(themedColor(activity, R.attr.colorOnSurfaceVariant))
-            })
-        })
-        col.addView(header)
-
-        // per-site settings (loaded async)
-        val siteCol = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        col.addView(siteCol)
-
-        // actions
-        col.addView(row(activity, R.drawable.ic_copy, R.string.site_copy_url) {
-            sheet.dismiss()
-            val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Zephyr", url))
-            Toast.makeText(activity, R.string.copied, Toast.LENGTH_SHORT).show()
-        })
-        col.addView(row(activity, R.drawable.ic_share, R.string.site_share) {
-            sheet.dismiss()
-            activity.shareLink(url, host)
-        })
-        col.addView(row(activity, R.drawable.ic_delete, R.string.site_clear_data) {
-            sheet.dismiss()
-            activity.clearSiteData(url)
-        })
-
-        sheet.setContentView(root)
-        sheet.show()
-
-        // async: load per-domain settings rows
+        val app = activity.applicationContext
         io.launch {
-            val db = AppDb.get(activity.applicationContext)
+            val db = AppDb.get(app)
             val ds = try { db.domainSettingsDao().byDomain(host) } catch (_: Exception) { null }
+            val icon = try { com.zephyr.browser.FaviconLoader.load(app, url, host) } catch (_: Exception) { null }
             withContext(Dispatchers.Main) {
-                fun toggleRow(labelRes: Int, current: Boolean?, apply: (Boolean?) -> Unit): View {
-                    val r = LinearLayout(activity).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(activity, 12), dp(activity, 11), dp(activity, 12), dp(activity, 11))
-                    }
-                    r.addView(TextView(activity).apply {
-                        text = activity.getString(labelRes)
-                        textSize = 14f
-                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                    })
-                    r.addView(MaterialSwitch(activity).apply {
-                        isChecked = current ?: run {
-                            // global default per pref
-                            when (labelRes) {
-                                R.string.site_js -> Prefs.jsEnabled
-                                R.string.site_cookies -> Prefs.cookiesEnabled
-                                R.string.site_images -> Prefs.imagesEnabled
-                                R.string.site_popups -> Prefs.popupsEnabled
-                                R.string.site_desktop -> Prefs.desktopDefault
-                                else -> false
-                            }
-                        }
-                        setOnCheckedChangeListener { _, checked -> apply(checked) }
-                    })
-                    return r
-                }
-                siteCol.addView(TextView(activity).apply {
-                    text = activity.getString(R.string.site_settings_title)
-                    textSize = 12f
-                    setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 4))
-                    setTextColor(themedColor(activity, R.attr.colorPrimary))
-                })
-                fun saveSettings(newDs: com.zephyr.browser.db.DomainSettingsEntity?) {
-                    io.launch {
-                        try {
-                            if (newDs == null) db.domainSettingsDao().delete(
-                                com.zephyr.browser.db.DomainSettingsEntity(domain = host))
-                            else db.domainSettingsDao().insert(newDs)
-                        } catch (_: Exception) {}
-                    }
-                }
-                siteCol.addView(toggleRow(R.string.site_js, ds?.javaScript) { v ->
-                    saveSettings((ds ?: com.zephyr.browser.db.DomainSettingsEntity(host)).copy(javaScript = v))
-                })
-                siteCol.addView(toggleRow(R.string.site_cookies, ds?.cookies) { v ->
-                    saveSettings((ds ?: com.zephyr.browser.db.DomainSettingsEntity(host)).copy(cookies = v))
-                })
-                siteCol.addView(toggleRow(R.string.site_images, ds?.images) { v ->
-                    saveSettings((ds ?: com.zephyr.browser.db.DomainSettingsEntity(host)).copy(images = v))
-                })
-                siteCol.addView(toggleRow(R.string.site_popups, ds?.popups) { v ->
-                    saveSettings((ds ?: com.zephyr.browser.db.DomainSettingsEntity(host)).copy(popups = v))
-                })
-                siteCol.addView(toggleRow(R.string.site_desktop, ds?.desktop) { v ->
-                    saveSettings((ds ?: com.zephyr.browser.db.DomainSettingsEntity(host)).copy(desktop = v))
-                })
+                if (activity.isFinishing || activity.isDestroyed) return@withContext
+                siteSheet(activity, url, host, secure, ds, icon)
             }
         }
+    }
+
+    private fun siteSheet(
+        activity: MainActivity, url: String, host: String, secure: Boolean,
+        initial: com.zephyr.browser.db.DomainSettingsEntity?, icon: android.graphics.Bitmap?
+    ) {
+        val db = AppDb.get(activity.applicationContext)
+        // every switch edits the same record: the latest one is kept here
+        var ds = initial ?: com.zephyr.browser.db.DomainSettingsEntity(host)
+        fun save(next: com.zephyr.browser.db.DomainSettingsEntity) {
+            ds = next
+            io.launch { try { db.domainSettingsDao().insert(next) } catch (_: Exception) {} }
+        }
+        val state = activity.getString(if (secure) R.string.site_secure else R.string.site_insecure)
+        ActionSheet(activity).apply {
+            header(host, (if (secure) "\uD83D\uDD12 " else "\u26A0\uFE0F ") + state,
+                previewIcon = if (secure) R.drawable.ic_lock else R.drawable.ic_lock_open,
+                bindPreview = icon?.let { b -> { iv: ImageView -> iv.setImageBitmap(b) } })
+            quick(R.drawable.im_copylink, activity.getString(R.string.site_copy_url)) {
+                val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Zephyr", url))
+                Toast.makeText(activity, R.string.copied, Toast.LENGTH_SHORT).show()
+            }
+            quick(R.drawable.im_share, activity.getString(R.string.site_share)) { activity.shareLink(url, host) }
+
+            group(activity.getString(R.string.site_settings_title))
+            toggle(R.drawable.ic_script, activity.getString(R.string.site_js), ds.javaScript ?: Prefs.jsEnabled) {
+                save(ds.copy(javaScript = it))
+            }
+            toggle(R.drawable.ic_cookie, activity.getString(R.string.site_cookies), ds.cookies ?: Prefs.cookiesEnabled) {
+                save(ds.copy(cookies = it))
+            }
+            toggle(R.drawable.ic_image, activity.getString(R.string.site_images), ds.images ?: Prefs.imagesEnabled) {
+                save(ds.copy(images = it))
+            }
+            toggle(R.drawable.ic_external, activity.getString(R.string.site_popups), ds.popups ?: Prefs.popupsEnabled) {
+                save(ds.copy(popups = it))
+            }
+            toggle(R.drawable.ic_desktop, activity.getString(R.string.site_desktop), ds.desktop ?: Prefs.desktopDefault) {
+                save(ds.copy(desktop = it))
+            }
+
+            group()
+            item(R.drawable.ic_delete, activity.getString(R.string.site_clear_data), danger = true) {
+                activity.clearSiteData(url)
+            }
+        }.show()
     }
 
     // =====================================================================

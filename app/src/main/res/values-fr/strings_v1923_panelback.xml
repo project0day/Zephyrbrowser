@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_panel">Retour revient à l\'historique et aux favoris</string>
+    <string name="set_back_to_panel_sum">Une page ouverte depuis l\'historique ou les favoris revient à cette liste, comme dans Chrome</string>
+    <string name="set_home_feed_count">Cartes dans Récents et Favoris</string>
+</resources>

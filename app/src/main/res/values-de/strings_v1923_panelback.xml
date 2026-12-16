@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_panel">Zurück führt zu Verlauf und Lesezeichen</string>
+    <string name="set_back_to_panel_sum">Eine aus Verlauf oder Lesezeichen geöffnete Seite kehrt zu dieser Liste zurück, wie in Chrome</string>
+    <string name="set_home_feed_count">Karten in Zuletzt und Lesezeichen</string>
+</resources>

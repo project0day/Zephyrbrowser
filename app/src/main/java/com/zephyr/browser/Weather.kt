@@ -27,7 +27,10 @@ object Weather {
     private const val AUTO_PLACE_TTL = 6 * 3600 * 1000L
     @Volatile private var mem: Now? = null
     @Volatile private var memAt = 0L
-    @Volatile private var memCity = ""
+    /** v1.9.23: city + language the reading was made for (a place name is localized). */
+    @Volatile private var memKey = ""
+
+    private fun key() = Prefs.weatherCity + "|" + lang()
 
     private fun file(ctx: Context) = File(ctx.filesDir, "weather2.json")
 
@@ -39,34 +42,35 @@ object Weather {
 
     /** Last known value (memory → disk), or null. Cheap; safe on the main thread. */
     fun cached(ctx: Context): Now? {
-        if (mem != null && memCity == Prefs.weatherCity) return mem
+        if (mem != null && memKey == key()) return mem
         return try {
             val f = file(ctx)
             if (!f.exists()) return null
             val o = JSONObject(f.readText())
-            if (o.optString("city") != Prefs.weatherCity) return null
+            if (o.optString("key") != key()) return null
             val n = Now(o.optString("icon"), o.optString("temp"), o.optString("place"))
             if (n.temp.isEmpty()) return null
-            mem = n; memAt = o.optLong("at"); memCity = o.optString("city")
+            mem = n; memAt = o.optLong("at"); memKey = o.optString("key")
             n
         } catch (_: Exception) { null }
     }
 
-    fun isFresh(): Boolean = mem != null && memCity == Prefs.weatherCity &&
+    fun isFresh(): Boolean = mem != null && memKey == key() &&
         System.currentTimeMillis() - memAt < TTL
 
     /** Blocking network fetch — call from a background dispatcher. */
     fun fetch(ctx: Context): Now? {
         if (isFresh()) return mem
         val city = Prefs.weatherCity
+        val k = key()
         val now = try { fetchOpenMeteo(ctx, city) } catch (_: Exception) { null }
             ?: try { fetchWttr(city) } catch (_: Exception) { null }
             ?: return mem
-        mem = now; memAt = System.currentTimeMillis(); memCity = city
+        mem = now; memAt = System.currentTimeMillis(); memKey = k
         try {
             file(ctx).writeText(JSONObject().apply {
                 put("icon", now.icon); put("temp", now.temp); put("place", now.place)
-                put("at", memAt); put("city", city)
+                put("at", memAt); put("key", k)
             }.toString())
         } catch (_: Exception) {}
         return now
@@ -74,7 +78,16 @@ object Weather {
 
     // ---------------- Open-Meteo ----------------
 
-    private fun lang() = if (java.util.Locale.getDefault().language == "ru") "ru" else "en"
+    /** v1.9.23 (user: «язык приложения английский, город Paris — на главной Париж»):
+     *  the language chosen in the browser's settings, not the phone's; place
+     *  names come in any of the app's languages. */
+    private fun lang(): String {
+        val app = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales()
+        val l = (if (!app.isEmpty) app[0] else null) ?: java.util.Locale.getDefault()
+        return l.language.takeIf { it in LANGS } ?: "en"
+    }
+
+    private val LANGS = setOf("en", "ru", "fr", "de", "es", "it")
 
     private fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
@@ -105,7 +118,7 @@ object Weather {
     private data class Geo(val lat: Double, val lon: Double, val name: String)
 
     private fun geocode(ctx: Context, name: String): Geo {
-        val key = "geo_" + name.lowercase().hashCode()
+        val key = "geo_" + lang() + "_" + name.lowercase().hashCode()
         val f = File(ctx.filesDir, "$key.json")
         try {
             if (f.exists()) {
