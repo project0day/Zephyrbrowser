@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_select">Auswählen</string>
+    <string name="bm_select_all">Alle auswählen</string>
+    <string name="bm_selected_fmt">Ausgewählt: %1$d</string>
+    <string name="bm_delete_selected_msg">%1$d Lesezeichen löschen?</string>
+    <string name="bm_dedupe">Duplikate entfernen</string>
+    <string name="bm_dedupe_msg">%1$d doppelte Lesezeichen gefunden (gleiche Adresse). Die älteste Kopie bleibt jeweils erhalten.</string>
+    <string name="bm_dedupe_none">Keine Duplikate</string>
+    <string name="hist_clear_title">Verlauf löschen</string>
+    <string name="hist_range_7d">Letzte 7 Tage</string>
+    <string name="hist_range_30d">Letzte 30 Tage</string>
+    <string name="hist_cleared_fmt">Verlauf gelöscht: %1$s</string>
+    <string name="root_sum_general">Sprache, Suchmaschine, Tabs, Zurück-Taste</string>
+    <string name="root_sum_appearance">Designs, Farben, Leiste, Nachtmodus</string>
+    <string name="root_sum_home">Hintergrund, Werkzeuge, Karten, Bereiche</string>
+    <string name="root_sum_ai">Modelle, Schlüssel, Verhalten des Assistenten</string>
+    <string name="root_sum_menu">Menüpunkte und ihre Reihenfolge</string>
+    <string name="root_sum_privacy">Inkognito, WebRTC, Cookie-Banner</string>
+    <string name="root_sum_security">PIN, Biometrie, gespeicherte Passwörter</string>
+    <string name="root_sum_adblock">Filterlisten, Schutzstufe, Ausnahmen</string>
+    <string name="root_sum_site">Regeln für einzelne Websites</string>
+    <string name="root_sum_proxy">WireGuard- / AmneziaWG-Profile, Proxy</string>
+    <string name="root_sum_dns">Verschlüsseltes DNS, Leckschutz</string>
+    <string name="root_sum_backup">Daten sichern und wiederherstellen</string>
+    <string name="root_sum_cache">Von Websites belegter Speicher</string>
+    <string name="root_sum_clear">Verlauf, Cookies, Cache, Downloads</string>
+    <string name="root_sum_about">Version, Lizenzen, Datenschutz</string>
+</resources>

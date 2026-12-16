@@ -64,6 +64,17 @@ class BookmarksPanelFragment : Fragment() {
     private lateinit var list: LinearLayout
     private lateinit var searchInput: EditText
 
+    // v1.9.23 (user: «в Bookmarks добавь функцию выделить всё»): selection mode —
+    // tap toggles a bookmark, the bar on top acts on all of them at once
+    private val selected = LinkedHashSet<Long>()
+    private var selecting = false
+    private var visibleItems: List<BookmarkEntity> = emptyList()
+    private lateinit var selectBar: LinearLayout
+    private lateinit var selectCount: TextView
+    private val selectBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { endSelection() }
+    }
+
     override fun onCreateView(i: LayoutInflater, c: ViewGroup?, s: Bundle?): View {
         val ctx = requireContext()
         gridMode = Prefs.bmViewMode == 1
@@ -126,6 +137,8 @@ class BookmarksPanelFragment : Fragment() {
         toolsBtn.setOnClickListener { v -> toolsMenu(v) }
         top.addView(toolsBtn)
         root.addView(top)
+        root.addView(buildSelectBar(ctx))
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, selectBack)
 
         val scroll = ScrollView(ctx)
         list = PanelUi.listColumn(ctx)
@@ -143,11 +156,17 @@ class BookmarksPanelFragment : Fragment() {
     private fun toolsMenu(anchor: View) {
         val ctx = context ?: return
         val menu = PopupMenu(ctx, anchor)
+        menu.menu.add(0, 4, 0, getString(R.string.bm_select))
+        menu.menu.add(0, 5, 0, getString(R.string.bm_select_all))
         menu.menu.add(0, 1, 0, getString(R.string.bm_new_folder))
+        menu.menu.add(0, 6, 0, getString(R.string.bm_dedupe))
         menu.menu.add(0, 2, 0, getString(R.string.bm_import_html))
         menu.menu.add(0, 3, 0, getString(R.string.bm_export_html))
         menu.setOnMenuItemClickListener { mi ->
             when (mi.itemId) {
+                4 -> startSelection(null)
+                5 -> { startSelection(null); selectAll() }
+                6 -> confirmDedupe()
                 1 -> newFolderDialog()
                 2 -> pickImport()
                 3 -> exportHtml()
@@ -213,6 +232,9 @@ class BookmarksPanelFragment : Fragment() {
         val visible = if (query.isEmpty()) items else items.filter {
             it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
         }
+        visibleItems = visible
+        // a bookmark that left the list (deleted, moved, filtered) is no longer selected
+        if (selecting) { selected.retainAll(items.map { it.id }.toSet()); refreshSelectBar() }
 
         if (visible.isEmpty()) {
             list.addView(PanelUi.emptyView(ctx,
@@ -282,9 +304,14 @@ class BookmarksPanelFragment : Fragment() {
             leading = tile,
             title = b.title.ifEmpty { Urls.domainOf(b.url) },
             subtitle = Urls.domainOf(b.url).ifEmpty { b.url },
-            trailing = moreBtn
+            trailing = if (selecting) checkMark(ctx, b.id in selected) else moreBtn
         ) {
-            openInNewTab(b.url)
+            if (selecting) toggle(b) else openInNewTab(b.url)
+        }
+        if (selecting) {
+            // no swipe-to-delete while picking: a stray swipe would delete one of them
+            row.setOnLongClickListener { toggle(b); true }
+            return row
         }
         row.setOnLongClickListener { itemMenuAnchor(b, moreBtn); true }
         // v1.5.1 FIX: proper bottom spacing between cards (the swipeable wrapper used to
@@ -313,8 +340,8 @@ class BookmarksPanelFragment : Fragment() {
             isClickable = true
             isFocusable = true
             foreground = PanelUi.ripple(ctx)
-            setOnClickListener { openInNewTab(b.url) }
-            setOnLongClickListener { itemMenuAnchor(b, null); true }
+            setOnClickListener { if (selecting) toggle(b) else openInNewTab(b.url) }
+            setOnLongClickListener { if (selecting) toggle(b) else itemMenuAnchor(b, null); true }
         }
         // preview block (fixed height, favicon centered) — like a mini screenshot
         val preview = android.widget.FrameLayout(ctx).apply {
@@ -331,6 +358,11 @@ class BookmarksPanelFragment : Fragment() {
                 layoutParams = android.widget.FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }.also { it.setImageBitmap(FaviconLoader.load(ctx, b.url, b.title)) })
+            if (selecting) addView(checkMark(ctx, b.id in selected).apply {
+                layoutParams = android.widget.FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.END).apply {
+                    setMargins(0, dp(6), dp(6), 0)
+                }
+            })
         }
         card.addView(preview)
         card.addView(TextView(ctx).apply {
@@ -411,8 +443,10 @@ class BookmarksPanelFragment : Fragment() {
         menu.menu.add(0, 3, 0, getString(R.string.bm_edit))
         menu.menu.add(0, 4, 0, getString(R.string.bm_move_to))
         menu.menu.add(0, 5, 0, getString(R.string.delete))
+        menu.menu.add(0, 6, 0, getString(R.string.bm_select))
         menu.setOnMenuItemClickListener { mi ->
             when (mi.itemId) {
+                6 -> startSelection(b)
                 1 -> openInNewTab(b.url)
                 2 -> {
                     val ctx2 = context ?: return@setOnMenuItemClickListener true
@@ -442,6 +476,165 @@ class BookmarksPanelFragment : Fragment() {
             true
         }
         try { menu.show() } catch (_: Exception) {}
+    }
+
+    // ---------------- selection ----------------
+
+    private fun buildSelectBar(ctx: android.content.Context): View {
+        selectBar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+            background = GradientDrawable().apply {
+                setColor(PanelUi.themedColor(ctx, R.attr.colorPrimaryContainer, 0x337C5CE0))
+                cornerRadius = dp(18).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(dp(12), dp(6), dp(12), dp(4))
+            }
+            visibility = View.GONE
+        }
+        fun btn(icon: Int, desc: Int, tint: Int, onClick: () -> Unit) = ImageButton(ctx).apply {
+            setImageResource(icon)
+            background = PanelUi.ripple(ctx)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            imageTintList = android.content.res.ColorStateList.valueOf(tint)
+            contentDescription = getString(desc)
+            setOnClickListener { onClick() }
+        }
+        val soft = PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant)
+        selectBar.addView(btn(R.drawable.ic_close, R.string.cancel, soft) { endSelection() })
+        selectCount = TextView(ctx).apply {
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurface))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(4) }
+        }
+        selectBar.addView(selectCount)
+        selectBar.addView(btn(R.drawable.ic_check, R.string.bm_select_all, PanelUi.accent(ctx)) {
+            // all shown selected → the tap clears them
+            if (visibleItems.isNotEmpty() && visibleItems.all { it.id in selected }) { selected.clear(); rebuild() }
+            else selectAll()
+        })
+        selectBar.addView(btn(R.drawable.ic_folder, R.string.bm_move_to, soft) { moveSelected() })
+        selectBar.addView(btn(R.drawable.ic_delete, R.string.delete, 0xFFEF4444.toInt()) { confirmDeleteSelected() })
+        return selectBar
+    }
+
+    private fun startSelection(first: BookmarkEntity?) {
+        selecting = true
+        selectBack.isEnabled = true
+        first?.let { selected.add(it.id) }
+        selectBar.visibility = View.VISIBLE
+        rebuild()
+    }
+
+    private fun endSelection() {
+        selecting = false
+        selectBack.isEnabled = false
+        selected.clear()
+        selectBar.visibility = View.GONE
+        rebuild()
+    }
+
+    private fun toggle(b: BookmarkEntity) {
+        if (!selected.remove(b.id)) selected.add(b.id)
+        rebuild()
+    }
+
+    private fun selectAll() {
+        visibleItems.forEach { selected.add(it.id) }
+        rebuild()
+    }
+
+    private fun refreshSelectBar() {
+        selectCount.text = getString(R.string.bm_selected_fmt, selected.size)
+    }
+
+    private fun selectedBookmarks(): List<BookmarkEntity> = items.filter { it.id in selected }
+
+    private fun checkMark(ctx: android.content.Context, on: Boolean): View = ImageView(ctx).apply {
+        val accent = PanelUi.accent(ctx)
+        setImageResource(R.drawable.ic_check)
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        imageTintList = android.content.res.ColorStateList.valueOf(if (on) 0xFFFFFFFF.toInt() else 0x00000000)
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            if (on) setColor(accent) else {
+                setColor(PanelUi.themedColor(ctx, R.attr.colorSurface))
+                setStroke(dp(2), PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
+            }
+        }
+        layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(8) }
+    }
+
+    private fun confirmDeleteSelected() {
+        val ctx = context ?: return
+        val victims = selectedBookmarks()
+        if (victims.isEmpty()) return
+        ZDialogBuilder(ctx)
+            .setMessage(getString(R.string.bm_delete_selected_msg, victims.size))
+            .setPositiveButton(R.string.delete) { _, _ ->
+                io.launch {
+                    val dao = AppDb.get(ctx.applicationContext).bookmarkDao()
+                    victims.forEach { try { dao.delete(it) } catch (_: Exception) {} }
+                    withContext(Dispatchers.Main) { endSelection(); reload() }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun moveSelected() {
+        val ctx = context ?: return
+        val moving = selectedBookmarks()
+        if (moving.isEmpty()) return
+        val names = mutableListOf(getString(R.string.bm_folder_root))
+        val ids = mutableListOf(0L)
+        for (f in folders) { names.add(f.name); ids.add(f.id) }
+        ZDialogBuilder(ctx)
+            .setTitle(R.string.bm_move_to)
+            .setItems(names.toTypedArray()) { _, which ->
+                io.launch {
+                    val dao = AppDb.get(ctx.applicationContext).bookmarkDao()
+                    for (b in moving) try {
+                        dao.delete(b); dao.insert(b.copy(folderId = ids[which]))
+                    } catch (_: Exception) {}
+                    withContext(Dispatchers.Main) { endSelection(); reload() }
+                }
+            }
+            .show()
+    }
+
+    /** v1.9.23: an imported file often repeats bookmarks — keeps the oldest of each address. */
+    private fun confirmDedupe() {
+        val ctx = context ?: return
+        io.launch {
+            val dao = AppDb.get(ctx.applicationContext).bookmarkDao()
+            val all = try { dao.allOnce() } catch (_: Exception) { emptyList() }
+            val extra = all.groupBy { it.url.trim().trimEnd('/') }.values
+                .flatMap { same -> same.sortedBy { it.createdAt }.drop(1) }
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                if (extra.isEmpty()) {
+                    Toast.makeText(ctx, R.string.bm_dedupe_none, Toast.LENGTH_SHORT).show()
+                    return@withContext
+                }
+                ZDialogBuilder(ctx)
+                    .setTitle(R.string.bm_dedupe)
+                    .setMessage(getString(R.string.bm_dedupe_msg, extra.size))
+                    .setPositiveButton(R.string.delete) { _, _ ->
+                        io.launch {
+                            extra.forEach { try { dao.delete(it) } catch (_: Exception) {} }
+                            withContext(Dispatchers.Main) { reload() }
+                        }
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+        }
     }
 
     private fun folderMenu(f: BookmarkFolderEntity) {

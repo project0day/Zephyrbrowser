@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_select">Seleziona</string>
+    <string name="bm_select_all">Seleziona tutto</string>
+    <string name="bm_selected_fmt">Selezionati: %1$d</string>
+    <string name="bm_delete_selected_msg">Eliminare %1$d preferiti?</string>
+    <string name="bm_dedupe">Rimuovi duplicati</string>
+    <string name="bm_dedupe_msg">Trovati %1$d preferiti duplicati (stesso indirizzo). Resta la copia più vecchia di ciascuno.</string>
+    <string name="bm_dedupe_none">Nessun duplicato</string>
+    <string name="hist_clear_title">Elimina cronologia</string>
+    <string name="hist_range_7d">Ultimi 7 giorni</string>
+    <string name="hist_range_30d">Ultimi 30 giorni</string>
+    <string name="hist_cleared_fmt">Cronologia eliminata: %1$s</string>
+    <string name="root_sum_general">Lingua, motore di ricerca, schede, tasto Indietro</string>
+    <string name="root_sum_appearance">Temi, colori, barra, modalità notte</string>
+    <string name="root_sum_home">Sfondo, strumenti, schede, sezioni</string>
+    <string name="root_sum_ai">Modelli, chiavi, comportamento dell\'assistente</string>
+    <string name="root_sum_menu">Voci del menu e il loro ordine</string>
+    <string name="root_sum_privacy">Incognito, WebRTC, banner dei cookie</string>
+    <string name="root_sum_security">PIN, biometria, password salvate</string>
+    <string name="root_sum_adblock">Elenchi di filtri, livello di protezione, eccezioni</string>
+    <string name="root_sum_site">Regole per i singoli siti</string>
+    <string name="root_sum_proxy">Profili WireGuard / AmneziaWG, proxy</string>
+    <string name="root_sum_dns">DNS cifrato, protezione dalle fughe</string>
+    <string name="root_sum_backup">Backup e ripristino dei dati</string>
+    <string name="root_sum_cache">Spazio usato dai siti</string>
+    <string name="root_sum_clear">Cronologia, cookie, cache, download</string>
+    <string name="root_sum_about">Versione, licenze, privacy</string>
+</resources>

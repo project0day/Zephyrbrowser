@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_home_grid_columns">Tarjetas por fila en el feed vertical (1 = lista)</string>
+</resources>

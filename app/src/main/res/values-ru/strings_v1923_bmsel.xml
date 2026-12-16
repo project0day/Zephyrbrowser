@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_select">Выбрать</string>
+    <string name="bm_select_all">Выбрать всё</string>
+    <string name="bm_selected_fmt">Выбрано: %1$d</string>
+    <string name="bm_delete_selected_msg">Удалить закладки: %1$d?</string>
+    <string name="bm_dedupe">Удалить дубликаты</string>
+    <string name="bm_dedupe_msg">Найдено дубликатов: %1$d (одинаковый адрес). Самая старая копия каждой останется.</string>
+    <string name="bm_dedupe_none">Дубликатов нет</string>
+    <string name="hist_clear_title">Удалить историю</string>
+    <string name="hist_range_7d">За 7 дней</string>
+    <string name="hist_range_30d">За 30 дней</string>
+    <string name="hist_cleared_fmt">История удалена: %1$s</string>
+    <string name="root_sum_general">Язык, поисковик, вкладки, кнопка «Назад»</string>
+    <string name="root_sum_appearance">Темы, цвета, панель, ночной режим</string>
+    <string name="root_sum_home">Фон, инструменты, карточки, разделы</string>
+    <string name="root_sum_ai">Модели, ключи, поведение ассистента</string>
+    <string name="root_sum_menu">Пункты меню и их порядок</string>
+    <string name="root_sum_privacy">Инкогнито, WebRTC, cookie-баннеры</string>
+    <string name="root_sum_security">PIN, биометрия, сохранённые пароли</string>
+    <string name="root_sum_adblock">Списки фильтров, уровень защиты, исключения</string>
+    <string name="root_sum_site">Правила для отдельных сайтов</string>
+    <string name="root_sum_proxy">Профили WireGuard / AmneziaWG, прокси</string>
+    <string name="root_sum_dns">Шифрованный DNS, защита от утечек</string>
+    <string name="root_sum_backup">Резервная копия и восстановление</string>
+    <string name="root_sum_cache">Место, которое занимают сайты</string>
+    <string name="root_sum_clear">История, cookies, кэш, загрузки</string>
+    <string name="root_sum_about">Версия, лицензии, политика конфиденциальности</string>
+</resources>

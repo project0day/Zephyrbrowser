@@ -364,7 +364,7 @@ class HomePageView @JvmOverloads constructor(
             val b = try {
                 // v1.5.1: the private bookmark group is GONE — incognito home shows the
                 // same (regular) bookmarks; they are the user's own picks, not history.
-                db.bookmarkDao().regular(Prefs.homeFeedCount)
+                db.bookmarkDao().regular(if (Prefs.homeFeedMode == 1) Int.MAX_VALUE else Prefs.homeFeedCount)
             } catch (_: Exception) { emptyList() }
             withContext(kotlinx.coroutines.Dispatchers.Main) {
                 quickSites = q
@@ -1034,7 +1034,9 @@ class HomePageView @JvmOverloads constructor(
         stripSectionBody(recentsSection)
         val items = recents.filter { it.url != Urls.DEFAULT_HOME }.take(Prefs.homeFeedCount)
         if (Prefs.homeFeedMode == 1) {
-            buildWideGrid(recentsSection, items.map { it.title.ifEmpty { Urls.domainOf(it.url) } to it.url })
+            buildWideGrid(recentsSection, items.map { h ->
+                FeedItem(h.title.ifEmpty { Urls.domainOf(h.url) }, h.url, h.visitedAt) { it.historyDao().deleteUrl(h.url) }
+            })
             if (items.isNotEmpty()) recentsSection.addView(feedFooter(R.string.home_recent_more, "history"))
         } else {
             recentsRow.removeAllViews()
@@ -1050,10 +1052,13 @@ class HomePageView @JvmOverloads constructor(
     private fun rebuildBookmarks() {
         // v1.7.9: same two feed modes as recents; the strip also clears any old "bmEmpty" text
         stripSectionBody(bookmarksSection)
-        val items = bookmarks.take(Prefs.homeFeedCount)
+        // v1.9.23 (user: «в вертикальной сетке пусть поместятся все закладки, сколько бы
+        // их ни было, и кнопку "Закладки" внизу убрать»): the grid shows every bookmark
+        val items = if (Prefs.homeFeedMode == 1) bookmarks else bookmarks.take(Prefs.homeFeedCount)
         if (Prefs.homeFeedMode == 1) {
-            buildWideGrid(bookmarksSection, items.map { it.title.ifEmpty { Urls.domainOf(it.url) } to it.url })
-            if (items.isNotEmpty()) bookmarksSection.addView(feedFooter(R.string.panel_bookmarks, "bookmarks"))
+            buildWideGrid(bookmarksSection, items.map { b ->
+                FeedItem(b.title.ifEmpty { Urls.domainOf(b.url) }, b.url, 0L) { it.bookmarkDao().delete(b) }
+            })
         } else {
             bookmarksRow.removeAllViews()
             for (b in items) bookmarksRow.addView(card(b.title.ifEmpty { Urls.domainOf(b.url) }, b.url) {
@@ -1082,11 +1087,25 @@ class HomePageView @JvmOverloads constructor(
      * (3 columns below 420dp screen width, 4 above); cells share the row width
      * equally (weight 1), so the grid always fills the content column.
      */
-    private fun buildWideGrid(section: LinearLayout, items: List<Pair<String, String>>) {
+    /** One card of a home feed, with what «Delete» in its long-press menu removes. */
+    private class FeedItem(val title: String, val url: String, val visitedAt: Long,
+                           val remove: suspend (com.zephyr.browser.db.AppDb) -> Unit)
+
+    /**
+     * v1.9.23 (user: «карточки закладок с превью красиво, и сетку — сколько в ряд —
+     * выбрать под себя»): the vertical feed is a grid of preview cards; the
+     * columns come from Settings → Home, and the preview keeps a 4:3 shape
+     * whatever the column width. Narrow cells drop the second text line.
+     */
+    private fun buildWideGrid(section: LinearLayout, items: List<FeedItem>) {
+        val columns = Prefs.homeFeedColumns
+        val gap = 8
         val widthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-        val columns = if (widthDp < 420) 3 else 4
+        val cellDp = ((widthDp - 32 - gap * (columns - 1)) / columns).toInt()
+        val previewDp = (cellDp * 0.75f).toInt().coerceIn(48, 220)
+        val compact = cellDp < 96
         var row: LinearLayout? = null
-        items.forEachIndexed { index, (title, url) ->
+        items.forEachIndexed { index, item ->
             if (index % columns == 0) {
                 val r = tilesRow().apply {
                     layoutParams = LinearLayout.LayoutParams(
@@ -1096,65 +1115,104 @@ class HomePageView @JvmOverloads constructor(
                 row = r
                 section.addView(r)
             }
-            row?.addView(wideCard(title, url), LinearLayout.LayoutParams(0, dp(88), 1f).apply {
-                marginEnd = if (index % columns == columns - 1 || index == items.lastIndex) 0 else dp(8)
+            val cell = withMenu(
+                if (columns == 1) listCard(item) else bigCard(item.title, item.url, item.visitedAt, previewDp, compact),
+                item.url, item.remove)
+            row?.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = if (index % columns == columns - 1) 0 else dp(gap)
+            })
+        }
+        // the last row keeps its cells the same width as the rows above
+        val left = items.size % columns
+        if (left != 0) repeat(columns - left) { i ->
+            row?.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply {
+                marginEnd = if (i == columns - left - 1) 0 else dp(gap)
             })
         }
     }
 
     /**
-     * v1.7.9 vertical feed cell: wide rounded card (fills 1/N of a grid row) —
-     * favicon in a 40dp soft rounded tile + 2-line title + domain (list-row look).
+     * v1.9.23 (user: «либо листом по одному — тонкие карточки как в окне закладок,
+     * только больше информации»): one card per row is a list row — the page's
+     * snapshot (or its icon) on the left, the title in two lines, the full
+     * address, and when it was visited.
      */
-    private fun wideCard(title: String, url: String): View {
+    private fun listCard(item: FeedItem): View {
+        val url = item.url
         val cell = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            background = cardBackground(radius = 16)
+            setPadding(dp(8), dp(8), dp(12), dp(8))
+            background = cardBackground(radius = 18)
             isClickable = true
             isFocusable = true
             setOnClickListener { Anim.press(this); onNavigate(url) }
         }
-        val tile = FrameLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+        val icon = FaviconLoader.load(context, url, item.title)
+        val thumb = FrameLayout(context).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(84), dp(62))
             background = GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
                 setColor(if (incognito) 0x666E5A96.toInt()
                     else onSurfaceVariantColor() and 0x00FFFFFF or 0x1A000000.toInt())
             }
+            clipToOutline = true
         }
         val iv = ImageView(context).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(icon)
         }
-        iv.setImageBitmap(FaviconLoader.load(context, url, title))
-        tile.addView(iv)
-        cell.addView(tile)
+        thumb.addView(iv)
+        if (!incognito && Prefs.homeSitePreviews) com.zephyr.browser.SitePreviews.get(url) { shot ->
+            if (shot == null || shot.isRecycled) return@get
+            thumb.removeView(iv)
+            thumb.addView(ImageView(context).apply {
+                setImageBitmap(shot)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            })
+            thumb.addView(ImageView(context).apply {
+                setImageBitmap(icon)
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xF2FFFFFF.toInt()) }
+                layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.BOTTOM or Gravity.START).apply {
+                    leftMargin = dp(5); bottomMargin = dp(5)
+                }
+            })
+        }
+        cell.addView(thumb)
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, 0, 0)
+            setPadding(dp(12), 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         texts.addView(TextView(context).apply {
-            text = title
-            textSize = 12.5f
+            text = item.title
+            textSize = 14f
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             setTextColor(onSurfaceColor())
             setLineSpacing(dp(1).toFloat(), 1f)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         })
         texts.addView(TextView(context).apply {
-            text = Urls.domainOf(url)
-            textSize = 10.5f
+            text = url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/')
+            textSize = 11.5f
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
             setTextColor(onSurfaceVariantColor())
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(2) }
+            setPadding(0, dp(3), 0, 0)
+        })
+        if (item.visitedAt > 0) texts.addView(TextView(context).apply {
+            text = android.text.format.DateUtils.getRelativeTimeSpanString(
+                item.visitedAt, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS,
+                android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE)
+            textSize = 11f
+            maxLines = 1
+            setTextColor(accentColor())
+            setPadding(0, dp(2), 0, 0)
         })
         cell.addView(texts)
         return cell
@@ -1335,10 +1393,12 @@ class HomePageView @JvmOverloads constructor(
      */
     private fun card(title: String, url: String, visitedAt: Long = 0L,
                      remove: suspend (com.zephyr.browser.db.AppDb) -> Unit): View =
-        (if (Prefs.homeCardsBig) bigCard(title, url, visitedAt) else smallCard(title, url)).apply {
-            isLongClickable = true
-            setOnLongClickListener { v -> cardMenu(v, url, remove); true }
-        }
+        withMenu(if (Prefs.homeCardsBig) bigCard(title, url, visitedAt) else smallCard(title, url), url, remove)
+
+    private fun withMenu(v: View, url: String, remove: suspend (com.zephyr.browser.db.AppDb) -> Unit): View = v.apply {
+        isLongClickable = true
+        setOnLongClickListener { cardMenu(it, url, remove); true }
+    }
 
     /** v1.9.23 (user: «при долгом нажатии на карточки могу ли я их удалить»):
      *  open in a new tab, or delete — the page's visits from history (Recent) or
@@ -1368,7 +1428,7 @@ class HomePageView @JvmOverloads constructor(
      * snapshot (none yet, previews off, private) the top shows the icon large
      * on a tint of the site's own colour.
      */
-    private fun bigCard(title: String, url: String, visitedAt: Long): View {
+    private fun bigCard(title: String, url: String, visitedAt: Long, previewDp: Int = 100, compact: Boolean = false): View {
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBackground(radius = 20)
@@ -1387,13 +1447,14 @@ class HomePageView @JvmOverloads constructor(
             else android.graphics.Bitmap.createScaledBitmap(icon, 1, 1, true).getPixel(0, 0) or 0xFF000000.toInt()
         } catch (_: Throwable) { 0xFF5F6368.toInt() }
         val preview = FrameLayout(context).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(100))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(previewDp))
             background = GradientDrawable().apply { setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tint, 0x40)) }
         }
+        val bigDp = (previewDp * 0.4f).toInt().coerceIn(20, 48)
         val big = ImageView(context).apply {
             setImageBitmap(icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(bigDp), dp(bigDp), Gravity.CENTER)
         }
         preview.addView(big)
         col.addView(preview)
@@ -1411,20 +1472,21 @@ class HomePageView @JvmOverloads constructor(
                 setPadding(dp(3), dp(3), dp(3), dp(3))
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xF2FFFFFF.toInt()) }
                 elevation = dp(2).toFloat()
-                layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.BOTTOM or Gravity.START).apply {
-                    leftMargin = dp(8); bottomMargin = dp(8)
+                val badge = if (compact) 18 else 24
+                layoutParams = FrameLayout.LayoutParams(dp(badge), dp(badge), Gravity.BOTTOM or Gravity.START).apply {
+                    leftMargin = dp(if (compact) 5 else 8); bottomMargin = dp(if (compact) 5 else 8)
                 }
             })
         }
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(9), dp(10), dp(10))
+            if (compact) setPadding(dp(6), dp(5), dp(6), dp(6)) else setPadding(dp(10), dp(9), dp(10), dp(10))
         }
         texts.addView(TextView(context).apply {
             text = title
-            textSize = 12.5f
-            maxLines = 2
-            minLines = 2
+            textSize = if (compact) 11f else 12.5f
+            maxLines = if (compact) 1 else 2
+            minLines = if (compact) 1 else 2
             ellipsize = android.text.TextUtils.TruncateAt.END
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             setTextColor(onSurfaceColor())
@@ -1439,6 +1501,7 @@ class HomePageView @JvmOverloads constructor(
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(onSurfaceVariantColor())
+            visibility = if (compact) View.GONE else View.VISIBLE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) }
         })

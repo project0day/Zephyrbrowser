@@ -35,6 +35,7 @@ object Prefs {
         val homeGridColumns = intPreferencesKey("home_grid_columns")    // 4 | 5 | 6
         val homeToolsColumns = intPreferencesKey("home_tools_columns")  // 1..10
         val homeFeedCount = intPreferencesKey("home_feed_count")        // FEED_COUNT_MIN..MAX
+        val homeFeedColumns = intPreferencesKey("home_feed_columns")    // FEED_COLUMNS_MIN..MAX
         val homeToolsRound = booleanPreferencesKey("home_tools_round")
         val homeToolsPlateRound = booleanPreferencesKey("home_tools_plate_round")
         val payAutofill = booleanPreferencesKey("pay_autofill")
@@ -282,6 +283,8 @@ object Prefs {
     var homeToolsColumns: Int = 4; private set
     /** v1.9.23: cards in the home «Recent» and «Bookmarks» rows (was a fixed 10). */
     var homeFeedCount: Int = FEED_COUNT_DEFAULT; private set
+    /** v1.9.23: cards per row in the vertical Recent / Bookmarks grid. */
+    var homeFeedColumns: Int = FEED_COLUMNS_DEFAULT; private set
     var homeToolsRound: Boolean = true; private set
     /** v1.9.23: the translucent plate behind each tool — a circle (else the rounded card). */
     var homeToolsPlateRound: Boolean = false; private set
@@ -519,6 +522,7 @@ object Prefs {
             homeGridColumns = p[K.homeGridColumns] ?: 4
             homeToolsColumns = (p[K.homeToolsColumns] ?: 4).coerceIn(TOOLS_COLUMNS_MIN, TOOLS_COLUMNS_MAX)
             homeFeedCount = (p[K.homeFeedCount] ?: FEED_COUNT_DEFAULT).coerceIn(FEED_COUNT_MIN, FEED_COUNT_MAX)
+            homeFeedColumns = (p[K.homeFeedColumns] ?: FEED_COLUMNS_DEFAULT).coerceIn(FEED_COLUMNS_MIN, FEED_COLUMNS_MAX)
             homeToolsRound = p[K.homeToolsRound] ?: true
             homeToolsPlateRound = p[K.homeToolsPlateRound] ?: false
             payAutofill = p[K.payAutofill] ?: true
@@ -963,6 +967,12 @@ object Prefs {
     fun setHomeFeedCount(n: Int) {
         val c = n.coerceIn(FEED_COUNT_MIN, FEED_COUNT_MAX); homeFeedCount = c; mutate(K.homeFeedCount, c)
     }
+    fun setHomeFeedColumns(n: Int) {
+        val c = n.coerceIn(FEED_COLUMNS_MIN, FEED_COLUMNS_MAX); homeFeedColumns = c; mutate(K.homeFeedColumns, c)
+    }
+    const val FEED_COLUMNS_MIN = 1
+    const val FEED_COLUMNS_MAX = 6
+    const val FEED_COLUMNS_DEFAULT = 3
     const val FEED_COUNT_MIN = 5
     const val FEED_COUNT_MAX = 100
     const val FEED_COUNT_DEFAULT = 30

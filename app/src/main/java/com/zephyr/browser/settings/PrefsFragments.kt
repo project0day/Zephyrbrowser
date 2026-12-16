@@ -894,6 +894,8 @@ class HomePrefsFragment : Fragment() {
         // v1.9.23: the card look for recents and bookmarks
         col.addView(SettingsUi.sliderRow(ctx, R.drawable.ic_bookmark, getString(R.string.set_home_feed_count),
             Prefs.FEED_COUNT_MIN, Prefs.FEED_COUNT_MAX, Prefs.homeFeedCount) { Prefs.setHomeFeedCount(it) })
+        col.addView(SettingsUi.sliderRow(ctx, R.drawable.ic_grid, getString(R.string.set_home_grid_columns),
+            Prefs.FEED_COLUMNS_MIN, Prefs.FEED_COLUMNS_MAX, Prefs.homeFeedColumns) { Prefs.setHomeFeedColumns(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_image, getString(R.string.home_cards_big),
             getString(R.string.home_cards_big_sum), Prefs.homeCardsBig) { Prefs.setHomeCardsBig(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_grid, getString(R.string.home_quick_access), getString(R.string.h_home_quick_access),

@@ -568,15 +568,29 @@ class HistoryPanelFragment : Fragment() {
             .show()
     }
 
+    /** v1.9.23 (user: «в истории добавь удалить только за последний час, день,
+     *  неделю, месяц и за всё»): the trash button asks for the period first. */
     private fun confirmClearAll() {
         val ctx = context ?: return
+        val hour = 3600_000L
+        val spans = longArrayOf(hour, 24 * hour, 7 * 24 * hour, 30 * 24 * hour, 0L)   // 0 = all time
+        val names = arrayOf(getString(R.string.clear_range_1h), getString(R.string.clear_range_24h),
+            getString(R.string.hist_range_7d), getString(R.string.hist_range_30d), getString(R.string.clear_range_all))
+        var pick = 0
         ZDialogBuilder(ctx)
-            .setTitle(R.string.hist_clear_all)
-            .setMessage(R.string.hist_clear_confirm)
+            .setTitle(R.string.hist_clear_title)
+            .setSingleChoiceItems(names, pick) { _, which -> pick = which }
             .setPositiveButton(R.string.delete) { _, _ ->
+                val span = spans[pick]
                 io.launch {
-                    try { AppDb.get(ctx.applicationContext).historyDao().clear() } catch (_: Exception) {}
-                    withContext(Dispatchers.Main) { reload() }
+                    val dao = AppDb.get(ctx.applicationContext).historyDao()
+                    try {
+                        if (span == 0L) dao.clear() else dao.deleteSince(System.currentTimeMillis() - span)
+                    } catch (_: Exception) {}
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(ctx, getString(R.string.hist_cleared_fmt, names[pick]), Toast.LENGTH_SHORT).show()
+                        reload()
+                    }
                 }
             }
             .setNegativeButton(R.string.cancel, null)

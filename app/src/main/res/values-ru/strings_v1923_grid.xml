@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_home_grid_columns">Карточек в ряд в вертикальной ленте (1 = список)</string>
+</resources>

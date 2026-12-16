@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_select">Select</string>
+    <string name="bm_select_all">Select all</string>
+    <string name="bm_selected_fmt">Selected: %1$d</string>
+    <string name="bm_delete_selected_msg">Delete %1$d bookmarks?</string>
+    <string name="bm_dedupe">Remove duplicates</string>
+    <string name="bm_dedupe_msg">Found %1$d duplicate bookmarks (same address). The oldest copy of each stays.</string>
+    <string name="bm_dedupe_none">No duplicates</string>
+    <string name="hist_clear_title">Delete history</string>
+    <string name="hist_range_7d">Last 7 days</string>
+    <string name="hist_range_30d">Last 30 days</string>
+    <string name="hist_cleared_fmt">History deleted: %1$s</string>
+    <string name="root_sum_general">Language, search engine, tabs, Back button</string>
+    <string name="root_sum_appearance">Themes, colors, toolbar, night mode</string>
+    <string name="root_sum_home">Wallpaper, tools, cards, sections</string>
+    <string name="root_sum_ai">Models, keys, assistant behavior</string>
+    <string name="root_sum_menu">Menu items and their order</string>
+    <string name="root_sum_privacy">Incognito, WebRTC, cookie banners</string>
+    <string name="root_sum_security">PIN, biometrics, saved passwords</string>
+    <string name="root_sum_adblock">Filter lists, protection level, exceptions</string>
+    <string name="root_sum_site">Rules for individual sites</string>
+    <string name="root_sum_proxy">WireGuard / AmneziaWG profiles, proxy</string>
+    <string name="root_sum_dns">Encrypted DNS, leak protection</string>
+    <string name="root_sum_backup">Backup and restore your data</string>
+    <string name="root_sum_cache">Storage used by sites</string>
+    <string name="root_sum_clear">History, cookies, cache, downloads</string>
+    <string name="root_sum_about">Version, licenses, privacy policy</string>
+</resources>

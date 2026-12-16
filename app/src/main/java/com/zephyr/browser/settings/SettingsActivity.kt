@@ -119,7 +119,8 @@ class SettingsActivity : AppCompatActivity() {
         // results render INLINE right under the field; the normal list hides meanwhile.
         searchResults = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         col.addView(searchResults)
-        col.addView(protectionHero())
+        // v1.9.23 (user: «убрать карточку рекламы "Защита" — смысл её там?»): the
+        // ad-block hero is gone; «Блокировка рекламы» is a row like every other screen
 
         // v1.7.1: grouped card layout (user: "разбить на группы с карточками — красивее,
         // чем плоский фон"). Rows keep their icons/click behavior; cards sit on the soft
@@ -130,8 +131,10 @@ class SettingsActivity : AppCompatActivity() {
             build(card)
             col.addView(card)
         }
-        fun nav(to: LinearLayout, icon: Int, title: String, screen: String) {
-            to.addView(SettingsUi.clickRow(ctx, icon, title) { openScreen(screen) })
+        // v1.9.23 (user: «марафет навести в настройках»): every screen row says in
+        // one line what is inside, so the list reads without opening each screen
+        fun nav(to: LinearLayout, icon: Int, title: String, screen: String, sum: Int) {
+            to.addView(SettingsUi.clickRowSummary(ctx, icon, title, getString(sum)) { openScreen(screen) })
         }
         fun div(to: LinearLayout) { to.addView(SettingsUi.rowDivider(ctx)) }
 
@@ -139,29 +142,29 @@ class SettingsActivity : AppCompatActivity() {
         // засунь в группу Персонализация сверху»): logically ordered groups — personalization
         // first, privacy & protection second, data third, and About as the very LAST card.
         group(R.string.grp_personalization) { card ->
-            nav(card, R.drawable.ic_tune, getString(R.string.set_general), "general")
+            nav(card, R.drawable.ic_tune, getString(R.string.set_general), "general", R.string.root_sum_general)
             div(card)
-            nav(card, R.drawable.ic_palette, getString(R.string.set_appearance), "appearance")
+            nav(card, R.drawable.ic_palette, getString(R.string.set_appearance), "appearance", R.string.root_sum_appearance)
             div(card)
-            nav(card, R.drawable.ic_grid, getString(R.string.set_home_screen), "home")
+            nav(card, R.drawable.ic_grid, getString(R.string.set_home_screen), "home", R.string.root_sum_home)
             div(card)
-            nav(card, R.drawable.ic_ai, getString(R.string.set_ai_assistant), "ai")
+            nav(card, R.drawable.ic_ai, getString(R.string.set_ai_assistant), "ai", R.string.root_sum_ai)
             div(card)
-            nav(card, R.drawable.ic_list, getString(R.string.set_menu), "menu")
+            nav(card, R.drawable.ic_list, getString(R.string.set_menu), "menu", R.string.root_sum_menu)
         }
         group(R.string.grp_network_privacy) { card ->
-            nav(card, R.drawable.ic_shield, getString(R.string.set_privacy), "privacy")
+            nav(card, R.drawable.ic_shield, getString(R.string.set_privacy), "privacy", R.string.root_sum_privacy)
             div(card)
-            nav(card, R.drawable.ic_key, getString(R.string.set_security), "security")
+            nav(card, R.drawable.ic_key, getString(R.string.set_security), "security", R.string.root_sum_security)
             div(card)
-            nav(card, R.drawable.ic_block, getString(R.string.set_adblock), "adblock")
+            nav(card, R.drawable.ic_block, getString(R.string.set_adblock), "adblock", R.string.root_sum_adblock)
             div(card)
-            nav(card, R.drawable.ic_website, getString(R.string.set_site), "site")
+            nav(card, R.drawable.ic_website, getString(R.string.set_site), "site", R.string.root_sum_site)
             div(card)
-            nav(card, R.drawable.ic_vpn, getString(R.string.set_proxy), "proxy")
+            nav(card, R.drawable.ic_vpn, getString(R.string.set_proxy), "proxy", R.string.root_sum_proxy)
             div(card)
             // v1.7.0: built-in DNS + leak protection
-            nav(card, R.drawable.ic_globe, getString(R.string.set_dns), "dns")
+            nav(card, R.drawable.ic_globe, getString(R.string.set_dns), "dns", R.string.root_sum_dns)
         }
         // v1.7.6 (user: «почему Пароли/скрипты/автозаполнение/платёжные данные нет в
         // настройках пунктами отдельно — они доступны только из попапа!»): every
@@ -234,16 +237,16 @@ class SettingsActivity : AppCompatActivity() {
                 openDataPanel("offline")
             })
             div(card)
-            nav(card, R.drawable.ic_upload, getString(R.string.set_backup_screen), "backup")
+            nav(card, R.drawable.ic_upload, getString(R.string.set_backup_screen), "backup", R.string.root_sum_backup)
             div(card)
             // v1.7.9: per-site data/cache manager (storage, cookies, selective cleanup)
-            nav(card, R.drawable.ic_storage, getString(R.string.cache_title), "cache")
+            nav(card, R.drawable.ic_storage, getString(R.string.cache_title), "cache", R.string.root_sum_cache)
             div(card)
-            nav(card, R.drawable.ic_delete, getString(R.string.set_clear), "clear")
+            nav(card, R.drawable.ic_delete, getString(R.string.set_clear), "clear", R.string.root_sum_clear)
         }
         // v1.7.3: «О приложении» — its own single-row card at the very BOTTOM of the list.
         group(R.string.grp_app) { card ->
-            nav(card, R.drawable.ic_info, getString(R.string.set_about), "about")
+            nav(card, R.drawable.ic_info, getString(R.string.set_about), "about", R.string.root_sum_about)
         }
         return root
     }
@@ -346,97 +349,6 @@ class SettingsActivity : AppCompatActivity() {
             card.addView(SettingsUi.clickRowSummary(this, iconForScreen(e.screen), e.title, e.where) { goTo(e.screen) })
         }
         res.addView(card)
-    }
-
-    /** v1.9.16: gradient «Защита» hero with the ad-block counters; tap → ad-block screen. */
-    private fun protectionHero(): View {
-        val ctx = this
-        val on = com.zephyr.browser.Prefs.adBlockMode > 0
-        val accent = SettingsUi.themedColor(ctx, R.attr.colorPrimary)
-        val card = android.widget.FrameLayout(ctx).apply {
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                if (on) intArrayOf(accent, androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF8A4DFF.toInt(), 0.5f), 0xFF14B8A6.toInt())
-                else intArrayOf(0xFF7C86A2.toInt(), 0xFF535B75.toInt())
-            ).apply { cornerRadius = dp(24).toFloat() }
-            clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                setMargins(dp(12), 0, dp(12), dp(8))
-            }
-            isClickable = true
-            foreground = SettingsUi.ripple(ctx)
-            setOnClickListener { openScreen("adblock") }
-        }
-        // soft decorative circle in the corner
-        card.addView(View(ctx).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(0x22FFFFFF)
-            }
-            layoutParams = android.widget.FrameLayout.LayoutParams(dp(170), dp(170), Gravity.END or Gravity.TOP).apply {
-                topMargin = -dp(60); marginEnd = -dp(40)
-            }
-        })
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        row.addView(android.widget.FrameLayout(ctx).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(17).toFloat(); setColor(0x33FFFFFF)
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(50), dp(50))
-            addView(android.widget.ImageView(ctx).apply {
-                setImageResource(R.drawable.ic_shield)
-                imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
-                layoutParams = android.widget.FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
-            })
-        })
-        val col = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) }
-        }
-        col.addView(TextView(ctx).apply {
-            text = getString(if (on) R.string.set_protect_high else R.string.set_protect_off)
-            textSize = 16.5f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(0xFFFFFFFF.toInt())
-        })
-        col.addView(TextView(ctx).apply {
-            text = getString(R.string.set_protect_sub)
-            textSize = 12.5f
-            setTextColor(0xDDFFFFFF.toInt())
-            setPadding(0, dp(2), 0, 0)
-        })
-        if (on) {
-            val nf = java.text.NumberFormat.getIntegerInstance()
-            val stats = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(8), 0, 0)
-            }
-            fun stat(value: Long, label: String) = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(18) }
-                addView(TextView(ctx).apply {
-                    text = nf.format(value); textSize = 15f
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    setTextColor(0xFFFFFFFF.toInt())
-                })
-                addView(TextView(ctx).apply {
-                    text = label; textSize = 11.5f
-                    setTextColor(0xCCFFFFFF.toInt())
-                })
-            }
-            stats.addView(stat(com.zephyr.browser.AdBlockManager.blockedTotal(), getString(R.string.set_protect_total)))
-            stats.addView(stat(com.zephyr.browser.AdBlockManager.blockedToday(), getString(R.string.set_protect_today)))
-            col.addView(stats)
-        }
-        row.addView(col)
-        card.addView(row)
-        return card
     }
 
     /** v1.7.6: opens a personal-data panel (passwords / autofill / payments / scripts /

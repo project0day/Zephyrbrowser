@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_select">Seleccionar</string>
+    <string name="bm_select_all">Seleccionar todo</string>
+    <string name="bm_selected_fmt">Seleccionados: %1$d</string>
+    <string name="bm_delete_selected_msg">¿Eliminar %1$d marcadores?</string>
+    <string name="bm_dedupe">Eliminar duplicados</string>
+    <string name="bm_dedupe_msg">Se encontraron %1$d marcadores duplicados (misma dirección). Se conserva la copia más antigua de cada uno.</string>
+    <string name="bm_dedupe_none">No hay duplicados</string>
+    <string name="hist_clear_title">Eliminar historial</string>
+    <string name="hist_range_7d">Últimos 7 días</string>
+    <string name="hist_range_30d">Últimos 30 días</string>
+    <string name="hist_cleared_fmt">Historial eliminado: %1$s</string>
+    <string name="root_sum_general">Idioma, buscador, pestañas, botón Atrás</string>
+    <string name="root_sum_appearance">Temas, colores, barra, modo nocturno</string>
+    <string name="root_sum_home">Fondo, herramientas, tarjetas, secciones</string>
+    <string name="root_sum_ai">Modelos, claves, comportamiento del asistente</string>
+    <string name="root_sum_menu">Elementos del menú y su orden</string>
+    <string name="root_sum_privacy">Incógnito, WebRTC, avisos de cookies</string>
+    <string name="root_sum_security">PIN, biometría, contraseñas guardadas</string>
+    <string name="root_sum_adblock">Listas de filtros, nivel de protección, excepciones</string>
+    <string name="root_sum_site">Reglas para cada sitio</string>
+    <string name="root_sum_proxy">Perfiles WireGuard / AmneziaWG, proxy</string>
+    <string name="root_sum_dns">DNS cifrado, protección contra fugas</string>
+    <string name="root_sum_backup">Copia de seguridad y restauración</string>
+    <string name="root_sum_cache">Espacio usado por los sitios</string>
+    <string name="root_sum_clear">Historial, cookies, caché, descargas</string>
+    <string name="root_sum_about">Versión, licencias, política de privacidad</string>
+</resources>
