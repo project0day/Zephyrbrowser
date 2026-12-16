@@ -1262,6 +1262,16 @@ class MainActivity : AppCompatActivity() {
             updateOmniboxForTab(tab)
             return
         }
+        // v1.9.24 (user: «с главной открыл закладку, жму назад — открывается
+        // википедия, которую смотрел до этого, а должна главная»): the page the
+        // home screen covered stays in the WebView's history, so Back skipped the
+        // home screen. It is now remembered as the step before the opened page.
+        val covered = tab.webView?.takeIf { homeView.visibility == View.VISIBLE && it.url?.startsWith("http") == true }
+        if (covered != null) {
+            tab.homeSlot = covered.copyBackForwardList().currentIndex + 1
+            tab.homeSlotUrl = url
+            tab.homeSlotBack = tab.homeLink == TabManager.HOME_AFTER   // home BEFORE a first page: nothing behind it
+        }
         tab.homeLink = TabManager.HOME_NONE   // v1.9.22: a new page replaces the home entry
         hideHome()
         val wv = tabs.ensureWebView(tab)
@@ -1353,8 +1363,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun historyStep(tab: TabManager.Tab): Boolean {
-        if (tab.isHome) return tab.homeLink == TabManager.HOME_AFTER && returnToPageUnderHome(tab)
+        if (tab.isHome) {
+            // home between two pages: Back goes to the page before it
+            if (tab.homeLink == TabManager.HOME_BEFORE && atHomeSlot(tab, 0) && tab.homeSlotBack) {
+                tab.webView?.let { try { it.onResume() } catch (_: Exception) {}; it.goBack() }
+                return returnToPageUnderHome(tab)
+            }
+            return tab.homeLink == TabManager.HOME_AFTER && returnToPageUnderHome(tab)
+        }
         val wv = tab.webView
+        // the page opened from the home screen: home is the step before it
+        if (atHomeSlot(tab, 0)) {
+            goHome(TabManager.HOME_BEFORE)
+            return true
+        }
         if (wv != null && wv.canGoBack()) {
             try { wv.onResume() } catch (_: Exception) {}
             wv.goBack()
@@ -1388,12 +1410,37 @@ class MainActivity : AppCompatActivity() {
     /** @return false when there is no step forward. */
     private fun historyForward(): Boolean {
         val tab = tabs.current ?: return false
-        if (tab.isHome) return tab.homeLink == TabManager.HOME_BEFORE && returnToPageUnderHome(tab)
+        if (tab.isHome) {
+            // home between two pages: Forward goes to the page opened from it
+            if (tab.homeLink == TabManager.HOME_AFTER && atHomeSlot(tab, -1)) {
+                tab.webView?.let { try { it.onResume() } catch (_: Exception) {}; it.goForward() }
+                return returnToPageUnderHome(tab)
+            }
+            return tab.homeLink == TabManager.HOME_BEFORE && returnToPageUnderHome(tab)
+        }
+        // the page before home: Forward shows home again
+        if (atHomeSlot(tab, -1) && tab.homeSlotBack) {
+            goHome(TabManager.HOME_AFTER)
+            return true
+        }
         val wv = tab.webView ?: return false
         if (!wv.canGoForward()) return false
         try { wv.onResume() } catch (_: Exception) {}
         wv.goForward()
         return true
+    }
+
+    /** v1.9.24: whether the tab's WebView stands at its home slot (+[offset]) and
+     *  the slot still holds the page that was opened from home. */
+    private fun atHomeSlot(tab: TabManager.Tab, offset: Int): Boolean {
+        val slot = tab.homeSlot
+        if (slot < 1) return false
+        val list = tab.webView?.copyBackForwardList() ?: return false
+        if (list.currentIndex != slot + offset) return false
+        val item = list.getItemAtIndex(slot)
+        val ok = item != null && (item.originalUrl == tab.homeSlotUrl || item.url == tab.homeSlotUrl)
+        if (!ok) { tab.homeSlot = -1; tab.homeSlotUrl = null }   // that entry was replaced
+        return ok
     }
 
     /** [link]: how the home screen relates to the page it now covers — Home

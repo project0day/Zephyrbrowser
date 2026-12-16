@@ -87,6 +87,14 @@ class TabManager(private val context: Context) {
         /** v1.9.22: HOME_NONE / HOME_AFTER / HOME_BEFORE. The home screen is not a
          *  WebView page, so it is kept as one virtual history entry here. */
         var homeLink: Int = HOME_NONE
+        /** v1.9.24: a page opened FROM the home screen while the home screen covered
+         *  another page of this tab: home is a step between them, as in Chrome.
+         *  [homeSlot] is the WebView history index of that opened page (-1 = none),
+         *  [homeSlotUrl] the address it was opened with (the slot is gone once that
+         *  entry is replaced), [homeSlotBack] whether a page lies before home. */
+        var homeSlot: Int = -1
+        var homeSlotUrl: String? = null
+        var homeSlotBack: Boolean = false
         /** v1.9.22: the live page the home screen covers (null when there is none). */
         val pageUnderHome: String?
             get() = if (!isHome) null else webView?.url?.takeIf { it.startsWith("http") } ?: savedUnder
