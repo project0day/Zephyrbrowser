@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_app">«Назад» возвращает в приложение</string>
+    <string name="set_back_to_app_sum">Ссылка из другого приложения (X, Telegram…): «Назад» идёт по её страницам, затем закрывает вкладку и возвращает в это приложение</string>
+</resources>

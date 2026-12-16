@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_vpn">VPN y proxy</string>
+    <string name="menu_adblock">Bloqueo de anuncios</string>
+    <string name="menu_privacy">Privacidad</string>
+    <string name="menu_site_settings">Ajustes de sitios</string>
+    <string name="menu_screenshot">Captura de página</string>
+    <string name="menu_save_pdf">Guardar como PDF</string>
+    <string name="copy">Copiar</string>
+    <string name="shot_need_page">Abre primero una página</string>
+    <string name="shot_saved">Captura guardada en la galería</string>
+    <string name="shot_failed">No se ha podido hacer la captura</string>
+    <string name="pdf_failed">No se ha podido crear el PDF</string>
+    <string name="menu_customize_sum_v16">Reordena y activa o desactiva botones: todo se guarda al instante. Hay disponibles VPN, bloqueadores, captura de pantalla, PDF y más.</string>
+    <string name="menu_preview">Vista previa del menú</string>
+    <string name="menu_actions_section">Acciones</string>
+    <string name="menu_reset_done">Orden predeterminado restaurado</string>
+    <string name="menu_empty_preview">Todas las filas ocultas</string>
+    <string name="menu_more_items">+ %1$d más…</string>
+</resources>

@@ -15,7 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.ai.AgentCrypto
@@ -191,7 +191,7 @@ class AgentPrefsFragment : Fragment() {
 
     private fun confirmRegenerate() {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.agent_new_code)
             .setMessage(R.string.agent_regenerate_confirm)
             .setPositiveButton(R.string.ok) { _, _ -> generate() }
@@ -201,7 +201,7 @@ class AgentPrefsFragment : Fragment() {
 
     private fun confirmUnpair() {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.agent_unpair)
             .setMessage(R.string.agent_unpair_confirm)
             .setPositiveButton(R.string.delete) { _, _ ->
@@ -221,7 +221,7 @@ class AgentPrefsFragment : Fragment() {
             setSingleLine(true)
             hint = "https://ntfy.sh"
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.agent_relay)
             .setMessage(R.string.agent_relay_hint)
             .setView(LinearLayout(ctx).apply {

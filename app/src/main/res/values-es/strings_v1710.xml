@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.10: feedback-fix strings (translation progress, files error fallback) -->
+<resources>
+    <string name="translate_progress_fmt">Traduciendo… %1$d%%</string>
+    <string name="files_error_title">Archivos: no se ha podido abrir la pantalla</string>
+    <string name="files_error_body">Algo salió mal al abrir Archivos. Se ha guardado un informe de fallo en last_crash.txt: compártelo con el desarrollador y el problema se corregirá.</string>
+    <string name="crash_reported">Informe de fallo guardado</string>
+</resources>

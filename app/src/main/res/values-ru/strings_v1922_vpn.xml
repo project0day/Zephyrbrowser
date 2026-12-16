@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_section_protection">Защита</string>
+    <string name="vpn_scope_phone">Весь телефон</string>
+    <string name="vpn_scope_browser">Только браузер</string>
+    <string name="vpn_applied_reconnect">Переподключаюсь, чтобы применить</string>
+    <string name="vpn_no_profile_hint">Импортируйте профиль .conf, чтобы подключиться</string>
+    <string name="vpn_retry">Повторить</string>
+    <string name="vpn_you">Вы</string>
+    <string name="vpn_map_toggle">Карта подключения</string>
+    <string name="vpn_map_toggle_sum">Показывает маршрут на карте мира. Город определяется по IP через ipwho.is</string>
+    <string name="vpn_check_ip">Проверить IP и утечки DNS</string>
+    <string name="vpn_check_ip_sum">Откроет ipleak.net в новой вкладке</string>
+    <string name="vpn_split_count_fmt">Вне VPN приложений: %1$d</string>
+    <string name="proxy_apply_short">Применить</string>
+    <string name="vw_title_on">VPN включён</string>
+    <string name="vw_title_off">VPN выключен</string>
+    <string name="vw_tap_to_connect">Нажмите, чтобы подключить</string>
+    <string name="vw_tap_to_retry">Нажмите, чтобы повторить</string>
+    <string name="vw_no_profile">Нет профиля — нажмите для импорта</string>
+    <string name="vw_widget_label">Zephyr VPN</string>
+    <string name="vw_widget_desc">Включение и выключение VPN одним нажатием</string>
+</resources>

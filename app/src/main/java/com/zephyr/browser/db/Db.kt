@@ -215,6 +215,13 @@ interface HistoryDao {
     suspend fun recentSince(since: Long, limit: Int): List<HistoryEntity>
     @Query("SELECT * FROM history WHERE title LIKE '%' || :q || '%' OR url LIKE '%' || :q || '%' ORDER BY visitedAt DESC")
     suspend fun search(q: String): List<HistoryEntity>
+    /** v1.9.16: paged history for the panel (no more loading the whole period at once). */
+    @Query("SELECT * FROM history ORDER BY visitedAt DESC LIMIT :limit OFFSET :offset")
+    suspend fun page(limit: Int, offset: Int): List<HistoryEntity>
+    @Query("SELECT * FROM history WHERE title LIKE '%' || :q || '%' OR url LIKE '%' || :q || '%' ORDER BY visitedAt DESC LIMIT :limit")
+    suspend fun searchLimited(q: String, limit: Int): List<HistoryEntity>
+    @Query("SELECT COUNT(*) FROM history WHERE visitedAt >= :from AND visitedAt < :to")
+    suspend fun countBetween(from: Long, to: Long): Int
     @Insert
     suspend fun insert(h: HistoryEntity)
     @Query("DELETE FROM history WHERE id = :id")
@@ -315,6 +322,8 @@ interface DownloadDao {
     suspend fun setPriority(id: Long, priority: Int)
     @Query("UPDATE downloads SET fileName = :name, mime = :mime WHERE id = :id")
     suspend fun updateNameMime(id: Long, name: String, mime: String)
+    @Query("SELECT * FROM downloads WHERE status = 0 ORDER BY addedAt DESC")
+    suspend fun running(): List<DownloadEntry>
     @Query("SELECT * FROM downloads WHERE id = :id")
     suspend fun byId(id: Long): DownloadEntry?
     @Delete

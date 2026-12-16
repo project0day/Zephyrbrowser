@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_tools_design">Темы и фоны</string>
+    <string name="ai_tools_design_sub">Ассистент собирает тему приложения или фон главного экрана по запросу («тема в стиле…»), а вы применяете её из карточки</string>
+    <string name="st_design">Собираю оформление…</string>
+    <string name="ai_style_theme">Тема приложения</string>
+    <string name="ai_style_home">Фон главной</string>
+    <string name="ai_style_applied">Применено</string>
+    <string name="ai_style_dismissed">Отменено</string>
+    <string name="ai_style_apply">Применить</string>
+</resources>

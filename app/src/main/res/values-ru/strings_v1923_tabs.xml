@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tabs_open_current">Открывать вкладки на текущей</string>
+    <string name="h_tabs_open_current">Список вкладок открывается прокрученным к открытой вкладке (новые — внизу), как в Chrome</string>
+</resources>

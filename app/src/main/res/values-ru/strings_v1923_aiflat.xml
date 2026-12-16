@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_ai_flat">Ответы без пузырей</string>
+    <string name="set_ai_flat_sum">Ответ ИИ — обычный текст во всю ширину; в пузырях остаются только ваши сообщения</string>
+    <string name="set_ai_typewriter">Плавная печать ответа</string>
+    <string name="set_ai_typewriter_sum">Ответ появляется постепенно, ровным темпом, а не рывками кусками</string>
+</resources>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cp_was">Avant</string>
+    <string name="cp_palette">Palette</string>
+    <string name="cp_spectrum">Spectre</string>
+    <string name="cp_recent">Récentes</string>
+    <string name="cp_default">Par défaut</string>
+    <string name="cp_hex">Code HEX</string>
+    <string name="cp_hex_bad">Saisissez 6 caractères, ex. 1A73E8</string>
+    <string name="cp_apply">Appliquer</string>
+    <string name="set_color_sheet">Nouveau sélecteur de couleur</string>
+    <string name="set_color_sheet_sum">Palette, spectre et code HEX dans une seule fenêtre — touchez une couleur ou saisissez un code</string>
+    <string name="set_adblock_v2">Nouvel écran du bloqueur</string>
+    <string name="set_adblock_v2_sum">Page « Blocage des pubs » repensée avec statistiques et réglages rapides</string>
+    <string name="ab2_today">bloquées aujourd\'hui</string>
+    <string name="ab2_total">au total</string>
+    <string name="ab2_trackers">traqueurs</string>
+    <string name="ab2_rules">règles</string>
+    <string name="ab2_chip_on">Active</string>
+    <string name="ab2_chip_off">Désactivée</string>
+    <string name="ab2_power_off">Désactiver le blocage</string>
+    <string name="ab2_protection">Protection</string>
+    <string name="ab2_youtube_sum">Passe les pubs vidéo et masque les bannières du lecteur</string>
+    <string name="ab2_add_site">Ajouter un site</string>
+    <string name="ab2_site_removed">%s retiré des exceptions</string>
+    <string name="ab2_undo">Annuler</string>
+    <string name="ab2_site_bad">Saisissez un domaine, ex. example.com</string>
+    <string name="ab2_lists_summary">%1$d sur %2$d activées · %3$s règles</string>
+    <string name="ab2_update_all">Tout mettre à jour</string>
+    <string name="ab2_cat_privacy">Traqueurs</string>
+    <string name="ab2_cat_ads">Pubs</string>
+    <string name="ab2_loading">Téléchargement…</string>
+    <string name="ab2_not_loaded">non téléchargée</string>
+    <string name="ab2_from_url">Par lien</string>
+    <string name="ab2_from_file">Depuis un fichier</string>
+    <string name="ab2_updated_all">%1$d listes mises à jour · %2$d règles</string>
+    <string name="ab2_url_bad">Le lien doit commencer par http</string>
+</resources>

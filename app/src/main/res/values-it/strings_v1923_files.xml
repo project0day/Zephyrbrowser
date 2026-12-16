@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_tab_overview">Panoramica</string>
+    <string name="fo_search">Cerca in tutta la memoria</string>
+    <string name="fo_storage_title">Memoria interna</string>
+    <string name="fo_storage_used_fmt">%1$s di %2$s usati</string>
+    <string name="fo_storage_free_fmt">%1$s liberi</string>
+    <string name="fo_categories">Categorie</string>
+    <string name="fo_recent">Recenti</string>
+    <string name="fo_all">Tutti</string>
+    <string name="fo_count_fmt">%1$d · %2$s</string>
+    <string name="fo_trash_sub_fmt">File: %1$d · conservati 30 giorni</string>
+    <string name="fo_sched">Pianificatore download</string>
+    <string name="fo_sched_sub">Solo Wi‑Fi, di notte</string>
+    <string name="fo_cat_downloads">Download</string>
+    <string name="fo_cat_photos">Foto</string>
+    <string name="fo_cat_videos">Video</string>
+    <string name="fo_cat_music">Musica</string>
+    <string name="fo_cat_docs">Documenti</string>
+    <string name="fo_cat_apk">APK</string>
+    <string name="set_files_overview">Scheda «Panoramica» in File</string>
+    <string name="set_files_overview_sum">Memoria, categorie e file recenti nella prima schermata</string>
+</resources>

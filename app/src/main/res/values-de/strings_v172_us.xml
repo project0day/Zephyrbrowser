@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.2: userscript engine (agent 4-c) — Scripts panel rewrite strings. -->
+<resources>
+    <string name="scr_add">Skript hinzufügen</string>
+    <string name="scr_import_us">.user.js importieren</string>
+    <string name="scr_more">Mehr</string>
+    <string name="scr_import_failed">Datei konnte nicht gelesen werden</string>
+    <string name="scr_example_btn">Beispiel einfügen</string>
+    <string name="scr_runat_start">beim Start</string>
+    <string name="scr_runat_end">am Ende</string>
+    <string name="scr_runat_idle">bei Inaktivität</string>
+    <string name="scr_hint">Skripte im Tampermonkey-Format (.user.js) laufen automatisch auf passenden Seiten. Die Regeln stehen im Kopf: @match — wo sie laufen, @exclude — wo nicht, @run-at — wann (document-start, document-end, document-idle).</string>
+</resources>

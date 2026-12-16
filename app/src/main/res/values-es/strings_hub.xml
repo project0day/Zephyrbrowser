@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tools">Herramientas</string>
+    <string name="home_continue">Continuar</string>
+    <string name="home_variant_hub">Aurora</string>
+    <string name="home_variant_hub_desc">Saludo, continuar, tus herramientas, descarga en vivo</string>
+    <string name="home_tools_title">Herramientas de inicio</string>
+    <string name="home_tools_edit">Personalizar</string>
+    <string name="home_tools_more">Herramientas disponibles</string>
+    <string name="home_dl_more">+%d más</string>
+    <string name="menu_title_full">Menú</string>
+    <string name="menu_search_hint">Buscar en el menú</string>
+    <string name="menu_style">Estilo del menú</string>
+    <string name="menu_style_list">Lista compacta</string>
+    <string name="menu_style_full">Pantalla completa</string>
+    <string name="menu_custom_section">Mis elementos</string>
+    <string name="menu_custom_add">Añadir elemento</string>
+    <string name="menu_custom_title_hint">Nombre</string>
+    <string name="menu_custom_value_hint">Dirección o JavaScript</string>
+    <string name="menu_custom_link">Enlace</string>
+    <string name="menu_custom_script">Script</string>
+    <string name="menu_custom_delete">Eliminar</string>
+    <string name="home_tools_add">Añadir</string>
+    <string name="home_tools_change">Editar</string>
+    <string name="home_greet_morning">Buenos días</string>
+    <string name="home_greet_day">Buenas tardes</string>
+    <string name="home_greet_evening">Buenas noches</string>
+    <string name="home_greet_night">Buenas noches</string>
+    <string name="home_protect_on">Protección activada</string>
+    <string name="home_protect_off">Protección desactivada</string>
+    <string name="home_blocked_n">Bloqueados: %s</string>
+    <string name="set_find_hint">Buscar un ajuste</string>
+    <string name="set_protect_high">Protección: alta</string>
+    <string name="set_protect_off">La protección está desactivada</string>
+    <string name="set_protect_sub">Bloqueador de anuncios y antirrastreo</string>
+    <string name="set_protect_total">en total</string>
+    <string name="set_protect_today">hoy</string>
+    <string name="pw_no_user">Sin nombre de usuario</string>
+    <string name="pw_show">Mostrar contraseña</string>
+    <string name="home_weather_query">tiempo</string>
+    <string name="home_weather_title">Tiempo en la página de inicio</string>
+    <string name="home_weather_sum">Temperatura y ciudad junto al saludo (wttr.in)</string>
+    <string name="aurora_style">Fondo Aurora</string>
+    <string-array name="aurora_styles">
+        <item>Aurora</item>
+        <item>Atardecer</item>
+        <item>Océano</item>
+        <item>Bosque</item>
+        <item>Neón</item>
+        <item>Monocromo</item>
+        <item>Sin degradado</item>
+    </string-array>
+    <string name="weather_city">Ciudad del tiempo</string>
+    <string name="weather_city_auto">Automático</string>
+    <string name="weather_city_hint">p. ej., Madrid</string>
+    <string name="weather_city_msg">Déjalo vacío para detectar la ciudad automáticamente (por la dirección de red; una VPN puede hacer que el resultado sea incorrecto).</string>
+    <string name="nav_bar_style">Color de la barra de navegación</string>
+    <string-array name="nav_bar_styles">
+        <item>Como el sitio</item>
+        <item>Como la barra de herramientas</item>
+        <item>Color de fondo</item>
+    </string-array>
+    <string name="popup_ad_blocked">Anuncio emergente bloqueado</string>
+    <string name="media_channel">Reproducción multimedia</string>
+    <string name="media_play">Reproducir</string>
+    <string name="media_pause">Pausar</string>
+    <string name="media_back10">Retroceder 10 s</string>
+    <string name="media_fwd10">Avanzar 10 s</string>
+    <string name="home_previews_title">Vistas previas de sitios</string>
+    <string name="home_previews_sum">Miniaturas de las páginas en las tarjetas de inicio en lugar de solo iconos</string>
+    <!-- v1.9.22 -->
+    <string name="set_crash_restore">Restaurar tras un fallo</string>
+    <string name="h_crash_restore">Si el navegador se cerró por un error, ofrecer recuperar las pestañas</string>
+    <string name="set_instant_back">Retorno instantáneo a las páginas</string>
+    <string name="h_instant_back">Atrás y Adelante, y volver a una pestaña, muestran la página tal como estaba en lugar de recargarla</string>
+    <string name="set_tab_sleep">Pestañas dormidas</string>
+    <string name="h_tab_sleep">Las pestañas que llevas un rato sin usar liberan su memoria; vuelven con su historial y su posición de desplazamiento</string>
+    <string name="set_tab_sleep_after">Dormir las pestañas después de</string>
+    <string name="minutes_n">%d min</string>
+    <string name="set_media">Multimedia</string>
+    <string name="set_bg_playback">Reproducción en segundo plano</string>
+    <string name="h_bg_playback">El audio y el vídeo siguen reproduciéndose cuando sales del navegador o bloqueas la pantalla</string>
+    <string name="set_auto_pip">Imagen en imagen</string>
+    <string name="h_auto_pip">Si pulsas Inicio mientras se reproduce un vídeo, este pasa a una ventana pequeña sobre otras apps</string>
+    <string name="set_cookie_banners">Banners de cookies</string>
+    <string-array name="cookie_banner_modes">
+        <item>Mostrar</item>
+        <item>Cerrar y rechazar</item>
+        <item>Cerrar y aceptar</item>
+    </string-array>
+    <string name="crash_restore_title">El navegador se cerró inesperadamente</string>
+    <string name="crash_restore_msg">¿Restaurar las pestañas que estaban abiertas?</string>
+    <string name="crash_restore_yes">Restaurar</string>
+    <string name="crash_restore_no">No</string>
+    <string name="theme_group_mine">Mis temas</string>
+    <string name="theme_group_light">Claro</string>
+    <string name="theme_group_dark">Oscuro</string>
+    <string name="theme_create">Crear</string>
+    <string name="theme_editor_title">Nuevo tema</string>
+    <string name="theme_edit_title">Editar tema</string>
+    <string name="theme_name_hint">Nombre</string>
+    <string name="theme_my_default_name">Mi tema</string>
+    <string name="theme_c_bg">Fondo</string>
+    <string name="theme_c_bar">Barras</string>
+    <string name="theme_c_field">Campo de dirección</string>
+    <string name="theme_c_accent">Acento</string>
+    <string name="theme_delete">Eliminar</string>
+    <string name="theme_edit_hint">Mantén pulsado un tema para cambiarlo o eliminarlo</string>
+    <string name="set_effects">Animaciones y efectos</string>
+    <string name="set_tab_animations">Animación de pestañas</string>
+    <string name="h_tab_animations">La tarjeta de la pestaña se expande suavemente hasta la página al abrirla</string>
+    <string name="set_site_color">Barra con el color del sitio</string>
+    <string name="h_site_color">La barra de herramientas y la barra de estado adoptan el color que define el propio sitio</string>
+    <string name="set_progress_glow">Barra de carga animada</string>
+    <string name="h_progress_glow">Una barra luminosa en el color de acento muestra la carga de la página</string>
+    <string name="set_haptics">Respuesta háptica</string>
+    <string name="h_haptics">Una leve vibración en los gestos, las pulsaciones largas y al cerrar pestañas</string>
+</resources>

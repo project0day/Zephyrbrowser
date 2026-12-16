@@ -7,7 +7,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,7 +42,7 @@ object AiChatsSheet {
                 contentDescription = ctx.getString(R.string.ai_clear_all_chats)
                 layoutParams = LinearLayout.LayoutParams(d(40), d(40)).apply { marginEnd = d(12) }
                 setOnClickListener {
-                    MaterialAlertDialogBuilder(ctx)
+                    ZDialogBuilder(ctx)
                         .setTitle(R.string.ai_clear_all_chats)
                         .setMessage(R.string.ai_clear_all_chats_msg)
                         .setPositiveButton(R.string.delete) { _, _ ->
@@ -132,12 +132,13 @@ object AiChatsSheet {
                     layoutParams = LinearLayout.LayoutParams(d(36), d(36))
                     setOnClickListener { anchor ->
                         val m = PopupMenu(ctx, anchor)
-                        m.menu.add(0, 1, 0, ctx.getString(R.string.ai_rename_chat))
-                        m.menu.add(0, 2, 1, ctx.getString(R.string.delete))
+                        m.menu.add(0, 1, 0, ctx.getString(R.string.ai_rename_chat)).setIcon(R.drawable.ic_edit)
+                        m.menu.add(0, 2, 1, ctx.getString(R.string.delete)).setIcon(R.drawable.ic_delete)
+                        AiUi.withIcons(ctx, m)
                         m.setOnMenuItemClickListener { item ->
                             if (item.itemId == 1) {
                                 val et = EditText(ctx).apply { setText(c.title); setSingleLine(true) }
-                                MaterialAlertDialogBuilder(ctx)
+                                ZDialogBuilder(ctx)
                                     .setTitle(R.string.ai_rename_chat)
                                     .setView(LinearLayout(ctx).apply {
                                         setPadding(d(22), d(8), d(22), d(8))

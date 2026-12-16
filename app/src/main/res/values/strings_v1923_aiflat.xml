@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_ai_flat">Answers without bubbles</string>
+    <string name="set_ai_flat_sum">The assistant\'s answer is plain full-width text; only your messages stay in bubbles</string>
+    <string name="set_ai_typewriter">Smooth answer typing</string>
+    <string name="set_ai_typewriter_sum">The answer appears gradually at an even pace instead of in jerky chunks</string>
+</resources>

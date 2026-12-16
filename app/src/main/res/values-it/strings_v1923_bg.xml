@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bg_gradient">Gradiente</string>
+    <string name="bg_gradient_second">Secondo colore</string>
+    <string name="bg_gradient_off">Non impostato — tinta unita</string>
+    <string name="bg_gradient_dir">Direzione</string>
+    <string name="bg_dir_down">Dall’alto in basso</string>
+    <string name="bg_dir_diag">In diagonale</string>
+    <string name="bg_dir_right">Da sinistra a destra</string>
+    <string name="bg_dir_diag_up">In diagonale verso l’alto</string>
+    <string name="bg_gradient_clear">Rimuovi gradiente</string>
+</resources>

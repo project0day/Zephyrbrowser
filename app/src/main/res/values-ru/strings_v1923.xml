@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pwd_transfer">Импорт и экспорт</string>
+    <string name="pwd_import_csv">Импорт из CSV</string>
+    <string name="pwd_import_help">Переезд с Kiwi, Chrome, Edge или Brave: откройте старый браузер → Настройки → Пароли → ⋮ → Экспорт паролей, сохраните файл и выберите его здесь. Подходят и CSV из Firefox и Bitwarden.</string>
+    <string name="pwd_choose_file">Выбрать файл</string>
+    <string name="pwd_export_warn">В файле будут ВСЕ ваши пароли открытым текстом — прочитать их сможет любой, у кого он окажется. Удалите файл после переноса.</string>
+    <string name="pwd_export_go">Экспортировать</string>
+    <string name="pwd_exported_fmt">Экспортировано паролей: %1$d</string>
+    <string name="pwd_imported_fmt">Добавлено: %1$d · обновлено: %2$d · пропущено: %3$d</string>
+    <string name="pwd_import_bad_file">Это не CSV-файл с паролями</string>
+    <string name="set_ssl_quiet">Тихо блокировать небезопасные части страницы</string>
+    <string name="set_ssl_quiet_sum">Плеер или реклама с другого сайта с плохим сертификатом не загружаются, а страница работает дальше (как в Chrome). Для самого сайта предупреждение остаётся</string>
+</resources>

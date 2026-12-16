@@ -1,5 +1,7 @@
 package com.zephyr.browser.settings
 
+import com.zephyr.browser.ui.ZDialogBuilder
+
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -8,7 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Switch
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.TextView
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
@@ -18,7 +20,7 @@ fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toIn
 
 object SettingsUi {
 
-    fun themedColor(ctx: Context, attr: Int, fallback: Int = 0xFF5F6368.toInt()): Int = try {
+    fun themedColor(ctx: Context, attr: Int, fallback: Int = 0xFF5F6368.toInt()): Int = com.zephyr.browser.ThemePalette.overrideFor(ctx, attr) ?: try {
         val ta = ctx.theme.obtainStyledAttributes(intArrayOf(attr))
         val c = ta.getColor(0, fallback)
         ta.recycle()
@@ -73,6 +75,9 @@ object SettingsUi {
      * scroll container so grouped cards (colorSurface) contrast against it. Derived from
      * theme attributes only → correct in every theme incl. Sepia/Sand/Dark/Midnight.
      */
+    /** v1.9.22: the one color of a settings page — list, toolbar and system bars. */
+    fun pageColor(ctx: Context): Int = backdropColor(ctx)
+
     private fun backdropColor(ctx: Context): Int {
         val bg = themedColor(ctx, android.R.attr.colorBackground, 0xFFFFFFFF.toInt())
         val sv = themedColor(ctx, R.attr.colorSurfaceVariant, 0xFFF1F3F4.toInt())
@@ -103,10 +108,12 @@ object SettingsUi {
     fun sectionHeader(ctx: Context, title: String): TextView = TextView(ctx).apply {
         text = title
         textSize = 12f
-        letterSpacing = 0.08f
+        isAllCaps = true
+        letterSpacing = 0.07f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(accent(ctx))
-        setPadding(ctx.dp(20), ctx.dp(16), ctx.dp(20), ctx.dp(8))
+        // v1.9.16 redesign: quiet uppercase label (mockup), not an accent-coloured one
+        setTextColor((themedColor(ctx, R.attr.colorOnSurfaceVariant) and 0x00FFFFFF) or 0xCC000000.toInt())
+        setPadding(ctx.dp(22), ctx.dp(18), ctx.dp(22), ctx.dp(8))
     }
 
     // =====================================================================
@@ -234,6 +241,7 @@ object SettingsUi {
      */
     fun groupLabel(ctx: Context, textRes: Int): TextView = TextView(ctx).apply {
         setText(textRes)
+        isAllCaps = true   // v1.9.16 redesign: uppercase section labels
         textSize = 12f
         letterSpacing = 0.06f
         typeface = Typeface.DEFAULT_BOLD
@@ -262,7 +270,6 @@ object SettingsUi {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = ctx.dp(22).toFloat()
             setColor(themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt()))
-            setStroke(ctx.dp(1).coerceAtLeast(1), softOutline(ctx, 0x59))
         }
         // clip row ripples to the rounded outline
         clipToOutline = true
@@ -270,8 +277,9 @@ object SettingsUi {
 
     /** v1.7.1: thin inset divider between rows inside a [groupCard] (aligned past the icon). */
     fun rowDivider(ctx: Context): View = View(ctx).apply {
-        setBackgroundColor(softOutline(ctx, 0x8C))
-        val h = (ctx.resources.displayMetrics.density * 0.5f).toInt().coerceAtLeast(1)
+        // v1.9.16 redesign (user: no outlines): rows breathe on spacing alone — the
+        // divider is kept as a zero-height no-op so the dozens of call sites stay valid.
+        val h = 0
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, h).apply {
             // 14dp row padding + 36dp icon + 14dp gap → aligns with row titles
@@ -280,10 +288,36 @@ object SettingsUi {
     }
 
     /** Clickable row: icon + title + value text (right) + chevron. */
-    fun clickRow(ctx: Context, iconRes: Int?, title: String, value: String? = null, onClick: () -> Unit): LinearLayout {
+    fun clickRow(ctx: Context, iconRes: Int?, title: String, value: String? = null, onClick: () -> Unit): LinearLayout =
+        clickRowWithValue(ctx, iconRes, title, value, onClick).first
+
+    /** v1.9.22: a row that picks one of [items]; its value text follows the pick. */
+    fun choiceRow(ctx: Context, iconRes: Int?, title: String, items: Array<String>, selected: Int,
+                  onPick: (Int) -> Unit): LinearLayout {
+        var current = selected.coerceIn(0, items.size - 1)
+        var valueView: TextView? = null
+        val (row, v) = clickRowWithValue(ctx, iconRes, title, items[current]) {
+            ZDialogBuilder(ctx)
+                .setTitle(title)
+                .setSingleChoiceItems(items, current) { d, which ->
+                    current = which
+                    valueView?.text = items[which]
+                    onPick(which)
+                    d.dismiss()
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+        valueView = v
+        return row
+    }
+
+    private fun clickRowWithValue(ctx: Context, iconRes: Int?, title: String, value: String?,
+                                  onClick: () -> Unit): Pair<LinearLayout, TextView?> {
         val row = baseRow(ctx, iconRes, title)
+        var valueView: TextView? = null
         if (value != null) {
-            row.addView(TextView(ctx).apply {
+            valueView = TextView(ctx).apply {
                 text = value
                 textSize = 13f
                 maxLines = 1
@@ -291,7 +325,8 @@ object SettingsUi {
                 setTextColor(themedColor(ctx, R.attr.colorOnSurfaceVariant))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            })
+            }
+            row.addView(valueView)
         }
         row.addView(ImageView(ctx).apply {
             setImageResource(R.drawable.ic_chevron_right)
@@ -299,13 +334,59 @@ object SettingsUi {
             imageTintList = ColorStateList.valueOf(themedColor(ctx, R.attr.colorOnSurfaceVariant))
         })
         row.setOnClickListener { onClick() }
-        return row
+        return row to valueView
+    }
+
+    /**
+     * v1.9.23: a row with a slider under its title — for a number picked from
+     * a range; the current value shows on the right and follows the thumb.
+     */
+    fun sliderRow(ctx: Context, iconRes: Int?, title: String, min: Int, max: Int, value: Int,
+                  onChange: (Int) -> Unit): LinearLayout {
+        val head = baseRow(ctx, iconRes, title).apply {
+            tag = null
+            isClickable = false
+            foreground = null
+            setPadding(ctx.dp(14), ctx.dp(13), ctx.dp(14), 0)
+        }
+        val shown = TextView(ctx).apply {
+            text = value.toString()
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accent(ctx))
+        }
+        head.addView(shown)
+        val slider = com.google.android.material.slider.Slider(ctx).apply {
+            valueFrom = min.toFloat()
+            valueTo = max.toFloat()
+            stepSize = 1f
+            this.value = value.coerceIn(min, max).toFloat()
+            val a = ColorStateList.valueOf(accent(ctx))
+            thumbTintList = a
+            trackActiveTintList = a
+            addOnChangeListener { _, v, fromUser ->
+                shown.text = v.toInt().toString()
+                if (fromUser) onChange(v.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = ctx.dp(56); marginEnd = ctx.dp(6)
+            }
+        }
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = ROW_TAG
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(head)
+            addView(slider)
+        }
     }
 
     /** Switch row: whole row toggles (switch is passive). */
     fun switchRow(ctx: Context, iconRes: Int?, title: String, summary: String?, checked: Boolean, onChange: (Boolean) -> Unit): LinearLayout {
         val row = baseRow(ctx, iconRes, title, summary)
-        val sw = Switch(ctx).apply {
+        val sw = MaterialSwitch(ctx).apply {
             isChecked = checked
             isClickable = false
             isFocusable = false
@@ -316,16 +397,28 @@ object SettingsUi {
             val on = accent(ctx)
             sw.trackTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(on, softOutline(ctx, 0x99)))
+                // v1.9.22: the OFF track keeps the Material pill (it was a faint
+                // outline tint — only the thumbs were visible)
+                intArrayOf(on, themedColor(ctx, R.attr.colorSurfaceVariant)))
             val thumbOn = if (luminance(on) > 0.6f) 0xFF1F1F1F.toInt() else 0xFFFFFFFF.toInt()
             sw.thumbTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(thumbOn, 0xFFFFFFFF.toInt()))
+                intArrayOf(thumbOn, themedColor(ctx, R.attr.colorOutline)))
         }
         row.addView(sw)
         row.setOnClickListener { sw.toggle(); onChange(sw.isChecked) }
         return row
     }
+
+    private val BADGE_PALETTE = intArrayOf(
+        0xFF4F7DF3.toInt(), 0xFF8E5CF0.toInt(), 0xFF1FA67A.toInt(), 0xFFF0883E.toInt(),
+        0xFFE5534B.toInt(), 0xFF2D9CDB.toInt(), 0xFFD6409F.toInt(), 0xFF0FA3A3.toInt(),
+        0xFFC9A227.toInt(), 0xFF6E7BF2.toInt()
+    )
+
+    /** Stable per-icon badge colour (same icon → same colour on every screen). */
+    fun badgeColor(iconRes: Int): Int =
+        BADGE_PALETTE[Math.floorMod(iconRes * 31 + (iconRes ushr 7), BADGE_PALETTE.size)]
 
     private fun baseRow(ctx: Context, iconRes: Int?, title: String, summary: String? = null): LinearLayout {
         val row = LinearLayout(ctx).apply {
@@ -342,19 +435,23 @@ object SettingsUi {
             tag = ROW_TAG
         }
         if (iconRes != null) {
+            // v1.9.16: colourful rounded-square badges (mockups S0–S4) — each icon
+            // gets a stable hue from a curated palette so long lists are scannable.
+            val hue = badgeColor(iconRes)
             val iconContainer = LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(accentContainer(ctx))
+                // v1.9.16: gradient squircle + white glyph (mockup «редизайн v2»)
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(blend(hue, 0xFFFFFFFF.toInt(), 0.22f), hue)).apply {
+                    cornerRadius = ctx.dp(11).toFloat()
                 }
                 layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36)).apply {
                     marginEnd = ctx.dp(14)
                 }
                 addView(ImageView(ctx).apply {
                     setImageResource(iconRes)
-                    layoutParams = LinearLayout.LayoutParams(ctx.dp(18), ctx.dp(18))
-                    imageTintList = ColorStateList.valueOf(accent(ctx))
+                    layoutParams = LinearLayout.LayoutParams(ctx.dp(19), ctx.dp(19))
+                    imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
                 })
             }
             row.addView(iconContainer)
@@ -425,7 +522,6 @@ object SettingsUi {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = radiusDp.toFloat()
         setColor(themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt()))
-        setStroke(1, softOutline(ctx, 0x59))
     }
 
     /** Accent-filled pill/button. */
@@ -579,5 +675,13 @@ object SettingsUi {
         })
         row.setOnClickListener { onClick() }
         return row
+    }
+
+    /** The summary line of a [clickRowSummary] row (the second text in it), to update it in place. */
+    fun summaryOf(row: View): TextView? {
+        val texts = ArrayList<TextView>()
+        fun collect(v: View) { if (v is TextView) texts.add(v); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i)) }
+        collect(row)
+        return texts.getOrNull(1)
     }
 }

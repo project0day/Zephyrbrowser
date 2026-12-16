@@ -540,6 +540,10 @@ object Scripts {
               if(!pw.value) return;
               var uf = userFieldFor(pw);
               var u = uf && uf.value ? uf.value : '';
+              // v1.9.16 (user: «зарегался — браузер не спросил сохранить»): multi-step
+              // sign-up/sign-in pages ask for the e-mail on one screen and the password
+              // on the next → fall back to the identifier remembered for this site.
+              if(!u){ try{ u = sessionStorage.getItem('__zephyrLastUser') || ''; }catch(e){} }
               // don't double-report the same credentials
               var key = u + '\u0001' + pw.value;
               if(window.__zephyrLastRep === key) return;
@@ -547,6 +551,21 @@ object Scripts {
               reported = true;
               try{ if(window.Zephyr && window.Zephyr.onLoginSubmitted) window.Zephyr.onLoginSubmitted(String(u||''), String(pw.value)); }catch(e){}
             }
+            // v1.9.16: remember the last login identifier typed on this site (e-mail,
+            // phone, username) so a later password-only step can still be saved.
+            function rememberUser(el){
+              try{
+                if(!el || el.tagName!=='INPUT' || !el.value) return;
+                var t = el.type || '';
+                if(t==='password'||t==='search'||t==='checkbox'||t==='radio'||t==='hidden'||t==='file') return;
+                var ac = (el.getAttribute('autocomplete')||'').toLowerCase();
+                if(ac.indexOf('username')>=0 || ac==='email' || t==='email' || scoreUser(el)>=15){
+                  sessionStorage.setItem('__zephyrLastUser', String(el.value).trim());
+                }
+              }catch(e){}
+            }
+            document.addEventListener('change', function(e){ rememberUser(e.target); }, true);
+            document.addEventListener('focusout', function(e){ rememberUser(e.target); }, true);
             document.addEventListener('submit', function(e){ try{ report(e.target); }catch(e){} }, true);
             // v1.6.0: report BEFORE the navigation kills pending timers — 'submit' is the
             // primary path; button-click + Enter are fallbacks for JS-driven logins.
@@ -612,18 +631,17 @@ object Scripts {
                 var el = e.target;
                 if(!el) return;
                 var isPw = el.type === 'password';
-                if(isPw){
-                  if(!vis(el)) return;
-                  if(window.__zephyrLoginFocus) return;   // existing per-page password guard
-                }else{
-                  if(!isUsernameField(el) || !vis(el)) return;
-                  if(el.getAttribute('data-zephyr-user-offer')) return;   // one offer per field per page
-                }
+                // v1.9.23: one offer per FIELD element (was a window-wide flag for the
+                // password: an SPA that swaps logout → login keeps the window, so the
+                // fresh login form never offered again). The native side still allows
+                // one prompt per page load.
+                if(isPw){ if(!vis(el)) return; }
+                else if(!isUsernameField(el) || !vis(el)) return;
+                if(el.getAttribute('data-zephyr-user-offer')) return;
                 var now = Date.now();
                 if(now - (window.__zephyrLoginFocusAt||0) < 4000) return;   // shared throttle, both triggers
                 window.__zephyrLoginFocusAt = now;
-                if(isPw) window.__zephyrLoginFocus = true;
-                else el.setAttribute('data-zephyr-user-offer','1');
+                el.setAttribute('data-zephyr-user-offer','1');
                 var host = location.hostname || '';
                 if(host && window.Zephyr && window.Zephyr.onLoginFocus) window.Zephyr.onLoginFocus(String(host));
               }catch(err){}
@@ -932,44 +950,101 @@ object Scripts {
         """.trimIndent()
     }
 
-    /** Fill saved credentials; auto-submit for quick login; SPA retry observer. */
+    /**
+     * Fill saved credentials; auto-submit for quick login; SPA retry observer.
+     *
+     * v1.9.23 (user: «делаю отпечаток но поля не заполняются»):
+     *  - values go through the native HTMLInputElement setter: React/Vue keep
+     *    their own copy and silently restored the empty field after `el.value=`;
+     *  - the login goes into the field of the SAME form, just before the password
+     *    (it used to take the first visible text input — often the site search);
+     *  - only visible fields are touched (hidden honeypot password inputs);
+     *  - a username-only first step is filled too, and the observer waits for
+     *    the password step instead of giving up when no password field exists;
+     *  - same-origin iframes are searched as well.
+     * The form is submitted only after the password went in.
+     */
     fun fillScript(originUser: String, originPass: String): String {
         val u = JSONObject.quote(originUser)
         val p = JSONObject.quote(originPass)
         return """
         (function(){
           try{
-            var U = $u, P = $p, tries = 0;
+            var U = $u, P = $p;
+            var nativeSet = null;
+            try{ nativeSet = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; }catch(e){}
+            function visible(el){
+              try{
+                if(!el || el.disabled) return false;
+                var r = el.getBoundingClientRect();
+                if(r.width < 2 || r.height < 2) return false;
+                var cs = getComputedStyle(el);
+                return cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
+              }catch(e){ return false; }
+            }
             function setVal(el, v){
               try{
                 el.focus();
-                el.value = v;
+                if(nativeSet) nativeSet.call(el, v); else el.value = v;
                 el.dispatchEvent(new Event('input', {bubbles:true}));
                 el.dispatchEvent(new Event('change', {bubbles:true}));
-              }catch(e){}
+              }catch(e){ try{ el.value = v; }catch(e2){} }
             }
-            function byUserSel(){
-              var sels = ['input[type=email]','input[type=tel]','input[autocomplete*=username i]','input[type=text]','input:not([type])'];
-              for(var i=0;i<sels.length;i++){
-                var list = document.querySelectorAll(sels[i]);
-                for(var j=0;j<list.length;j++){
-                  var el = list[j];
-                  if(!el.value || el.value===U){ if(el.offsetParent!==null || el.getClientRects().length) return el; }
-                }
-              }
+            function docs(){
+              var out = [document];
+              try{
+                var fr = document.querySelectorAll('iframe');
+                for(var i=0;i<fr.length;i++){ try{ if(fr[i].contentDocument) out.push(fr[i].contentDocument); }catch(e){} }
+              }catch(e){}
+              return out;
+            }
+            var USER = 'input[type=email],input[type=tel],input[type=text],input:not([type])';
+            var HINT = /user|login|email|e-mail|mail|phone|account|identifier|логин|почт/i;
+            function findPw(d){
+              var l = d.querySelectorAll('input[type=password]');
+              for(var i=0;i<l.length;i++){ if(visible(l[i]) && !/new-password/i.test(l[i].autocomplete||'')) return l[i]; }
+              for(var j=0;j<l.length;j++){ if(visible(l[j])) return l[j]; }
               return null;
             }
+            function hinted(el){
+              var a = (el.autocomplete||'') + ' ' + (el.name||'') + ' ' + (el.id||'') + ' ' + (el.placeholder||'') + ' ' + (el.getAttribute('aria-label')||'');
+              return /username|email/i.test(el.autocomplete||'') || HINT.test(a) || el.type === 'email';
+            }
+            function findUser(d, pw){
+              var scope = pw ? (pw.form || pw.closest('form') || d) : d;
+              var list = scope.querySelectorAll(USER), best = null;
+              for(var i=0;i<list.length;i++){
+                var el = list[i];
+                if(!visible(el)) continue;
+                if(el.type === 'search' || /search|query|q$/i.test(el.name||'')) continue;
+                if(pw){
+                  // the last text field BEFORE the password in document order
+                  if(el.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING) best = el;
+                } else if(hinted(el)){ return el; }
+              }
+              return best;
+            }
             function fill(){
-              var uf = byUserSel();
-              var pws = document.querySelectorAll('input[type=password]');
-              if(!pws.length) return false;
-              if(uf) setVal(uf, U);
-              setVal(pws[0], P);
-              return true;
+              var pwDone = false;
+              var ds = docs();
+              for(var i=0;i<ds.length;i++){
+                var d = ds[i];
+                var pw = findPw(d);
+                var uf = findUser(d, pw);
+                if(uf && uf.value !== U && (!uf.value || uf.value.length < 2)) setVal(uf, U);
+                if(pw){
+                  if(pw.value && pw.value !== P && document.activeElement === pw) return true;   // the user is typing
+                  if(pw.value !== P) setVal(pw, P);
+                  pwDone = true;
+                  break;
+                }
+              }
+              return pwDone;
             }
             function submitForm(){
               try{
-                var pw = document.querySelector('input[type=password]');
+                var pw = null, ds = docs();
+                for(var i=0;i<ds.length && !pw;i++) pw = findPw(ds[i]);
                 var f = pw ? (pw.form || pw.closest('form')) : null;
                 if(f){
                   if(f.requestSubmit) f.requestSubmit();
@@ -981,15 +1056,15 @@ object Scripts {
                 }
               }catch(e){}
             }
-            if(!fill()) return;
-            window.__zephyrAutoSubmitTimer = setTimeout(submitForm, 400);
+            if(fill()){ window.__zephyrAutoSubmitTimer = setTimeout(submitForm, 400); return; }
+            // username-first logins: wait for the password step (SPA re-render)
+            var tries = 0;
             var obs = new MutationObserver(function(){
-              if(tries++ > 20) { obs.disconnect(); return; }
-              if(!document.querySelector('input[type=password]') || (document.activeElement && document.activeElement.type==='password' && document.activeElement.value)) { obs.disconnect(); return; }
-              if(fill()){ obs.disconnect(); clearTimeout(window.__zephyrAutoSubmitTimer); setTimeout(submitForm, 400); }
+              if(tries++ > 60){ obs.disconnect(); return; }
+              if(fill()){ obs.disconnect(); clearTimeout(window.__zephyrAutoSubmitTimer); window.__zephyrAutoSubmitTimer = setTimeout(submitForm, 400); }
             });
-            obs.observe(document.documentElement, {childList:true, subtree:true});
-            setTimeout(function(){ obs.disconnect(); }, 15000);
+            obs.observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['type','style','class','hidden']});
+            setTimeout(function(){ obs.disconnect(); }, 20000);
           }catch(e){}
         })();
         """.trimIndent()
@@ -1031,6 +1106,11 @@ object Scripts {
     const val YT_ADBLOCK = """
         (function(){
           if(window.__zephyrYtBlock4) return; window.__zephyrYtBlock4=1;
+          // v1.9.23 LIGHT (Prefs.ytLightPrune, user: «видео на ютубе долго
+          // запускается»): only the player endpoint is pruned, only where the
+          // ad keys live, and JSON.parse is left alone — the full mode walked
+          // every API answer and every JSON.parse of the app, ten levels deep.
+          var LIGHT=__YT_LIGHT__;
           try{
             // ===== A. ad-URL detector: exact ad hosts/paths only =====
             var AD_PAT=['pagead2.googlesyndication.com','googleads.g.doubleclick.net',
@@ -1056,7 +1136,17 @@ object Scripts {
             }
             // ===== B. the pruner: deletes ad scheduling from player responses =====
             var AD_KEYS=['adPlacements','adSlots','playerAds','adSlotsHeader','adBreakHeartbeatParams'];
+            function stripShallow(o){
+              if(!o||typeof o!=='object') return;
+              var targets=[o,o.playerResponse];
+              if(Array.isArray(o)) targets=o.concat(o.map(function(x){ return x&&x.playerResponse; }));
+              for(var t=0;t<targets.length;t++){
+                var x=targets[t]; if(!x||typeof x!=='object') continue;
+                for(var j=0;j<AD_KEYS.length;j++){ if(AD_KEYS[j] in x){ try{ delete x[AD_KEYS[j]]; }catch(e2){} } }
+              }
+            }
             function strip(o,depth){
+              if(LIGHT){ stripShallow(o); return; }
               if(!o||depth>10) return;
               if(Array.isArray(o)){ for(var i=0;i<o.length;i++) strip(o[i],depth+1); return; }
               if(typeof o!=='object') return;
@@ -1078,7 +1168,7 @@ object Scripts {
               try{ if(o&&(typeof o==='object')) strip(o,0); }catch(e){}
             }
             function isYtApi(u){
-              try{ return !!u&&typeof u==='string'&&u.indexOf('/youtubei/v1/')>=0; }catch(e){ return false; }
+              try{ return !!u&&typeof u==='string'&&u.indexOf(LIGHT?'/youtubei/v1/player':'/youtubei/v1/')>=0; }catch(e){ return false; }
             }
             // ===== C. ytInitialPlayerResponse trap (inlined in the watch-page HTML) =====
             try{
@@ -1207,7 +1297,7 @@ object Scripts {
             };
             // ===== F. JSON.parse surgery (page-side parses of ad payloads) =====
             var origParse=JSON.parse;
-            JSON.parse=function(text){
+            if(!LIGHT) JSON.parse=function(text){
               var r=origParse.apply(this,arguments);
               try{
                 if(typeof text==='string'&&hasAdText(text)) strip(r,0);
@@ -1395,6 +1485,9 @@ object Scripts {
         if (cats.isEmpty()) return ""   // everything disabled → don't inject at all
         return SPONSORBLOCK.replace("__SB_CATS__", "[${cats.joinToString(",")}]")
     }
+
+    /** v1.9.23: [YT_ADBLOCK] in the mode Prefs.ytLightPrune picks. */
+    fun ytAdblock(): String = YT_ADBLOCK.replace("__YT_LIGHT__", if (Prefs.ytLightPrune) "true" else "false")
 
     const val SPONSORBLOCK = """        (function(){
           try{
@@ -1782,7 +1875,10 @@ object Scripts {
             document.addEventListener('touchstart',function(e){try{rep(e&&e.target);}catch(x){}},{capture:true,passive:true});
             document.addEventListener('touchend',function(e){try{rep(e&&e.target);}catch(x){}},{capture:true,passive:true});
             var lastSR=0;
-            document.addEventListener('scroll',function(){try{var n=Date.now();if(n-lastSR<100)return;lastSR=n;rep(document.body);}catch(e){}},{capture:true,passive:true});
+            // v1.9.23 (user: «листаю mistral — обновляет страницу»): an inner scroller's
+            // scroll event reports THAT element — checking only body reported «at top»
+            // in the middle of a chat and armed pull-to-refresh
+            document.addEventListener('scroll',function(e){try{var n=Date.now();if(n-lastSR<100)return;lastSR=n;var t=e&&e.target;rep(t&&t.nodeType===1?t:document.body);}catch(x){}},{capture:true,passive:true});
             rep(document.body);
           }catch(e){}
         })();

@@ -47,6 +47,7 @@ class SettingsActivity : AppCompatActivity() {
 
         container = android.widget.FrameLayout(this).apply { id = View.generateViewId() }
         setContentView(container)
+        paintPageAndBars()
 
         // v1.7.29: ONE place gives every settings screen the grouped rounded-card
         // look that so far only the AI screen had. Fragments keep building plain
@@ -84,15 +85,41 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    /** v1.9.22 (user: «строка состояния и панель навигации в цвет фона настроек —
+     *  вся страница в один цвет»): the status bar, the navigation bar and the
+     *  page behind every screen take the settings page color. */
+    private fun paintPageAndBars() {
+        val c = SettingsUi.pageColor(this)
+        container.setBackgroundColor(c)
+        com.zephyr.browser.ThemePalette.applyWindow(this, c)
+    }
+
     private fun createRootMenu(): View {
         val ctx = this
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         // v1.7.71: the root screen gets a search button — a hundred settings
         // across fourteen screens are not findable by scrolling
-        root.addView(toolbar(getString(R.string.settings), withSearch = true))
+        // v1.9.16 redesign: back button only — the big title + search field live in the list
+        root.addView(toolbar("", withSearch = false))
         val col = SettingsUi.screen(ctx)
         root.addView(SettingsUi.scrollOf(col), LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        col.setPadding(0, 0, 0, dp(28))
+        root.setBackgroundColor((SettingsUi.scrollOf(col).background as? android.graphics.drawable.ColorDrawable)?.color ?: 0)
+        col.addView(TextView(ctx).apply {
+            text = getString(R.string.settings)
+            textSize = 30f
+            letterSpacing = -0.02f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(SettingsUi.themedColor(ctx, R.attr.colorOnSurface))
+            setPadding(dp(20), 0, dp(20), dp(12))
+        })
+        col.addView(settingsSearchField(col))
+        // v1.9.16 (user: «почему при тапе в поле Найти настройку ещё окно открывается?»):
+        // results render INLINE right under the field; the normal list hides meanwhile.
+        searchResults = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        col.addView(searchResults)
+        col.addView(protectionHero())
 
         // v1.7.1: grouped card layout (user: "разбить на группы с карточками — красивее,
         // чем плоский фон"). Rows keep their icons/click behavior; cards sit on the soft
@@ -221,6 +248,197 @@ class SettingsActivity : AppCompatActivity() {
         return root
     }
 
+    private var searchResults: LinearLayout? = null
+
+    /** v1.9.16: inline «Найти настройку» field — type and see matches right below. */
+    private fun settingsSearchField(col: LinearLayout): View {
+        val ctx = this
+        val sub = SettingsUi.themedColor(ctx, R.attr.colorOnSurfaceVariant)
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(6), 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(SettingsUi.themedColor(ctx, R.attr.colorSurface))
+            }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply {
+                setMargins(dp(12), 0, dp(12), dp(14))
+            }
+        }
+        box.addView(android.widget.ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_search)
+            imageTintList = android.content.res.ColorStateList.valueOf(sub)
+            layoutParams = LinearLayout.LayoutParams(dp(19), dp(19)).apply { marginEnd = dp(10) }
+        })
+        val field = android.widget.EditText(ctx).apply {
+            hint = getString(R.string.set_find_hint)
+            setHintTextColor(sub)
+            setTextColor(SettingsUi.themedColor(ctx, R.attr.colorOnSurface))
+            textSize = 15f
+            background = null
+            setSingleLine(true)
+            setPadding(0, 0, 0, 0)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+        }
+        box.addView(field)
+        val clear = ImageButton(ctx).apply {
+            setImageResource(R.drawable.ic_close)
+            background = SettingsUi.ripple(ctx)
+            imageTintList = android.content.res.ColorStateList.valueOf(sub)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            visibility = View.GONE
+            setOnClickListener { field.setText("") }
+        }
+        box.addView(clear)
+        field.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val q = s?.toString().orEmpty()
+                clear.visibility = if (q.isEmpty()) View.GONE else View.VISIBLE
+                renderInlineSearch(col, q)
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
+        return box
+    }
+
+    private fun iconForScreen(screen: String): Int = when (screen) {
+        "general" -> R.drawable.ic_tune
+        "appearance" -> R.drawable.ic_palette
+        "home" -> R.drawable.ic_grid
+        "ai" -> R.drawable.ic_ai
+        "menu" -> R.drawable.ic_list
+        "privacy" -> R.drawable.ic_shield
+        "security" -> R.drawable.ic_key
+        "adblock" -> R.drawable.ic_block
+        "site" -> R.drawable.ic_website
+        "proxy" -> R.drawable.ic_vpn
+        "dns" -> R.drawable.ic_globe
+        "backup" -> R.drawable.ic_upload
+        "cache" -> R.drawable.ic_storage
+        "clear" -> R.drawable.ic_delete
+        "about" -> R.drawable.ic_info
+        "panel:passwords" -> R.drawable.ic_key
+        "panel:downloads" -> R.drawable.ic_download
+        "panel:scripts" -> R.drawable.ic_script
+        else -> R.drawable.ic_settings
+    }
+
+    /** Shows matches under the field and hides the regular list while a query is typed. */
+    private fun renderInlineSearch(col: LinearLayout, raw: String) {
+        val res = searchResults ?: return
+        val active = raw.trim().length >= 2
+        val resIdx = col.indexOfChild(res)
+        for (i in resIdx + 1 until col.childCount) col.getChildAt(i).visibility = if (active) View.GONE else View.VISIBLE
+        res.removeAllViews()
+        res.visibility = if (active) View.VISIBLE else View.GONE
+        if (!active) return
+        val hits = SettingsSearch.search(this, raw)
+        if (hits.isEmpty()) {
+            res.addView(SettingsUi.note(this, getString(R.string.set_search_none)))
+            return
+        }
+        val card = SettingsUi.groupCard(this)
+        for (e in hits) {
+            card.addView(SettingsUi.clickRowSummary(this, iconForScreen(e.screen), e.title, e.where) { goTo(e.screen) })
+        }
+        res.addView(card)
+    }
+
+    /** v1.9.16: gradient «Защита» hero with the ad-block counters; tap → ad-block screen. */
+    private fun protectionHero(): View {
+        val ctx = this
+        val on = com.zephyr.browser.Prefs.adBlockMode > 0
+        val accent = SettingsUi.themedColor(ctx, R.attr.colorPrimary)
+        val card = android.widget.FrameLayout(ctx).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                if (on) intArrayOf(accent, androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF8A4DFF.toInt(), 0.5f), 0xFF14B8A6.toInt())
+                else intArrayOf(0xFF7C86A2.toInt(), 0xFF535B75.toInt())
+            ).apply { cornerRadius = dp(24).toFloat() }
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(dp(12), 0, dp(12), dp(8))
+            }
+            isClickable = true
+            foreground = SettingsUi.ripple(ctx)
+            setOnClickListener { openScreen("adblock") }
+        }
+        // soft decorative circle in the corner
+        card.addView(View(ctx).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0x22FFFFFF)
+            }
+            layoutParams = android.widget.FrameLayout.LayoutParams(dp(170), dp(170), Gravity.END or Gravity.TOP).apply {
+                topMargin = -dp(60); marginEnd = -dp(40)
+            }
+        })
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        row.addView(android.widget.FrameLayout(ctx).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(17).toFloat(); setColor(0x33FFFFFF)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(50), dp(50))
+            addView(android.widget.ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_shield)
+                imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+                layoutParams = android.widget.FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            })
+        })
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) }
+        }
+        col.addView(TextView(ctx).apply {
+            text = getString(if (on) R.string.set_protect_high else R.string.set_protect_off)
+            textSize = 16.5f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt())
+        })
+        col.addView(TextView(ctx).apply {
+            text = getString(R.string.set_protect_sub)
+            textSize = 12.5f
+            setTextColor(0xDDFFFFFF.toInt())
+            setPadding(0, dp(2), 0, 0)
+        })
+        if (on) {
+            val nf = java.text.NumberFormat.getIntegerInstance()
+            val stats = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(8), 0, 0)
+            }
+            fun stat(value: Long, label: String) = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(18) }
+                addView(TextView(ctx).apply {
+                    text = nf.format(value); textSize = 15f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(0xFFFFFFFF.toInt())
+                })
+                addView(TextView(ctx).apply {
+                    text = label; textSize = 11.5f
+                    setTextColor(0xCCFFFFFF.toInt())
+                })
+            }
+            stats.addView(stat(com.zephyr.browser.AdBlockManager.blockedTotal(), getString(R.string.set_protect_total)))
+            stats.addView(stat(com.zephyr.browser.AdBlockManager.blockedToday(), getString(R.string.set_protect_today)))
+            col.addView(stats)
+        }
+        row.addView(col)
+        card.addView(row)
+        return card
+    }
+
     /** v1.7.6: opens a personal-data panel (passwords / autofill / payments / scripts /
      *  offline) — same windows as the main-menu popup rows, now reachable from Settings. */
     private fun openDataPanel(panel: String) {
@@ -247,7 +465,36 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     fun openScreen(screen: String) {
-        val f: Fragment = when (screen) {
+        val f = fragmentFor(screen)
+        current = f
+        rootMenu.visibility = View.GONE
+        // v1.5.0: settings screens now slide in/out (user: "В системе нет анимаций вообще!")
+        supportFragmentManager.beginTransaction()
+            .setCustomAnimations(
+                R.anim.screen_in, R.anim.screen_out,
+                R.anim.screen_in_back, R.anim.screen_out_back)
+            .replace(container.id, f)
+            .commit()
+    }
+
+    /**
+     * v1.9.23 (user: «тап на цвет — окно плывёт влево, под низ экрана»): rebuilds
+     * the screen on display after a choice that recolours all of it (accent) —
+     * no slide-in transition, and the list stays where it was scrolled.
+     */
+    fun reloadScreen(screen: String) {
+        val y = SettingsUi.findColumn(current?.view)?.let { SettingsUi.scrollOf(it).scrollY } ?: 0
+        val f = fragmentFor(screen)
+        current = f
+        rootMenu.visibility = View.GONE
+        supportFragmentManager.beginTransaction().replace(container.id, f).commitNow()
+        f.view?.post {
+            SettingsUi.findColumn(f.view)?.let { SettingsUi.scrollOf(it).scrollTo(0, y) }
+        }
+    }
+
+    private fun fragmentFor(screen: String): Fragment =
+        when (screen) {
             "general" -> GeneralPrefsFragment()
             "appearance" -> AppearancePrefsFragment()
             "home" -> HomePrefsFragment()
@@ -255,7 +502,8 @@ class SettingsActivity : AppCompatActivity() {
             "menu" -> MenuPrefsFragment()
             "privacy" -> PrivacyPrefsFragment()
             "security" -> SecurityPrefsFragment()
-            "adblock" -> AdBlockPrefsFragment()
+            // v1.9.23: redesigned screen; the classic one stays behind its switch
+            "adblock" -> if (Prefs.adblockScreenV2) AdBlockScreenFragment() else AdBlockPrefsFragment()
             "site" -> SitePrefsFragment()
             "proxy" -> ProxyPrefsFragment()
             "dns" -> DnsPrefsFragment()
@@ -272,16 +520,6 @@ class SettingsActivity : AppCompatActivity() {
             "swarm" -> SwarmPrefsFragment()
             else -> GeneralPrefsFragment()
         }
-        current = f
-        rootMenu.visibility = View.GONE
-        // v1.5.0: settings screens now slide in/out (user: "В системе нет анимаций вообще!")
-        supportFragmentManager.beginTransaction()
-            .setCustomAnimations(
-                R.anim.screen_in, R.anim.screen_out,
-                R.anim.screen_in_back, R.anim.screen_out_back)
-            .replace(container.id, f)
-            .commit()
-    }
 
     /** Used by fragments to build their screen with a back toolbar. */
     fun buildScreen(titleRes: Int): LinearLayout {

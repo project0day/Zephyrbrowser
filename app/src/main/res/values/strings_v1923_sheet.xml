@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_action_sheets">Action menus</string>
+    <string name="set_action_sheets_sum">One look for long-press on links and images, downloads and files</string>
+    <string name="ctx_q_new_tab">New tab</string>
+    <string name="ctx_q_background">Background</string>
+    <string name="ctx_q_private">Private</string>
+    <string name="ctx_q_copy">Copy</string>
+    <string name="ctx_q_share">Share</string>
+    <string name="ctx_q_save">Save</string>
+    <string name="ctx_q_lens">Search</string>
+    <string name="ctx_g_link">Link</string>
+    <string name="ctx_g_image">Image</string>
+    <string name="ctx_image_title">Image</string>
+    <string name="ctx_open_image_tab">Open image in new tab</string>
+    <string name="ctx_copy_image">Copy image</string>
+    <string name="ctx_copy_image_url">Copy image address</string>
+    <string name="ctx_copy_link_text">Copy link text</string>
+    <string name="ctx_open_external">Open in another app</string>
+    <string name="ctx_download_link">Download link</string>
+    <string name="ctx_image_copied">Image copied</string>
+    <string name="ctx_image_failed">Couldn’t get the image</string>
+    <string name="as_open_folder">Show in folder</string>
+    <string name="as_copy_source">Copy source link</string>
+    <string name="as_open_source">Open source page</string>
+    <string name="as_open">Open</string>
+    <string name="as_rename">Rename</string>
+    <string name="as_delete">Delete</string>
+    <string name="as_info">Details</string>
+    <string name="as_open_with">Open with</string>
+    <string name="as_more">More</string>
+</resources>

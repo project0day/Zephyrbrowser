@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_custom_tabs">Navigateur intégré pour les applis</string>
+    <string name="set_custom_tabs_sum">Les liens qu\'une appli ouvre « en interne » (X, Telegram…) s\'affichent dans une fenêtre légère au-dessus d\'elle ; ✕ ou Retour y ramène, vos onglets restent intacts</string>
+    <string name="ctab_open_in_browser">Ouvrir dans Zephyr</string>
+    <string name="ctab_open_with">Ouvrir dans une autre appli</string>
+</resources>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v1.9.22: the VPN widget — one tap connects the current profile, the next one
+  disconnects. The disc shows the state, the second line where you are.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/vwRoot"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/widget_pill_dark"
+    android:paddingStart="5dp"
+    android:paddingEnd="14dp">
+
+    <FrameLayout
+        android:id="@+id/vwDisc"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:background="@drawable/widget_vpn_dot_off">
+
+        <ImageView
+            android:id="@+id/vwIcon"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_power"
+            android:scaleType="fitCenter"
+            android:contentDescription="@null" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="10dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/vwTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:text="@string/vw_title_off" />
+
+        <TextView
+            android:id="@+id/vwSub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="#B3FFFFFF"
+            android:textSize="12sp"
+            android:text="@string/vw_tap_to_connect" />
+    </LinearLayout>
+</LinearLayout>

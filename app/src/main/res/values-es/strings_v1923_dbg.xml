@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_web_debug">Depuración de páginas</string>
+    <string name="set_web_debug_sum">Para desarrolladores: las páginas abiertas se pueden inspeccionar desde un ordenador (chrome://inspect por USB)</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.7.3 (task 1-d): Clear-data premium redesign + history premium v2 +
+         "add to quick access" site action. -->
+
+    <!-- Clear data (premium) -->
+    <string name="clear_select_all">Seleccionar todo</string>
+    <string name="clear_select_none">Deseleccionar todo</string>
+    <string name="clear_entries_fmt">%d entradas</string>
+    <string name="clear_cache_mb">%s de caché</string>
+    <string name="clear_cookies_sub">Inicios de sesión y datos de sitios</string>
+    <string name="clear_forms_sub">Autocompletado de formularios</string>
+    <string name="clear_pwds_fmt">%d guardadas</string>
+    <string name="clear_quick_sites">Acceso rápido</string>
+    <string name="clear_quick_fmt">%d mosaicos</string>
+    <string name="clear_scripts">Scripts de usuario</string>
+    <string name="clear_scripts_fmt">%d activos</string>
+    <string name="clear_dl_records">Registros de descargas</string>
+    <string name="clear_dl_sub">Solo el registro; los archivos se conservan</string>
+
+    <!-- History (premium v2) -->
+    <string name="hist_empty_title">El historial está vacío</string>
+    <string name="hist_empty_sub">Los sitios que visites aparecerán aquí</string>
+    <string name="hist_copy_link">Copiar enlace</string>
+    <string name="hist_copied">Enlace copiado</string>
+    <string name="hist_add_bookmark">Añadir a marcadores</string>
+    <string name="hist_bookmarked">Añadido a marcadores</string>
+    <string name="hist_visits_fmt">%d</string>
+
+    <!-- Add to quick access -->
+    <string name="menu_add_quick">Añadir al acceso rápido</string>
+    <string name="quick_added">Añadido al acceso rápido</string>
+    <string name="quick_exists">Este sitio ya está en el acceso rápido</string>
+    <string name="quick_need_site">Abre primero un sitio para añadirlo</string>
+    <string name="quick_dialog_title">Mosaico de acceso rápido</string>
+</resources>

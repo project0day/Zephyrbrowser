@@ -10,7 +10,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
@@ -155,7 +155,7 @@ object VaultGate {
         }
         val input = pinField(activity)
         try {
-            MaterialAlertDialogBuilder(activity)
+            ZDialogBuilder(activity)
                 .setTitle(R.string.vault_gate_title)
                 .setMessage(R.string.vault_gate_message)
                 .setView(PanelUi.fieldWrap(input))
@@ -217,7 +217,7 @@ object VaultGate {
     private fun askNewPin(activity: FragmentActivity, onPinEntered: (String) -> Unit) {
         val input = pinField(activity)
         try {
-            MaterialAlertDialogBuilder(activity)
+            ZDialogBuilder(activity)
                 .setTitle(R.string.vault_setup_title)
                 .setMessage(R.string.vault_setup_message)
                 .setView(PanelUi.fieldWrap(input))
@@ -237,7 +237,7 @@ object VaultGate {
     private fun confirmNewPin(activity: FragmentActivity, pin: String, onDone: () -> Unit) {
         val input = pinField(activity)
         try {
-            MaterialAlertDialogBuilder(activity)
+            ZDialogBuilder(activity)
                 .setTitle(R.string.vault_confirm_title)
                 .setView(PanelUi.fieldWrap(input))
                 .setPositiveButton(R.string.ok) { _, _ ->

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_custom_tabs">In-app browser for apps</string>
+    <string name="set_custom_tabs_sum">Links an app opens «inside itself» (X, Telegram…) show in a light window over that app; ✕ or Back returns to it, your tabs stay untouched</string>
+    <string name="ctab_open_in_browser">Open in Zephyr</string>
+    <string name="ctab_open_with">Open in another app</string>
+</resources>

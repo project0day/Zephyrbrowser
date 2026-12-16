@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tools_columns">Инструментов в ряд</string>
+    <string name="set_tools_shape">Форма иконок инструментов</string>
+    <string name="tools_shape_round">Круг</string>
+    <string name="tools_shape_square">Скруглённый квадрат</string>
+    <string name="set_tools_plate">Подложка инструментов</string>
+    <string name="home_cards_big">Большое превью сайтов</string>
+    <string name="home_cards_big_sum">Карточки недавних и закладок показывают страницу крупно</string>
+    <string name="set_incognito_wallpaper">Мой фон в приватном режиме</string>
+    <string name="set_incognito_wallpaper_sum">Фото главной остаётся в приватных вкладках вместо фиолетового</string>
+</resources>

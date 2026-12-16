@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.88: the "My business details" form and the CV style picker. These are
+     interface, unlike the headings that go inside a produced document — those
+     follow the document's own language, see DocLang. -->
+<resources>
+    <string name="biz_company">Empresa / nombre</string>
+    <string name="biz_person">Persona de contacto</string>
+    <string name="biz_address">Dirección</string>
+    <string name="biz_phone">Teléfono</string>
+    <string name="biz_email">Correo electrónico</string>
+    <string name="biz_siret">SIRET / número de empresa</string>
+    <string name="biz_vat">Número de IVA</string>
+    <string name="biz_vat_rate">Tipo de IVA, %</string>
+    <string name="biz_iban">IBAN</string>
+    <string name="biz_bic">BIC</string>
+    <string name="biz_website">Sitio web</string>
+    <string name="biz_terms">Condiciones de pago</string>
+
+    <string name="cvs_sidebar">Columna lateral</string>
+    <string name="cvs_sidebar_sub">Panel de color a la izquierda: contacto, habilidades, idiomas</string>
+    <string name="cvs_classic">Clásico</string>
+    <string name="cvs_classic_sub">Sencillo, una sola columna, una línea bajo el nombre</string>
+    <string name="cvs_minimal">Minimalista</string>
+    <string name="cvs_minimal_sub">Amplio espacio, nombre grande, un solo acento</string>
+</resources>

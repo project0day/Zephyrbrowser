@@ -260,7 +260,7 @@ object BackupManager {
         put("customEngineName", Prefs.customEngineName)
         put("customEngineUrl", Prefs.customEngineUrl)
         put("themeId", Prefs.themeId)
-        put("customAccent", Prefs.customAccent)
+        put("customAccent", Prefs.userAccent)
         put("pageAppearance", Prefs.pageAppearance)
         put("homeQuick", Prefs.homeQuick)
         put("homeRecents", Prefs.homeRecents)
@@ -268,7 +268,13 @@ object BackupManager {
         put("homeSearchBar", Prefs.homeSearchBar)
         put("homeTileSize", Prefs.homeTileSize)
         put("homeGridColumns", Prefs.homeGridColumns)
+        put("homeToolsColumns", Prefs.homeToolsColumns)
+        put("homeToolsRound", Prefs.homeToolsRound)
+        put("homeToolsPlateRound", Prefs.homeToolsPlateRound)
+        put("homeCardsBig", Prefs.homeCardsBig)
+        put("incognitoWallpaper", Prefs.incognitoWallpaper)
         put("toolbarActions", Prefs.toolbarActions)
+        put("barLayout", Prefs.barLayout)
         put("openInApps", Prefs.openInApps)
         put("adBlockMode", Prefs.adBlockMode)
         put("youtubeAdBlock", Prefs.youtubeAdBlock)
@@ -448,7 +454,13 @@ object BackupManager {
         try { if (s.has("homeSearchBar")) Prefs.setHomeSearchBar(s.getBoolean("homeSearchBar")) } catch (_: Exception) {}
         try { if (s.has("homeTileSize")) Prefs.setHomeTileSize(s.getInt("homeTileSize")) } catch (_: Exception) {}
         try { if (s.has("homeGridColumns")) Prefs.setHomeGridColumns(s.getInt("homeGridColumns")) } catch (_: Exception) {}
+        try { if (s.has("homeToolsColumns")) Prefs.setHomeToolsColumns(s.getInt("homeToolsColumns")) } catch (_: Exception) {}
+        try { if (s.has("homeToolsRound")) Prefs.setHomeToolsRound(s.getBoolean("homeToolsRound")) } catch (_: Exception) {}
+        try { if (s.has("homeToolsPlateRound")) Prefs.setHomeToolsPlateRound(s.getBoolean("homeToolsPlateRound")) } catch (_: Exception) {}
+        try { if (s.has("homeCardsBig")) Prefs.setHomeCardsBig(s.getBoolean("homeCardsBig")) } catch (_: Exception) {}
+        try { if (s.has("incognitoWallpaper")) Prefs.setIncognitoWallpaper(s.getBoolean("incognitoWallpaper")) } catch (_: Exception) {}
         try { if (s.has("toolbarActions")) Prefs.setToolbarActions(s.getString("toolbarActions")) } catch (_: Exception) {}
+        try { if (s.has("barLayout")) Prefs.setBarLayout(s.getString("barLayout")) } catch (_: Exception) {}
         try { if (s.has("openInApps")) Prefs.setOpenInApps(s.getInt("openInApps")) } catch (_: Exception) {}
         try { if (s.has("adBlockMode")) Prefs.setAdBlockMode(s.getInt("adBlockMode")) } catch (_: Exception) {}
         try { if (s.has("youtubeAdBlock")) Prefs.setYoutubeAdBlock(s.getBoolean("youtubeAdBlock")) } catch (_: Exception) {}

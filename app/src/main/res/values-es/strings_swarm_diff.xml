@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.86: swarm status/errors and the file-review diff labels, moved out of
+     Kotlin literals so they follow the app language. -->
+<resources>
+    <string name="swarm_err_empty">Ningún miembro del enjambre está disponible.</string>
+    <string name="swarm_err_none">Nadie en el enjambre respondió.</string>
+    <string name="swarm_st_next">No funcionó. Probando con %1$s…</string>
+    <string name="swarm_st_asking">Preguntando a %1$s (%2$d/%3$d)…</string>
+    <string name="swarm_no_answer">no respondió</string>
+    <string name="swarm_council_via">Consejo del enjambre</string>
+
+    <string name="diff_more_lines">%1$d líneas más</string>
+    <string name="diff_lines_above">… %1$d líneas arriba</string>
+    <string name="diff_lines_below">… %1$d líneas abajo</string>
+    <string name="diff_more_removed">%1$d líneas eliminadas más</string>
+    <string name="diff_more_added">%1$d líneas añadidas más</string>
+</resources>

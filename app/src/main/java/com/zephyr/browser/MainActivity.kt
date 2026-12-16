@@ -47,7 +47,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.widget.doAfterTextChanged
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.db.BookmarkEntity
 import com.zephyr.browser.db.PasswordEntity
 import com.zephyr.browser.db.SitePermissionEntity
@@ -68,6 +68,10 @@ import org.json.JSONTokener
 class MainActivity : AppCompatActivity() {
 
     companion object {
+        /** v1.9.23: requestFocusNodeHref answer for the long-press sheet. */
+        private const val MSG_FOCUS_HREF = 9001
+        /** v1.9.22: how often idle tabs are checked for sleeping. */
+        private const val SLEEP_CHECK_MS = 60_000L
         /**
          * v1.7.80: is the browser the window the user is actually looking at?
          *
@@ -80,6 +84,9 @@ class MainActivity : AppCompatActivity() {
         @JvmStatic
         var onScreen: Boolean = false
             private set
+
+        /** v1.9.23: the window was re-themed from an assistant card → open the chat again. */
+        private var reopenAiAfterRecreate = false
 
         const val EXTRA_ACTION = "zephyr.action"
         const val EXTRA_ENGINE = "engine"
@@ -99,6 +106,10 @@ class MainActivity : AppCompatActivity() {
     private val ioScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     lateinit var tabs: TabManager
+    /** v1.9.22: window.open() popups stay hidden until judged (see PopupGuard). */
+    val popupGuard by lazy {
+        PopupGuard(tabs) { Toast.makeText(this, R.string.popup_ad_blocked, Toast.LENGTH_SHORT).show() }
+    }
     private lateinit var browserClient: BrowserClient
     private lateinit var chromeClient: ChromeClient
 
@@ -109,7 +120,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var omniboxInput: EditText
     private lateinit var btnSiteSecurity: ImageButton
     private lateinit var imgFavicon: ImageView
-    private lateinit var toolbarSlots: LinearLayout
+    /** v1.9.23: the action buttons the bar layout put in the top bar (tinted with the bar). */
+    private val barActionButtons = ArrayList<ImageButton>()
     private lateinit var tabCounter: TextView
     private lateinit var webContainer: FrameLayout
     private lateinit var homeView: HomePageView
@@ -197,25 +209,47 @@ class MainActivity : AppCompatActivity() {
         maybeAskStartupPermissions()
         AdBlockManager.init(this)
         FaviconLoader.init(this)
+        SitePreviews.init(this)   // v1.9.21: home-card site snapshots
         DownloadEngine.init(this)
         tabs = TabManager(this)
         browserClient = BrowserClient(this)
         chromeClient = ChromeClient(this)
         bindViews()
         setupOmnibox()
-        setupToolbarSlots()
+        applyBarLayout()
         setupTabs()
         setupHome()
         setupTabSwitcher()
         setupFindBar()
         setupErrorOverlay()
+        // v1.9.20: media notification → the page (all frames) of the tab that played
+        MediaControls.init(this)
+        MediaControls.commander = { id, cmd, arg ->
+            val wv = tabs.tabs.firstOrNull { it.id == id }?.webView
+            if (wv == null) MediaControls.clear(id)
+            else {
+                // «play» from the shade while the browser is in the background:
+                // the WebView was suspended in onPause — wake it first
+                if (cmd == "play") try { wv.onResume() } catch (_: Exception) {}
+                wv.evaluateJavascript("window.__zMediaCmd&&window.__zMediaCmd('$cmd',$arg)", null)
+            }
+        }
+        MediaControls.artProvider = { id ->
+            tabs.tabs.firstOrNull { it.id == id }?.let {
+                try { FaviconLoader.load(this, it.pageUrlSnapshot, it.title) } catch (_: Exception) { null }
+            }
+        }
         tabs.refreshDomainSettingsAsync()
         refreshSiteStylesAsync()   // v1.7.7: Stylus-like site styles cache
         com.zephyr.browser.proxy.ProxyHelper.applyFromPrefs(this)
 
+        val crashed = CrashRecovery.consume(this)
         val restored = tabs.restoreSession()
         if (restored.isEmpty()) {
             tabs.newTab(Urls.DEFAULT_HOME, Prefs.alwaysIncognito, select = true)
+            // v1.9.22: the last run crashed and the tabs were not restored by
+            // themselves → offer them back
+            if (crashed && Prefs.crashRestore && !Prefs.restoreTabs) main.post { offerCrashRestore() }
         } else {
             // v1.7.7 FIX (user: «свернул на экране вкладок — вернулся на главную»):
             // the session now remembers WHICH tab was current and whether the tab
@@ -230,11 +264,16 @@ class MainActivity : AppCompatActivity() {
         }
         // v1.4.2 FIX 4: drop preview files of tabs that are no longer in the session
         tabs.sweepOrphanThumbnails()
+        tabs.loadHomePreview()   // v1.9.22: the shared home-card picture
+        // v1.9.22: saved previews decoded once the start has settled → the first
+        // tab-switcher opening is instant
+        main.postDelayed({ if (!isFinishing) tabs.prewarmThumbnails() }, 2500)
         // v1.7.21: the panels can now hand URLs straight into this live instance
         // (same process — no intent system involved in carrying the payload).
         PendingOpen.sink = panelSink
         handleWidgetIntent(intent)
         maybeFirstRun()
+        main.postDelayed(sleepTick, SLEEP_CHECK_MS)   // v1.9.22: idle tabs sleep
         if (!Prefs.firstRunDone) Prefs.setFirstRunDone()
     }
 
@@ -253,6 +292,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleWidgetIntent(intent: Intent?) {
         if (intent == null) return
+        // v1.9.22: the media notification was tapped → the tab that plays
+        if (intent.action == MediaControls.ACTION_OPEN_TAB) {
+            intent.action = null   // consumed: a later onResume must not repeat it
+            main.post { showMediaTab() }
+            return
+        }
         // v1.7.54: tapping a reminder notification lands here — open Дела.
         // Consumed immediately so a later onResume does not re-open the panel.
         intent.getStringExtra("open_panel")?.let { p ->
@@ -340,6 +385,13 @@ class MainActivity : AppCompatActivity() {
                     // page, which is the same bug one branch later.
                     val onHome = tabs.current?.isHome != false
                     val openInNewTab = wantNewTab || !onHome
+                    // v1.9.23 (user: «открыл ссылку из x.com, жму назад — хожу по
+                    // всем сайтам, а не возвращаюсь в x.com»): a link from another
+                    // app — not one of our own panels — marks its tab
+                    // «Открыть в Zephyr» from the in-app browser window is the
+                    // same link from the same app, only moved — it keeps the way back
+                    val fromApp = (!wantNewTab && referrer?.host != packageName) ||
+                        intent.getBooleanExtra(com.zephyr.browser.ctab.CustomTabActivity.EXTRA_FROM_APP, false)
                     if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
                         if (openInNewTab) {
                             tabs.newTab(url, Prefs.alwaysIncognito)
@@ -347,9 +399,11 @@ class MainActivity : AppCompatActivity() {
                         } else {
                             loadInCurrentTab(url)
                         }
+                        tabs.current?.fromApp = fromApp
                         PendingOpen.clear()
                     } else {
                         PendingOpen.put(url, openInNewTab)
+                        pendingFromApp = fromApp
                     }
                 } catch (_: Throwable) {}
                 // v1.7.20: the intent DID arrive — drop the PendingOpen backup so
@@ -405,10 +459,16 @@ class MainActivity : AppCompatActivity() {
      *  the «open while stopped» white-tab path is unreachable by construction. */
     private fun consumePendingOpen() {
         val (url, newTab) = PendingOpen.take() ?: return
+        val fromApp = pendingFromApp
+        pendingFromApp = false
         try {
             performPanelOpen(url, newTab)
+            if (fromApp) tabs.current?.fromApp = true
         } catch (_: Exception) {}
     }
+
+    /** v1.9.23: the deferred link came from another app (see Tab.fromApp). */
+    private var pendingFromApp = false
 
     /** v1.7.7: zephyr-style://import?d=domain&c=urlsafe-base64-css — a style shared
      *  from another Zephyr opens the site-style editor pre-filled. */
@@ -452,16 +512,30 @@ class MainActivity : AppCompatActivity() {
         // suspends JS/layout but does NOT reliably stop HTML5 media — a YouTube
         // video kept playing audio in the background. Every tab's media elements
         // are paused from JS as well, and a fullscreen video is collapsed.
-        pauseAllMedia()
-        chromeClient.hideCustomViewIfShown()
-        tabs.current?.webView?.onPause()
+        // v1.9.22: except the media that is meant to go on — the video in the
+        // picture-in-picture window, or with «background playback» on, the tab
+        // that plays.
+        val keep = mediaKeepAliveTab()
+        pauseAllMedia(except = keep)
+        if (!isInPipMode()) chromeClient.hideCustomViewIfShown()
+        tabs.current?.let { if (it !== keep) it.webView?.onPause() }
+        // v1.9.18 (user: «через минуты превью пропадают, заглушки с Z»): previews
+        // lived only in memory until the switcher opened — Xiaomi unloads the app
+        // in the background and they were gone. Changed ones go to disk now.
+        for (t in tabs.tabs.toList()) if (t.thumbDirty && !t.incognito) tabs.persistThumbnail(t)
         tabs.saveSession()
+        // v1.9.18 (user: «чтобы быстро не выходил из сессии»): WebView writes
+        // cookies to disk only every ~30 s — a login made right before the app was
+        // swiped away could be lost. Persist them the moment we leave the screen.
+        try { android.webkit.CookieManager.getInstance().flush() } catch (_: Exception) {}
         AdBlockManager.flushBlocked()
     }
 
     override fun onResume() {
         super.onResume()
         onScreen = true
+        // v1.9.22: the «toolbar in the site's color» switch may have changed in Settings
+        refreshSiteColor(animate = false)
         // the answer is in front of the user now; the status bar copy is stale
         com.zephyr.browser.ai.AiReplyNotice.clear(this)
         // v1.7.31 FIX (user: «включил тумблер, а панель как была сверху, так и
@@ -492,7 +566,7 @@ class MainActivity : AppCompatActivity() {
                     } catch (_: Exception) { "" }
                     val body = getString(R.string.files_probe_body) +
                         (if (crash.isNotBlank()) "\n\n" + crash.lineSequence().take(6).joinToString("\n") else "")
-                    MaterialAlertDialogBuilder(this)
+                    ZDialogBuilder(this)
                         .setTitle(R.string.files_probe_title)
                         .setMessage(body)
                         .setPositiveButton(R.string.crash_share_report) { _, _ -> shareCrashText(crash) }
@@ -511,6 +585,8 @@ class MainActivity : AppCompatActivity() {
         // resuming the one hidden behind the opaque home view would let the
         // auto-resuming players sound again (home = everything paused).
         if (homeView.visibility != View.VISIBLE) tabs.current?.webView?.onResume()
+        // v1.9.22: onStop paused every WebView; the floating player is on screen too
+        floatingTab?.webView?.let { try { it.onResume() } catch (_: Exception) {} }
         // v1.4.1: toolbar buttons / background / home settings may have changed in Settings —
         // apply them without a restart (user report: unchecked buttons stayed visible)
         recreateUi()
@@ -523,6 +599,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        main.removeCallbacks(sleepTick)
+        main.removeCallbacks(sessionSaveTask)
         // v1.7.21: this instance is going away — panels must fall back to the
         // classic ACTION_VIEW intent until a new MainActivity registers.
         if (PendingOpen.sink === panelSink) PendingOpen.sink = null
@@ -554,20 +632,14 @@ class MainActivity : AppCompatActivity() {
             errorOverlay.visibility == View.VISIBLE -> { errorOverlay.visibility = View.GONE }
             tabSwitcher.visibility == View.VISIBLE -> closeTabSwitcher()
             findBar.visibility == View.VISIBLE -> hideFindBar()
-            else -> {
-                val wv = tabs.current?.webView
-                if (wv != null && wv.canGoBack()) {
-                    // v1.7.10 FIX 1c: back from home returns to the page behind it
-                    // WITHOUT attachPageView — resume a WebView the home screen
-                    // left suspended, or the returning page would be frozen.
-                    try { wv.onResume() } catch (_: Exception) {}
-                    wv.goBack()
-                }
-                else if (tabs.current?.isHome == true) {
-                    if (tabs.tabs.size > 1) tabs.closeTab(tabs.current!!)
-                    else finish()
-                } else goHome()
-            }
+            // v1.9.23 (user: «жму назад — главная, ещё назад — предыдущая
+            // вкладка, потом ещё предыдущая, и так бесконечно»): nothing is
+            // left to go back to in this tab. It used to be CLOSED and the next
+            // tab shown — so Back walked through every open tab, closing each.
+            // As in Chrome and Kiwi, Back here leaves the browser and the tabs
+            // stay; a tab that came from another app closes on its own path
+            // (see historyBack) and returns to that app.
+            else -> if (!historyBack()) moveTaskToBack(true)
         }
     }
 
@@ -580,7 +652,6 @@ class MainActivity : AppCompatActivity() {
         omniboxInput = findViewById(R.id.omniboxInput)
         btnSiteSecurity = findViewById(R.id.btnSiteSecurity)
         imgFavicon = findViewById(R.id.imgFavicon)
-        toolbarSlots = findViewById(R.id.toolbarSlots)
         tabCounter = findViewById(R.id.tabCounter)
         webContainer = findViewById(R.id.webContainer)
         homeView = findViewById(R.id.homeView)
@@ -618,9 +689,7 @@ class MainActivity : AppCompatActivity() {
             elevation = 12f
             // themed rounded background (was fully transparent over page content)
             background = android.graphics.drawable.GradientDrawable().apply {
-                val ta = theme.obtainStyledAttributes(intArrayOf(R.attr.zToolbar))
-                setColor(ta.getColor(0, 0xFF202124.toInt()))
-                ta.recycle()
+                setColor(ThemePalette.color(this@MainActivity, R.attr.zToolbar, 0xFF202124.toInt()))
                 cornerRadius = dp(16).toFloat()
             }
             clipToOutline = true
@@ -652,6 +721,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun applyBottomSearchBarPosition() {
+        applyNavBarColor()   // v1.9.17: bottom omnibox → nav bar matches the toolbar
         try {
             val parent = topBar.parent as? LinearLayout ?: return
             val contentStage = findViewById<View>(R.id.contentStage) ?: return
@@ -677,6 +747,13 @@ class MainActivity : AppCompatActivity() {
                     lp.topMargin = if (wantBottom) 0 else dp(6)
                     lp.bottomMargin = if (wantBottom) dp(6) else 0
                     suggestionsPanel.layoutParams = lp
+                }
+            }
+            // v1.9.23: the load line overlays the page on the bar's edge
+            findViewById<View>(R.id.pageProgress)?.let { bar ->
+                (bar.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+                    val g = if (wantBottom) Gravity.BOTTOM else Gravity.TOP
+                    if (lp.gravity != g) { lp.gravity = g; bar.layoutParams = lp }
                 }
             }
         } catch (_: Throwable) {}
@@ -791,9 +868,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             elevation = 14f
             background = android.graphics.drawable.GradientDrawable().apply {
-                val ta = theme.obtainStyledAttributes(intArrayOf(R.attr.zToolbar))
-                setColor(ta.getColor(0, 0xFF202124.toInt()))
-                ta.recycle()
+                setColor(ThemePalette.color(this@MainActivity, R.attr.zToolbar, 0xFF202124.toInt()))
                 cornerRadius = dp(16).toFloat()
             }
             clipToOutline = true
@@ -906,11 +981,7 @@ class MainActivity : AppCompatActivity() {
         omniboxInput.setOnClickListener { enterOmniboxEdit() }
         omniboxPill.setOnClickListener { enterOmniboxEdit() }
         omniboxInput.setOnFocusChangeListener { _, hasFocus ->
-            omniboxPill.background = if (hasFocus) {
-                ContextCompat.getDrawable(this, R.drawable.bg_omnibox_edit)
-            } else {
-                ContextCompat.getDrawable(this, R.drawable.bg_omnibox)
-            }
+            paintOmnibox(editing = hasFocus)
             if (hasFocus) {
                 // v1.4.2 FIX 1 (Chrome behavior): edit mode shows the RAW url (with %XX),
                 // display mode shows the decoded pretty form
@@ -983,36 +1054,44 @@ class MainActivity : AppCompatActivity() {
         navigate(Urls.normalize(text) { q -> SearchEngines.searchUrl(engine.id, q) })
     }
 
-    private fun setupToolbarSlots() {
-        toolbarSlots.removeAllViews()
-        val ids = Prefs.toolbarActions.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(4)
-        for (id in ids) {
-            val spec = slotSpec(id) ?: continue
-            val btn = ImageButton(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-                background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_nav_button)
-                setImageResource(spec.first)
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(9), dp(9), dp(9), dp(9))
-                contentDescription = getString(spec.second)
-                setOnClickListener { spec.third() }
-            }
-            toolbarSlots.addView(btn)
+    /**
+     * v1.9.23: lays the top bar out from [com.zephyr.browser.ui.BarLayout] —
+     * the field, home, tabs, menu and the chosen actions, in the user's order.
+     * The fixed views keep their identity (listeners, tints, theming); only
+     * their place in the bar changes.
+     */
+    private fun applyBarLayout() {
+        val fixed = mapOf(
+            com.zephyr.browser.ui.BarLayout.PILL to (omniboxPill as View),
+            com.zephyr.browser.ui.BarLayout.HOME to findViewById<View>(R.id.btnHome),
+            com.zephyr.browser.ui.BarLayout.TABS to (tabCounter as View),
+            com.zephyr.browser.ui.BarLayout.MENU to findViewById<View>(R.id.btnMenu),
+        )
+        fixed.values.forEach { topBar.removeView(it) }
+        barActionButtons.forEach { topBar.removeView(it) }
+        barActionButtons.clear()
+        for (id in com.zephyr.browser.ui.BarLayout.items()) {
+            val view = fixed[id] ?: barActionButton(id)?.also { barActionButtons += it } ?: continue
+            topBar.addView(view)
         }
         applyIconTints()
     }
 
-    private fun slotSpec(id: String): Triple<Int, Int, () -> Unit>? = when (id) {
-        "forward" -> Triple(R.drawable.ic_forward, R.string.nav_forward) {
-            tabs.current?.webView?.let { wv ->
-                if (wv.canGoForward()) {
-                    // v1.7.10 FIX 1c: forward pressed while home is up drives a
-                    // possibly suspended WebView — resume before navigating.
-                    try { wv.onResume() } catch (_: Exception) {}
-                    wv.goForward()
-                }
-            }
+    private fun barActionButton(id: String): ImageButton? {
+        val spec = slotSpec(id) ?: return null
+        return ImageButton(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            background = ContextCompat.getDrawable(this@MainActivity, R.drawable.bg_nav_button)
+            setImageResource(spec.first)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            contentDescription = getString(spec.second)
+            setOnClickListener { spec.third() }
         }
+    }
+
+    private fun slotSpec(id: String): Triple<Int, Int, () -> Unit>? = when (id) {
+        "forward" -> Triple(R.drawable.ic_forward, R.string.nav_forward) { historyForward() }
         "reload" -> Triple(R.drawable.ic_reload, R.string.nav_reload) { reload() }
         "bookmarks" -> Triple(R.drawable.ic_bookmark, R.string.bookmarks) { openPanel("bookmarks") }
         "bookmark" -> Triple(R.drawable.ic_bookmark, R.string.bookmarks) { openPanel("bookmarks") }
@@ -1062,6 +1141,25 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupTabs() {
         tabs.listener = { tab -> onTabSwitched(tab) }
+        tabs.listChanged = { onTabListChanged() }
+    }
+
+    /** v1.9.22: a background tab opened/closed. The current page stays
+     *  attached: only the counters and lists follow. */
+    private fun onTabListChanged() {
+        if (floatingTab != null && tabs.tabs.none { it === floatingTab }) detachFloatingUi()
+        updateTabCounter()
+        if (tabSwitcher.visibility == View.VISIBLE) tabSwitcher.refresh()
+    }
+
+    /** True when [view] is the page on screen: page events of other WebViews
+     *  (background tabs, popups, the floating player) must not drive the
+     *  omnibox, the error page or the current tab's state. */
+    fun isCurrentView(view: WebView): Boolean = tabs.current?.webView === view
+
+    /** Page start of a WebView that is not on screen: only its own tab learns it. */
+    fun onBackgroundPageStarted(view: WebView, url: String) {
+        tabs.tabs.firstOrNull { it.webView === view }?.pageUrlSnapshot = url
     }
 
     private fun onTabSwitched(tab: TabManager.Tab?) {
@@ -1135,6 +1233,7 @@ class MainActivity : AppCompatActivity() {
                 val isImage = t == android.webkit.WebView.HitTestResult.IMAGE_TYPE ||
                     t == android.webkit.WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
                 if ((isLink || isImage) && !hit.extra.isNullOrBlank()) {
+                    com.zephyr.browser.ui.Haptics.longPress(view)
                     showContextMenu(view, hit)
                     true
                 } else false   // EDIT/UNKNOWN/… → native selection & paste keep working
@@ -1154,6 +1253,7 @@ class MainActivity : AppCompatActivity() {
             updateOmniboxForTab(tab)
             return
         }
+        tab.homeLink = TabManager.HOME_NONE   // v1.9.22: a new page replaces the home entry
         hideHome()
         val wv = tabs.ensureWebView(tab)
         wireWebView(wv, tab)
@@ -1181,7 +1281,87 @@ class MainActivity : AppCompatActivity() {
         updateOmniboxForTab(tab)
     }
 
-    fun goHome() {
+    // ---------------- v1.9.22: one history for Back / Forward / gestures ----------------
+    // The home screen is not a WebView page. It is kept as one virtual entry next
+    // to the page the tab's WebView still holds (Tab.homeLink), so the Back
+    // button, the edge swipes and the Forward button all walk the same history —
+    // and returning to the page is a re-attach of the live WebView, never a reload.
+
+    /** Shows again the live page the home screen covers. */
+    private fun returnToPageUnderHome(tab: TabManager.Tab): Boolean {
+        val url = tab.pageUnderHome ?: return false
+        // after a restart the page is only remembered (savedUnder): load it
+        val live = tab.webView?.url?.startsWith("http") == true
+        tab.homeLink = TabManager.HOME_NONE
+        tab.savedUnder = null
+        tab.pageUrlSnapshot = url
+        // another tab (the «Продолжить» card): selecting it shows the page now
+        if (tabs.current !== tab) tabs.select(tab) else onTabSwitched(tab)
+        if (!live) navigate(url)
+        return true
+    }
+
+    /** @return false when the current tab has no step back (home is its first). */
+    /** v1.9.23: the smart menu's navigation row — the very paths the toolbar uses. */
+    fun navBack() { historyBack() }
+    fun navForward() { historyForward() }
+    fun navReload() { reload() }
+
+    private fun historyBack(): Boolean {
+        val tab = tabs.current ?: return false
+        if (tab.isHome) return tab.homeLink == TabManager.HOME_AFTER && returnToPageUnderHome(tab)
+        val wv = tab.webView
+        if (wv != null && wv.canGoBack()) {
+            try { wv.onResume() } catch (_: Exception) {}
+            wv.goBack()
+            return true
+        }
+        // v1.9.23: the first page of a link from another app — back to that app,
+        // the tab closes as in Chrome (the home screen is not a step of it)
+        if (tab.fromApp && Prefs.backToApp) {
+            tab.fromApp = false
+            // v1.9.23 (user: «вернулся в x.com, открываю браузер — а там совсем
+            // другая, предыдущая страница»): closing the link's tab selected
+            // whatever tab was next, so the browser reopened on a page the user
+            // had not been on. It reopens on the home screen; an older page is
+            // kept under it (Back / «Продолжить»), not shown.
+            if (tabs.tabs.size > 1) {
+                tabs.closeTab(tab)
+                val home = tabs.tabs.firstOrNull { it.isHome && it.incognito == tab.incognito }
+                when {
+                    home != null -> tabs.select(home)
+                    tabs.current?.isHome == false -> goHome(TabManager.HOME_AFTER)
+                }
+            } else goHome(TabManager.HOME_NONE)
+            moveTaskToBack(true)
+            return true
+        }
+        // the first page of the tab: the home screen is the step before it
+        goHome(TabManager.HOME_BEFORE)
+        return true
+    }
+
+    /** @return false when there is no step forward. */
+    private fun historyForward(): Boolean {
+        val tab = tabs.current ?: return false
+        if (tab.isHome) return tab.homeLink == TabManager.HOME_BEFORE && returnToPageUnderHome(tab)
+        val wv = tab.webView ?: return false
+        if (!wv.canGoForward()) return false
+        try { wv.onResume() } catch (_: Exception) {}
+        wv.goForward()
+        return true
+    }
+
+    /** [link]: how the home screen relates to the page it now covers — Home
+     *  button: on top of it (Back returns); Back from the first page: before it. */
+    fun goHome(link: Int = TabManager.HOME_AFTER) {
+        // the user went home: the tab is theirs now, no longer the other app's link
+        tabs.current?.fromApp = false
+        tabs.current?.let { it.homeLink = if (it.webView?.url?.startsWith("http") == true) link else TabManager.HOME_NONE }
+        // v1.9.23: the page as the user leaves it is the «Продолжить» card's preview
+        tabs.current?.takeIf { !it.isHome && !it.incognito && !Prefs.alwaysIncognito && Prefs.homeSitePreviews &&
+            homeView.visibility != View.VISIBLE && tabSwitcher.visibility != View.VISIBLE }
+            ?.webView?.let { wv -> wv.url?.takeIf { it.startsWith("http") }?.let { SitePreviews.capture(wv, it, force = true) } }
         hideSuggestions()
         omniboxInput.clearFocus()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(omniboxInput.windowToken, 0)
@@ -1191,7 +1371,7 @@ class MainActivity : AppCompatActivity() {
         // media of the page we are leaving is paused before the home shows.
         // v1.7.17: the FLOATING tab keeps playing (that is the whole point of the
         // mini window — surf + listen/watch at the same time).
-        pauseAllMedia(skipFloating = true)
+        pauseAllMedia(except = floatingTab)
         chromeClient.hideCustomViewIfShown()
         navigate(Urls.DEFAULT_HOME)
     }
@@ -1206,14 +1386,14 @@ class MainActivity : AppCompatActivity() {
      *  in the top document AND inside every reachable iframe, disables autoplay
      *  so a player cannot resurrect itself, and still pokes the YouTube
      *  #movie_player API (top document and iframes). */
-    private fun pauseAllMedia(skipFloating: Boolean = false) {
+    private fun pauseAllMedia(except: TabManager.Tab? = null) {
         try {
             val js = pauseMediaJs()
             for (t in tabs.tabs) {
                 // v1.7.17: the floating player's media keeps playing when the
                 // browser itself pauses things (home screen / background pass) —
                 // only LEAVING THE APP (onPause default) pauses everything.
-                if (skipFloating && t === floatingTab) continue
+                if (except != null && t === except) continue
                 val wv = t.webView ?: continue
                 try { wv.evaluateJavascript(js, null) } catch (_: Exception) {}
             }
@@ -1253,7 +1433,7 @@ class MainActivity : AppCompatActivity() {
     private fun suspendBackgroundMedia() {
         // v1.7.17: the floating player is ON SCREEN (its overlay sits above the
         // home view) — its media and its WebView stay live.
-        pauseAllMedia(skipFloating = true)
+        pauseAllMedia(except = floatingTab)
         try {
             for (t in tabs.tabs) {
                 if (t === floatingTab) continue   // v1.7.17: keep the floated WebView running
@@ -1314,10 +1494,14 @@ class MainActivity : AppCompatActivity() {
         // WebViews behind it (JS pause + onPause + delayed second pass for
         // auto-resuming kinogo-style players; see suspendBackgroundMedia).
         suspendBackgroundMedia()
+        applyNavBarColor()
+        refreshSiteColor(animate = false)
     }
 
     private fun hideHome() {
         homeView.visibility = View.GONE
+        applyNavBarColor()
+        refreshSiteColor(animate = false)
     }
 
     /**
@@ -1397,6 +1581,19 @@ class MainActivity : AppCompatActivity() {
             return super.onInterceptTouchEvent(ev)
         }
 
+        /** v1.9.23: the page's inner-scroll report is async — if it says «scrolled»
+         *  after the pull was already taken over, lifting the finger cancels the
+         *  pull instead of reloading the page. */
+        override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_UP && act.pageInnerScroll) {
+                val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                val r = super.onTouchEvent(cancel)
+                cancel.recycle()
+                return r
+            }
+            return super.onTouchEvent(ev)
+        }
+
         private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
     }
 
@@ -1418,6 +1615,7 @@ class MainActivity : AppCompatActivity() {
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
                 setOnChildScrollUpCallback { _, _ -> wv.canScrollVertically(-1) }
                 setOnRefreshListener {
+                    com.zephyr.browser.ui.Haptics.confirm(this)
                     reload()
                     postDelayed({ isRefreshing = false }, 1500)
                 }
@@ -1520,7 +1718,7 @@ class MainActivity : AppCompatActivity() {
             text = getString(R.string.dont_ask_again)
             setPadding(dp(8), dp(8), dp(8), 0)
         }
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(getString(R.string.open_in_app_title, host))
             .setMessage(getString(R.string.open_in_app_msg, appLabel))
             .setView(box)
@@ -1580,9 +1778,13 @@ class MainActivity : AppCompatActivity() {
         pageInnerScroll = false
         hideUrlBarOverlay()
         hideError()
+        // v1.9.23 (user: «вышел из аккаунта, вернулся на логин — отпечаток не
+        // выходит»): the «one autofill prompt per page» key lasts one page load
+        autofillPromptKey = null
         val tab = tabs.current ?: return
         tab.pageUrlSnapshot = url
         if (url != Urls.DEFAULT_HOME) {
+            tab.homeLink = TabManager.HOME_NONE   // v1.9.22: a page replaced the home entry
             // v1.7.10 FIX 1c: back/forward from the home screen drives the current
             // WebView DIRECTLY (goBack/goForward — attachPageView never runs on
             // that path), so a WebView the home screen left suspended must be
@@ -1623,7 +1825,7 @@ class MainActivity : AppCompatActivity() {
             val whitelisted = Prefs.adBlockWhitelist.any { host == it || host.endsWith(".$it") }
             if (!whitelisted && (host == "youtube.com" || host.endsWith(".youtube.com") ||
                 host == "youtu.be" || host == "music.youtube.com")) {
-                wv.evaluateJavascript(Scripts.YT_ADBLOCK, null)
+                wv.evaluateJavascript(Scripts.ytAdblock(), null)
             }
         }
     }
@@ -1631,6 +1833,7 @@ class MainActivity : AppCompatActivity() {
     fun onPageFinished(view: WebView, url: String) {
         val tab = tabs.current ?: return
         tab.pageUrlSnapshot = url
+        scheduleSessionSave()   // v1.9.22: crash recovery has a fresh session
         if (url != Urls.DEFAULT_HOME && url != "about:blank") {
             recordHistory(url, tab.title.ifEmpty { url })
         }
@@ -1638,12 +1841,33 @@ class MainActivity : AppCompatActivity() {
         // bundle — put the tab back exactly where the user left it (once per restore).
         if (tab.pendingScrollRestore) {
             tab.pendingScrollRestore = false
-            if (tab.scrollY > 0) view.post { view.scrollTo(0, tab.scrollY) }
+            if (tab.scrollY > 0) {
+                val y = tab.scrollY
+                view.post { view.scrollTo(0, y) }
+                // lazy/SPA pages grow after onPageFinished — apply once more when content is taller
+                view.postDelayed({ if (kotlin.math.abs(view.scrollY - y) > 40) view.scrollTo(0, y) }, 600)
+            }
         }
         updateOmniboxForTab(tab)
         updateSecurityIcon()
         loadFaviconFor(url)
         AdBlockManager.flushBlocked()
+        // v1.9.17: nav bar takes the site's bottom color (again later for SPAs
+        // that paint after load)
+        sampleSiteColor(view, tab)
+        view.postDelayed({ if (tabs.current === tab) sampleSiteColor(view, tab) }, 1500)
+        // v1.9.21: snapshot for the home cards — only while the page is really on
+        // screen (not under home / the switcher / fullscreen), never private
+        // v1.9.23 (user: «на google … в превю нету, стоит буква G»): SPA sites
+        // (Google search/images) change the address without a new load, so the
+        // old `view.url == url` check skipped them — the snapshot now goes under
+        // the address the page has at that moment
+        if (!tab.incognito && !Prefs.alwaysIncognito && Prefs.homeSitePreviews) view.postDelayed({
+            val now = view.url
+            if (tabs.current === tab && now != null && now.startsWith("http") && homeView.visibility != View.VISIBLE &&
+                tabSwitcher.visibility != View.VISIBLE && fullscreenContainer.visibility != View.VISIBLE)
+                SitePreviews.capture(view, now)
+        }, 1200)
         // inject page appearance + element hiding + favicon sniff
         val appearance = tabs.effectiveAppearance(tab)
         Scripts.appearanceCss(appearance).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) }
@@ -2321,7 +2545,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(4), dp(8), dp(4), 0)
             isClickable = true
         }
-        val sw = android.widget.Switch(this).apply { isChecked = Prefs.videoSniffer }
+        val sw = com.google.android.material.materialswitch.MaterialSwitch(this).apply { isChecked = Prefs.videoSniffer }
         toggleRow.addView(TextView(this).apply {
             text = getString(R.string.sniff_toggle)
             textSize = 14f
@@ -2464,6 +2688,9 @@ class MainActivity : AppCompatActivity() {
     fun onVisitedHistory(url: String) {
         val tab = tabs.current ?: return
         if (url.isNotEmpty() && url != Urls.DEFAULT_HOME) {
+            // v1.9.23: an SPA route change (logout → /login) is a new page for the
+            // autofill prompt as well
+            if (url != tab.pageUrlSnapshot) autofillPromptKey = null
             tab.pageUrlSnapshot = url
             updateOmniboxForTab(tab)
             updateSecurityIcon()
@@ -2572,7 +2799,7 @@ class MainActivity : AppCompatActivity() {
             android.net.http.SslError.SSL_NOTYETVALID -> getString(R.string.ssl_reason_notyet)
             else -> getString(R.string.ssl_reason_other)
         }
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.ssl_error_title)
             .setMessage(
                 getString(R.string.ssl_error_msg, Urls.domainOf(errorUrl)) + "\n\n" + reason
@@ -2609,15 +2836,6 @@ class MainActivity : AppCompatActivity() {
 
     private val sslAccepted = HashSet<String>()
 
-    fun onRenderGone(): Boolean {
-        val tab = tabs.current ?: return true
-        val url = tab.pageUrlSnapshot
-        tabs.closeTab(tab, selectReplacement = false)
-        Toast.makeText(this, R.string.renderer_crashed, Toast.LENGTH_SHORT).show()
-        navigate(url)
-        return true
-    }
-
     private fun showError(title: String, text: String) {
         errorOverlay.findViewById<TextView>(R.id.errorTitle).text = title
         errorOverlay.findViewById<TextView>(R.id.errorText).text = text
@@ -2642,6 +2860,8 @@ class MainActivity : AppCompatActivity() {
     private var edgeSide = 0            // 0 none, 1 left(back), 2 right(forward)
     private var edgeTracking = false
     private var edgeConsumed = false
+    /** v1.9.22: the swipe is past the point where letting go navigates (haptic tick once) */
+    private var edgeArmed = false
     private var edgeIndicator: LinearLayout? = null
 
     /** Floating accent pill with a back/forward arrow, shown mid-edge while dragging.
@@ -2835,6 +3055,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (edgeConsumed) {
                     moveEdgeIndicator(adx)
+                    val armed = adx > dp(84)
+                    if (armed != edgeArmed) { edgeArmed = armed; if (armed) com.zephyr.browser.ui.Haptics.tick(rootView) }
                     return true
                 }
             }
@@ -2844,9 +3066,8 @@ class MainActivity : AppCompatActivity() {
                     val fired = kotlin.math.abs(dx) > dp(84)
                     hideEdgeIndicator()
                     if (ev.actionMasked != android.view.MotionEvent.ACTION_CANCEL && fired) {
-                        val wv = tabs.current?.webView
-                        if (edgeSide == 1 && wv != null && wv.canGoBack()) wv.goBack()
-                        else if (edgeSide == 2 && wv != null && wv.canGoForward()) wv.goForward()
+                        // v1.9.22: the same history as the Back button (home included)
+                        if (edgeSide == 1) historyBack() else historyForward()
                     }
                     val consumed = edgeConsumed
                     resetEdgeGesture()
@@ -2861,6 +3082,7 @@ class MainActivity : AppCompatActivity() {
     private fun resetEdgeGesture() {
         edgeTracking = false
         edgeConsumed = false
+        edgeArmed = false
         edgeSide = 0
         hideEdgeIndicator()
     }
@@ -2943,7 +3165,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTabCounter() {
-        tabCounter.text = tabs.tabs.size.toString()
+        // v1.9.22: the counter counts only the tabs of the current mode — an incognito
+        // window must not reveal (or be confused by) the number of normal tabs.
+        val incognito = tabs.current?.incognito == true
+        tabCounter.text = tabs.tabs.count { it.incognito == incognito }.toString()
     }
 
     // ---------------- incognito styling (TOR-like purple gradient) ----------------
@@ -2954,7 +3179,7 @@ class MainActivity : AppCompatActivity() {
             // v1.5.0 FIX 4: the toolbar is the TOP of the gradient (status bar tint
             // 0xFF2E1E4F continues seamlessly into it); was a flat #241A3D.
             topBar.setBackgroundResource(R.drawable.bg_incognito_bar)
-            omniboxPill.setBackgroundResource(R.drawable.bg_incognito_omnibox)
+            paintOmnibox(editing = omniboxInput.hasFocus())
             omniboxInput.setTextColor(0xFFEDE7FB.toInt())
             omniboxInput.setHintTextColor(0xFFB7A7DA.toInt())
             tabCounter.setTextColor(0xFFEDE7FB.toInt())
@@ -2974,19 +3199,28 @@ class MainActivity : AppCompatActivity() {
             tabSwitcher.setIncognito(true)
         } else {
             rootView.setBackgroundResource(0)
-            val ta = obtainStyledAttributes(Prefs.themeStyle(), intArrayOf(R.attr.zBackground))
-            val bg = ta.getColor(0, 0xFFFFFFFF.toInt())
-            ta.recycle()
+            val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
             rootView.setBackgroundColor(bg)
             topBar.setBackgroundColor(resolveThemeColor(R.attr.zToolbar))
-            omniboxPill.setBackgroundResource(R.drawable.bg_omnibox)
+            paintOmnibox(editing = omniboxInput.hasFocus())
+            // v1.9.22: the views whose XML takes these colors from the theme follow
+            // the user theme too (the address field, find bar, error page)
             omniboxInput.setTextColor(resolveThemeColor(R.attr.colorOnSurface))
             omniboxInput.setHintTextColor(resolveThemeColor(R.attr.colorOnSurfaceVariant))
             tabCounter.setTextColor(resolveThemeColor(R.attr.colorOnSurfaceVariant))
+            // the user theme last: it overrides the defaults above (it used to be
+            // overwritten by them — text in a custom-colored field kept theme colors)
+            ThemePalette.active(this)?.let { t ->
+                omniboxInput.setTextColor(ThemePalette.onColor(t.field))
+                omniboxInput.setHintTextColor(ThemePalette.onColor(t.field, 0.6f))
+                tabCounter.setTextColor(ThemePalette.onColor(t.toolbar, 0.8f))
+                findBar.setBackgroundColor(t.toolbar)
+                errorOverlay.setBackgroundColor(t.background)
+            }
             // v1.6.0 PURPLE-LEAK FIX (see the incognito branch): clear the tint explicitly.
             tabCounter.setBackgroundResource(R.drawable.bg_tab_counter)
             tabCounter.background?.mutate()?.setTintList(null)
-            window.statusBarColor = bg
+            window.statusBarColor = statusBarColorFor(bg)
             window.navigationBarColor = bg
             // v1.5.0 FIX 4: restore the THEME's status bar icon appearance
             // (light theme → dark icons, dark theme → white icons).
@@ -2997,8 +3231,12 @@ class MainActivity : AppCompatActivity() {
             setLightNavIcons(themeUsesLightStatusIcons())
             homeView.setIncognito(false)
             tabSwitcher.setIncognito(false)
+            applyNavBarColor()
         }
         applyIconTints()
+        // v1.9.22: the theme is painted — a site color goes on top of it
+        chromeColor = 0
+        siteColorFor(tabs.current).takeIf { it != 0 }?.let { paintSiteChrome(it); chromeColor = it }
         // v1.7.10 FIX 3b: incognito/theme repaints write statusBarColor /
         // systemUiVisibility and RESURRECTED the hidden status bar while a
         // fullscreen video was playing — re-assert the immersive hide then.
@@ -3070,6 +3308,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The current theme's `windowLightStatusBar` (true = dark icons on light bg). */
     private fun themeUsesLightStatusIcons(): Boolean {
+        ThemePalette.active(this)?.let { return !ThemePalette.isDarkColor(it.toolbar) }
         val ta = obtainStyledAttributes(Prefs.themeStyle(), intArrayOf(android.R.attr.windowLightStatusBar))
         val light = ta.getBoolean(0, false)
         ta.recycle()
@@ -3079,23 +3318,102 @@ class MainActivity : AppCompatActivity() {
     private fun applyIconTints() {
         val tab = tabs.current
         val incognito = tab?.incognito == true
-        val tint = if (incognito) 0xFFB7A7DA.toInt() else resolveThemeColor(R.attr.colorOnSurfaceVariant)
-        val lockTint = if (incognito) 0xFFEDE7FB.toInt() else resolveThemeColor(R.attr.colorOnSurfaceVariant)
+        // v1.9.22: on a user theme the icons follow its bar color (any color stays readable)
+        val custom = ThemePalette.active(this)
+        val tint = if (incognito) 0xFFB7A7DA.toInt() else custom?.let { ThemePalette.onColor(it.toolbar, 0.75f) } ?: resolveThemeColor(R.attr.colorOnSurfaceVariant)
+        val lockTint = if (incognito) 0xFFEDE7FB.toInt() else custom?.let { ThemePalette.onColor(it.field, 0.75f) } ?: resolveThemeColor(R.attr.colorOnSurfaceVariant)
         findViewById<ImageButton>(R.id.btnHome).imageTintList = android.content.res.ColorStateList.valueOf(tint)
         findViewById<ImageButton>(R.id.btnMenu).imageTintList = android.content.res.ColorStateList.valueOf(tint)
         btnSiteSecurity.imageTintList = android.content.res.ColorStateList.valueOf(lockTint)
-        for (i in 0 until toolbarSlots.childCount) {
-            (toolbarSlots.getChildAt(i) as? ImageButton)?.imageTintList = android.content.res.ColorStateList.valueOf(tint)
-        }
+        barActionButtons.forEach { it.imageTintList = android.content.res.ColorStateList.valueOf(tint) }
         // favicon stays UNTINTED (colored original) — deliberate
     }
 
-    private fun resolveThemeColor(attr: Int): Int {
-        val ta = obtainStyledAttributes(Prefs.themeStyle(), intArrayOf(attr))
-        val c = ta.getColor(0, 0xFF000000.toInt())
-        ta.recycle()
-        return c
+    /** v1.9.22 (user: «в инкогнито при тапе на поле цвет меняется на серый»): the
+     *  address field's background for the mode in force — incognito, a user theme
+     *  or the built-in theme — in display and in edit state. The focus change used
+     *  to put the built-in edit drawable back whatever the mode was. */
+    private fun paintOmnibox(editing: Boolean) {
+        if (tabs.current?.incognito == true) {
+            omniboxPill.setBackgroundResource(R.drawable.bg_incognito_omnibox)
+            return
+        }
+        omniboxPill.setBackgroundResource(if (editing) R.drawable.bg_omnibox_edit else R.drawable.bg_omnibox)
+        ThemePalette.active(this)?.let { omniboxPill.background?.mutate()?.setTint(it.field) }
+        if (chromeColor != 0) omniboxPill.background?.mutate()?.setTint(siteFieldColor(chromeColor))
     }
+
+    // ---------------- v1.9.22: toolbar in the site's color ----------------
+
+    /** The site color painted on the chrome now (0 = the theme's own colors). */
+    private var chromeColor = 0
+    private var chromeAnim: android.animation.ValueAnimator? = null
+
+    /** The color the chrome should wear for [tab]: its page's theme-color when the
+     *  setting is on and a normal page is on screen (never home, private, fullscreen). */
+    private fun siteColorFor(tab: TabManager.Tab?): Int {
+        if (!Prefs.siteColor || tab == null || tab.incognito || tab.isHome) return 0
+        if (homeView.visibility == View.VISIBLE || fullscreenContainer.visibility == View.VISIBLE) return 0
+        return tab.themeColor
+    }
+
+    private fun siteFieldColor(bar: Int): Int =
+        if (ThemePalette.isDarkColor(bar)) ThemePalette.mix(bar, 0xFFFFFFFF.toInt(), 0.14f)
+        else ThemePalette.mix(bar, 0xFF000000.toInt(), 0.07f)
+
+    /** Paints the toolbar, status bar, address field and icons in [bar]. */
+    private fun paintSiteChrome(bar: Int) {
+        topBar.setBackgroundColor(bar)
+        window.statusBarColor = bar
+        val field = siteFieldColor(bar)
+        omniboxPill.background?.mutate()?.setTint(field)
+        omniboxInput.setTextColor(ThemePalette.onColor(field))
+        omniboxInput.setHintTextColor(ThemePalette.onColor(field, 0.6f))
+        tabCounter.setTextColor(ThemePalette.onColor(bar, 0.85f))
+        val tint = android.content.res.ColorStateList.valueOf(ThemePalette.onColor(bar, 0.75f))
+        findViewById<ImageButton>(R.id.btnHome).imageTintList = tint
+        findViewById<ImageButton>(R.id.btnMenu).imageTintList = tint
+        btnSiteSecurity.imageTintList = android.content.res.ColorStateList.valueOf(ThemePalette.onColor(field, 0.75f))
+        barActionButtons.forEach { it.imageTintList = tint }
+        setLightStatusIcons(!ThemePalette.isDarkColor(bar))
+    }
+
+    /** Brings the chrome to the color the current page asks for — with a short
+     *  cross-fade when [animate] (a page's color arriving), at once otherwise. */
+    fun refreshSiteColor(animate: Boolean) {
+        val want = siteColorFor(tabs.current)
+        if (want == chromeColor) return
+        // cleared first: a cancelled animation must not settle its old target
+        chromeAnim?.let { old -> chromeAnim = null; old.cancel() }
+        val themeBar = if (tabs.current?.incognito == true) 0 else resolveThemeColor(R.attr.zToolbar)
+        val from = if (chromeColor != 0) chromeColor else themeBar
+        val to = if (want != 0) want else themeBar
+        chromeColor = want
+        fun settle() { if (want == 0) applyIncognitoUi(tabs.current?.incognito == true) else paintSiteChrome(want) }
+        if (!animate || from == 0 || to == 0) { settle(); return }
+        chromeAnim = android.animation.ValueAnimator.ofArgb(from, to).apply {
+            duration = 220
+            addUpdateListener { paintSiteChrome(it.animatedValue as Int) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { if (chromeAnim === a) { chromeAnim = null; settle() } }
+            })
+            start()
+        }
+    }
+
+    /** v1.9.22: through ThemePalette — a user theme paints the same chrome. */
+    private fun resolveThemeColor(attr: Int): Int = ThemePalette.color(this, attr)
+
+    /**
+     * v1.9.23 (user: «в теме строка состояния не в цвет панели с поиском»): with
+     * the address bar on top, the status bar continues it — the toolbar color
+     * (the built-in themes have toolbar == background, a user theme may not).
+     * With the bar at the bottom the page meets the status bar: [bg].
+     * The tab switcher covers the toolbar with a page-colored surface
+     * (user: «во вкладках строка состояния светлее фона») — [bg] while it is open.
+     */
+    private fun statusBarColorFor(bg: Int): Int =
+        if (Prefs.bottomSearchBar || switcherVisible) bg else resolveThemeColor(R.attr.zToolbar)
 
     fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -3107,10 +3425,63 @@ class MainActivity : AppCompatActivity() {
         homeView.onImageSearch = { openImageSearch(Prefs.engineId) }
         homeView.onAiChat = { openAiChat(Prefs.engineId) }
         homeView.onEngineClick = { showEnginePicker() }
+        homeView.onTool = { id -> HomeTools.run(this, id) }
+        // v1.9.22: «Continue» first offers the page this very tab left for the home
+        // screen — it comes back live (same WebView, the film at the same minute).
+        homeView.onContinue = { id ->
+            tabs.tabs.firstOrNull { it.id == id }?.let { t ->
+                if (t.isHome) returnToPageUnderHome(t) else tabs.select(t)
+            }
+        }
+        // a tab that shows the home screen has a picture of the home screen as its
+        // preview — its card uses the snapshot of the page instead
+        homeView.continueThumb = { id ->
+            tabs.tabs.firstOrNull { it.id == id }?.takeIf { !it.isHome }?.thumbnail?.takeIf { !it.isRecycled }
+        }
+        homeView.continueThumbAsync = { id, cb ->
+            val t = tabs.tabs.firstOrNull { it.id == id }
+            if (t == null) cb(null)
+            else if (t.isHome) SitePreviews.get(t.pageUnderHome ?: "") { b -> cb(b) }
+            // a bitmap that is NOT tab.thumbnail (decoded fresh from disk) → the card owns it
+            else tabs.loadPersistedThumbnail(t) { b -> cb(b) }   // previews are never recycled now — sharing is safe
+        }
+        homeView.continueProvider = {
+            // v1.9.23 (user: «жму на сайт в Продолжить, потом назад — а там другой
+            // сайт, и так по кругу»): Back from a tab's first page covers it with
+            // the home screen (HOME_BEFORE) — that page was skipped here, so the
+            // card jumped to yet another tab each round. The page the home screen
+            // of THIS tab covers comes first, whatever the link; then the most
+            // recent other tab, a home-covered one included.
+            val cur = tabs.current
+            fun pageOf(t: TabManager.Tab): String? =
+                if (t.isHome) t.pageUnderHome else t.pageUrlSnapshot.takeIf { it.startsWith("http") }
+            val under = cur?.pageUnderHome
+            if (cur != null && under != null) Triple(cur.id, cur.title, Urls.domainOf(under)) else
+            tabs.tabs.asSequence()
+                .filter { it !== cur && it.incognito == (cur?.incognito == true) }
+                .mapNotNull { t -> pageOf(t)?.let { t to it } }
+                .maxByOrNull { it.first.lastUsed }
+                ?.let { (t, url) -> Triple(t.id, t.title, Urls.domainOf(url)) }
+        }
     }
 
     private fun setupTabSwitcher() {
-        tabSwitcher.onSelect = { tab -> tabs.select(tab); closeTabSwitcher() }
+        tabSwitcher.onSelect = { tab, card ->
+            // v1.9.22: the preview is taken BEFORE select() — leaving a tab refreshes
+            // previews, and the card shows exactly this picture
+            val shot = if (tab.isHome) tabs.homePreviewFor(tab.incognito) else tab.thumbnail
+            val from = card?.takeIf { Prefs.tabAnimations }?.let { com.zephyr.browser.ui.TabZoom.boundsOf(it) }
+            tabs.select(tab)
+            closeTabSwitcher()
+            if (from != null && shot != null && !shot.isRecycled) {
+                val target: View = if (tab.isHome) homeView else webContainer
+                // after this frame's layout: the page view has its final size
+                target.post {
+                    com.zephyr.browser.ui.TabZoom.play(
+                        findViewById(android.R.id.content), from, target, shot, tabSwitcher.cardRadius)
+                }
+            }
+        }
         tabSwitcher.onClose = { tab -> tabs.closeTab(tab) }
         tabSwitcher.onNewTab = { incognito -> tabs.newTab(Urls.DEFAULT_HOME, incognito); closeTabSwitcher() }
         // v1.7.4: header back arrow — a VISIBLE way out of the tabs screen
@@ -3152,7 +3523,7 @@ class MainActivity : AppCompatActivity() {
                 })
             }
             val scroll = android.widget.ScrollView(this).apply { addView(box) }
-            MaterialAlertDialogBuilder(this)
+            ZDialogBuilder(this)
                 .setTitle(R.string.ts_close_all)
                 .setView(scroll)
                 .setPositiveButton(R.string.delete) { _, _ ->
@@ -3191,19 +3562,23 @@ class MainActivity : AppCompatActivity() {
         switcherVisible = true
         tabs.switcherOpen = true   // v1.7.7: persisted — survives process death
         tabSwitcher.setSection(tabs.current?.incognito == true)
+        // the status bar now meets the switcher, not the toolbar (statusBarColorFor)
+        applyIncognitoUi(tabs.current?.incognito == true)
         // v1.4.1: freshen page previews right before showing — the current tab's WebView
         // is attached & sized, so its card gets a live screenshot (user report: "только домик")
-        tabs.captureAllThumbnails()
+        // v1.9.22 (user: «вкладки открываются с паузой»): only the page ON SCREEN can
+        // be drawn — the other WebViews are detached (a blank capture, thrown away),
+        // yet each one was rendered in software here, up to 8 of them. They were
+        // captured when they were left (TabManager.select / onPause).
+        tabs.current?.takeIf { !it.isHome }?.let { tabs.captureThumbnail(it) }
         // v1.5.0 FIX 3: the CURRENT home tab has no WebView — capture the home screen
         // itself so its card shows a real screenshot. MUST run before refresh() below;
         // other (non-current) home tabs fall back to the branded home mock in cards.
-        tabs.current?.let { cur ->
-            if (cur.isHome && homeView.visibility == View.VISIBLE) {
-                tabs.captureHomeThumbnail(cur, homeView)
-            }
+        if (tabs.current?.isHome == true && homeView.visibility == View.VISIBLE) {
+            tabs.captureHomePreview(homeView, tabs.current?.incognito == true)
         }
         // v1.4.2 FIX 4: previews also go to disk → cards have images after an app restart
-        for (t in tabs.tabs.toList()) tabs.persistThumbnail(t)
+        for (t in tabs.tabs.toList()) if (t.thumbDirty) tabs.persistThumbnail(t)
         // v1.5.0 FIX 7: pop-in (fade + scale). Initial state is set BEFORE the view
         // becomes visible so the first frame is already faded/scaled.
         tabSwitcher.alpha = 0f
@@ -3211,6 +3586,7 @@ class MainActivity : AppCompatActivity() {
         tabSwitcher.scaleY = 0.96f
         tabSwitcher.visibility = View.VISIBLE
         tabSwitcher.bringToFront()
+        tabSwitcher.playEntrance = true
         tabSwitcher.refresh()
         Anim.popIn(tabSwitcher, duration = 200, fromScale = 0.96f)
     }
@@ -3218,7 +3594,8 @@ class MainActivity : AppCompatActivity() {
     fun closeTabSwitcher() {
         switcherVisible = false
         tabs.switcherOpen = false   // v1.7.7: persisted — survives process death
-        tabs.saveSession()
+        // v1.9.20: written after the fade — the tap must show the tab at once
+        main.postDelayed({ tabs.saveSession() }, 250)
         if (tabSwitcher.visibility == View.VISIBLE) {
             // v1.5.0 FIX 7: fade out, then hide (withEndAction)
             Anim.fadeOut(tabSwitcher, 140) {
@@ -3239,7 +3616,7 @@ class MainActivity : AppCompatActivity() {
         val current = Prefs.engineId
         val names = engines.map { getString(it.nameRes) }.toTypedArray()
         val checked = engines.indexOfFirst { it.id == current }.let { if (it < 0) 0 else it }
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.search_engine)
             .setSingleChoiceItems(names, checked) { d, which ->
                 Prefs.setEngine(engines[which].id)
@@ -3305,7 +3682,7 @@ class MainActivity : AppCompatActivity() {
             com.zephyr.browser.ai.AiVoice.cloudReady()
 
         if (!offlineReady && !cloudReady) {
-            MaterialAlertDialogBuilder(this)
+            ZDialogBuilder(this)
                 .setTitle(titleRes)
                 .setMessage(R.string.voice_setup_msg)
                 .setPositiveButton(R.string.ok) { _, _ ->
@@ -3342,6 +3719,49 @@ class MainActivity : AppCompatActivity() {
      * window now ALWAYS opens; the page text, when there is a page, is folded
      * in as soon as the callback answers (guarded against a double open).
      */
+    /**
+     * v1.9.23: «Применить» on a theme / home background card in the assistant.
+     * A new app theme needs the window rebuilt (styles are fixed at creation);
+     * the chat, closed by that, opens again on the same conversation. A
+     * background alone repaints the home screen in place.
+     */
+    fun applyStyleFromAi(themeChanged: Boolean) {
+        if (themeChanged) {
+            // the chat's keyboard must be down first: a window rebuilt while the
+            // IME is up is laid out short, and the home background stopped
+            // halfway down the screen (user: «фон на два цвета разделён»)
+            try {
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                    .hideSoftInputFromWindow(window.decorView.windowToken, 0)
+            } catch (_: Throwable) {}
+            // the screen as it is now (chat included) is kept as a picture and
+            // faded out over the rebuilt windows: old colors dissolve into new
+            val chatWindow = com.zephyr.browser.ai.AiAssistantSheet.openWindow()
+            com.zephyr.browser.ui.ThemeCrossfade.capture(this, chatWindow) {
+                if (isFinishing || isDestroyed) return@capture
+                com.zephyr.browser.ai.AiAssistantSheet.closeForRecreate()
+                reopenAiAfterRecreate = chatWindow != null
+                appliedThemeId = Prefs.themeSnapshot(this)
+                recreate()
+                // no activity transition: the crossfade is the transition
+                @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+            }
+        } else {
+            homeView.reload()
+        }
+    }
+
+    override fun onPostCreate(savedInstanceState: Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        // v1.9.23: after a theme from an AI card — the chat comes back first,
+        // then the activity, the owner of the picture, fades it out too
+        if (reopenAiAfterRecreate) {
+            reopenAiAfterRecreate = false
+            main.post { if (!isFinishing) openAiChat("") }
+        }
+        com.zephyr.browser.ui.ThemeCrossfade.reveal(window, owner = true)
+    }
+
     fun openAiChat(engineId: String) {
         val currentTab = tabs.current
         val url = currentTab?.pageUrlSnapshot ?: ""
@@ -3380,13 +3800,34 @@ class MainActivity : AppCompatActivity() {
     // ---------------- v1.7.38: page-load progress + offline notice ----------------
 
     private var pageProgress: android.widget.ProgressBar? = null
+
+    /**
+     * v1.9.23 (user: «листаю mistral ai — сверху под панелью процесс загрузки»):
+     * WebViews whose document is really loading, between onPageStarted and
+     * onPageFinished. WebView also reports progress for same-document navigations
+     * (history.replaceState / #hash changes a page makes while scrolling); those
+     * are not loads and must not flash the bar.
+     */
+    private val documentLoads: MutableSet<WebView> =
+        java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+
+    fun markDocumentLoad(view: WebView, loading: Boolean) {
+        if (loading) documentLoads.add(view) else documentLoads.remove(view)
+    }
+
+    /** Progress of [view]: drives the bar only for the tab on screen and a real load. */
+    fun onPageProgress(view: WebView, percent: Int) {
+        if (!isCurrentView(view)) return
+        if (percent < 100 && view !in documentLoads) return
+        onPageProgress(percent)
+    }
     private var offlineBar: LinearLayout? = null
 
     /**
      * Chrome-style hairline under the omnibox. Fills left to right while the
      * page loads, then fades out — the browser had no loading feedback at all.
      */
-    fun onPageProgress(percent: Int) {
+    private fun onPageProgress(percent: Int) {
         val bar = pageProgress ?: findViewById<android.widget.ProgressBar>(R.id.pageProgress)
             ?.also {
                 pageProgress = it
@@ -3397,6 +3838,18 @@ class MainActivity : AppCompatActivity() {
             } ?: return
         if (percent in 1..99) {
             if (bar.visibility != View.VISIBLE) {
+                // v1.9.22: the look is chosen per load — the setting and the accent
+                // may have changed since the last one
+                val accent = com.zephyr.browser.settings.SettingsUi.accent(this)
+                if (Prefs.progressGlow) {
+                    bar.progressDrawable = com.zephyr.browser.ui.GlowProgressDrawable(accent)
+                } else if (bar.progressDrawable is com.zephyr.browser.ui.GlowProgressDrawable) {
+                    bar.progressDrawable = androidx.core.content.ContextCompat.getDrawable(
+                        this, android.R.drawable.progress_horizontal)
+                    bar.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x00000000)
+                }
+                bar.progressTintList = if (Prefs.progressGlow) null
+                    else android.content.res.ColorStateList.valueOf(accent)
                 bar.visibility = View.VISIBLE
                 bar.alpha = 1f
                 bar.progress = 0
@@ -3592,7 +4045,7 @@ class MainActivity : AppCompatActivity() {
                 text = src.take(400_000)
                 setTextIsSelectable(true)
             }
-            MaterialAlertDialogBuilder(this)
+            ZDialogBuilder(this)
                 .setTitle(R.string.page_source)
                 .setView(android.widget.ScrollView(this).apply { addView(tv) })
                 .setPositiveButton(R.string.copy) { _, _ ->
@@ -3777,7 +4230,7 @@ class MainActivity : AppCompatActivity() {
         // добавь кнопку Перевести»): tapping a language now only SELECTS it;
         // translation starts from the «Перевести» confirm button.
         var sel = def
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.translate)
             .setSingleChoiceItems(langs, def) { _, which -> sel = which }
             .setPositiveButton(R.string.translate_do) { _, _ -> startInlineTranslation(codes[sel]) }
@@ -3916,7 +4369,7 @@ class MainActivity : AppCompatActivity() {
                 if (translated.isNullOrEmpty()) {
                     Toast.makeText(this@MainActivity, R.string.sel_translate_failed, Toast.LENGTH_SHORT).show()
                 } else {
-                    MaterialAlertDialogBuilder(this@MainActivity)
+                    ZDialogBuilder(this@MainActivity)
                         .setTitle(R.string.sel_translate_title)
                         .setMessage(translated)
                         .setPositiveButton(R.string.sel_copy_result) { _, _ -> copyToClipboard(translated) }
@@ -3985,7 +4438,7 @@ class MainActivity : AppCompatActivity() {
      */
     fun burnEverything() {
         if (!Prefs.burnConfirm) { doBurn(); return }
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.burn_title)
             // the list is built from the user's own selection, so the warning
             // can never promise something different from what happens
@@ -4010,7 +4463,7 @@ class MainActivity : AppCompatActivity() {
     fun clearSiteDataCurrent() {
         val url = tabs.current?.pageUrlSnapshot ?: return
         if (url.isEmpty() || url == Urls.DEFAULT_HOME) return
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.menu_clear_site)
             .setMessage(getString(R.string.clear_site_confirm))
             .setPositiveButton(R.string.delete) { _, _ -> clearSiteData(url) }
@@ -4027,24 +4480,44 @@ class MainActivity : AppCompatActivity() {
         val isLink = hit.type == android.webkit.WebView.HitTestResult.SRC_ANCHOR_TYPE ||
             hit.type == android.webkit.WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
         if (!isImage && !isLink) return
-        // enrich image-anchor with the link URL
-        if (hit.type == android.webkit.WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
-            val msg = main.obtainMessage(9001)
-            msg.data.putString("imgUrl", url)
-            webView.requestFocusNodeHref(msg)
+        // v1.9.23: a link's own address (for an image-link) and its text come from
+        // requestFocusNodeHref, asynchronously — the sheet opens once they are in,
+        // or after a short wait without them. (The request used to be sent to the
+        // plain `main` handler, so the link never arrived and «Открыть» on an
+        // image-link opened the image.)
+        if (isLink) {
+            var opened = false
+            val open: (String?, String?) -> Unit = { href, text ->
+                if (!opened) {
+                    opened = true
+                    pendingHref = null
+                    presentContextMenu(webView, url, isImage, href?.takeIf { it.startsWith("http") }, text)
+                }
+            }
+            pendingHref = open
+            webView.requestFocusNodeHref(hrefHandler.obtainMessage(MSG_FOCUS_HREF))
+            main.postDelayed({ open(null, null) }, 300)
+        } else presentContextMenu(webView, url, isImage = true, href = null, text = null)
+    }
+
+    /** Receiver of the pending requestFocusNodeHref answer (see [showContextMenu]). */
+    private var pendingHref: ((String?, String?) -> Unit)? = null
+
+    private fun presentContextMenu(webView: WebView, hitUrl: String, isImage: Boolean, href: String?, text: String?) {
+        val linkUrl = if (isImage) href else (href ?: hitUrl)
+        if (Prefs.actionSheets) {
+            com.zephyr.browser.ui.WebContextMenu.show(this,
+                imageUrl = if (isImage) hitUrl else null, linkUrl = linkUrl, linkText = text,
+                referer = tabs.current?.pageUrlSnapshot, userAgent = webView.settings.userAgentString)
+        } else {
+            if (isImage && linkUrl != null) MenuSheets.updateLinkForImageMenu(this, linkUrl)
+            MenuSheets.showContextMenu(this, hitUrl, isImage, linkUrl != null, ::contextAction)
         }
-        MenuSheets.showContextMenu(this, url, isImage, isLink, ::contextAction)
     }
 
     private val hrefHandler = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(m: Message) {
-            if (m.what == 9001) {
-                val img = m.data.getString("imgUrl")
-                val link = m.data.getString("url")
-                if (img != null && link != null && link.startsWith("http")) {
-                    MenuSheets.updateLinkForImageMenu(this@MainActivity, link)
-                }
-            }
+            if (m.what == MSG_FOCUS_HREF) pendingHref?.invoke(m.data.getString("url"), m.data.getString("title"))
         }
     }
 
@@ -4058,8 +4531,39 @@ class MainActivity : AppCompatActivity() {
             "copy" -> copyToClipboard(url)
             "copy_link" -> copyToClipboard(linkUrl ?: url)
             "share" -> shareLink(url, url)
-            "search_image" -> openImageSearch(Prefs.engineId)
+            // v1.9.23: the search runs on THIS image (Lens / Yandex / Bing by address)
+            "search_image" -> tabs.newTab(SearchEngines.imageSearchByUrl(Prefs.engineId, url), tabs.current?.incognito ?: false)
+            "copy_text" -> copyToClipboard(url)
+            "open_external" -> try {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(url)), getString(R.string.ctx_open_external)))
+            } catch (_: Exception) { Toast.makeText(this, R.string.app_not_found, Toast.LENGTH_SHORT).show() }
+            "copy_image", "share_image" -> withPageImage(url) { f ->
+                val uri = WebImages.uriFor(this, f)
+                if (action == "copy_image") {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newUri(contentResolver, "image", uri))
+                    Toast.makeText(this, R.string.ctx_image_copied, Toast.LENGTH_SHORT).show()
+                } else {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = WebImages.mimeOf(f)
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }, getString(R.string.share_via)))
+                }
+            }
             "remind" -> com.zephyr.browser.tasks.RemindLater.ask(this, url, tabs.current?.title.orEmpty())
+        }
+    }
+
+    /** v1.9.23: the page image at [url] as a local file (cookies, referer and UA of the tab). */
+    private fun withPageImage(url: String, use: (java.io.File) -> Unit) {
+        WebImages.fetch(this, url, tabs.current?.pageUrlSnapshot,
+            tabs.current?.webView?.settings?.userAgentString) { f ->
+            if (isFinishing || isDestroyed) return@fetch
+            if (f == null) Toast.makeText(this, R.string.ctx_image_failed, Toast.LENGTH_SHORT).show()
+            else try { use(f) } catch (_: Exception) {
+                Toast.makeText(this, R.string.ctx_image_failed, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -4079,12 +4583,10 @@ class MainActivity : AppCompatActivity() {
     // ---------------- downloads ----------------
 
     fun onDownloadRequested(url: String, userAgent: String?, contentDisposition: String?, mime: String?, size: Long) {
-        var name = contentDisposition?.let { cd ->
-            Regex("filename\\*?=\"?(?:UTF-8'')?([^\"]+)\"?").find(cd)?.groupValues?.get(1)
-        } ?: Urls.guessName(url)
+        var name = Urls.parseContentDisposition(contentDisposition) ?: Urls.guessName(url)
         if (name.isEmpty()) name = "file"
         val sizeText = if (size > 0) android.text.format.Formatter.formatFileSize(this, size) else getString(R.string.dl_unknown_size)
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.dl_title)
             .setMessage(getString(R.string.dl_msg, name, sizeText))
             .setPositiveButton(R.string.dl_download_btn) { _, _ -> startDownload(url, userAgent, mime, name) }
@@ -4386,7 +4888,7 @@ class MainActivity : AppCompatActivity() {
                     1 -> geoRespond(true)
                     0 -> geoRespond(false)
                     else -> {
-                        MaterialAlertDialogBuilder(this@MainActivity)
+                        ZDialogBuilder(this@MainActivity)
                             .setTitle(R.string.geo_title)
                             .setMessage(getString(R.string.geo_msg, originHost))
                             .setPositiveButton(R.string.allow) { _, _ ->
@@ -4432,7 +4934,7 @@ class MainActivity : AppCompatActivity() {
             needsCamera -> getString(R.string.perm_camera)
             else -> getString(R.string.perm_mic)
         }
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.perm_title)
             .setMessage(getString(R.string.perm_msg, what, Urls.domainOf(origin)))
             .setPositiveButton(R.string.allow) { _, _ ->
@@ -4739,18 +5241,206 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---------------- v1.9.22: media outside the page, tab memory, recovery ----------------
+
+    /** Asks the page (every frame) to show its video over the whole viewport,
+     *  or to put it back. Used where the WebView is shown smaller than the page
+     *  was laid out for: the floating player and the PiP window. */
+    private fun setVideoFocus(wv: WebView, on: Boolean) {
+        val cmd = if (on) "focuson" else "focusoff"
+        try { wv.evaluateJavascript("window.__zMediaCmd&&window.__zMediaCmd('$cmd',0)", null) } catch (_: Exception) {}
+    }
+
+    private fun isInPipMode(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+
+    /** The tab whose media goes on while the browser is not in front: the
+     *  video in the PiP window, or with «background playback» the tab that plays. */
+    private fun mediaKeepAliveTab(): TabManager.Tab? {
+        if (isInPipMode()) return pipTab ?: tabs.current
+        if (!Prefs.bgPlayback) return null
+        return tabs.tabs.firstOrNull { it.id == MediaControls.tabId && it.mediaPlaying }
+            ?: tabs.tabs.firstOrNull { it.mediaPlaying }
+    }
+
+    /** The media notification was tapped: show the tab that plays. */
+    private fun showMediaTab() {
+        val tab = tabs.tabs.firstOrNull { it.id == MediaControls.tabId } ?: return
+        if (tab === floatingTab) { expandFloatingPlayer(); return }
+        if (tabSwitcher.visibility == View.VISIBLE) closeTabSwitcher()
+        if (tabs.current === tab) onTabSwitched(tab) else tabs.select(tab)
+    }
+
+    // --- system picture-in-picture ---
+
+    /** The tab shown in the PiP window (null when not in PiP). */
+    private var pipTab: TabManager.Tab? = null
+    /** The page WebView moved into [fullscreenContainer] for the PiP window. */
+    private var pipWebView: WebView? = null
+    /** Fullscreen extras (the float button) hidden while in PiP. */
+    private val pipHiddenViews = ArrayList<View>()
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        enterPipIfPlaying()
+    }
+
+    /** Home pressed while a video plays on screen → system PiP window. */
+    private fun enterPipIfPlaying() {
+        if (!Prefs.autoPip || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        if (floatingTab != null) return   // the floating player already holds the video
+        val tab = tabs.current ?: return
+        if (!tab.mediaPlaying || tab.videoW <= 0) return
+        val fullscreen = chromeClient.activeCustomView() != null
+        if (!fullscreen && !isTabPageVisibleNow(tab)) return
+        val r = (tab.videoW.toFloat() / tab.videoH.coerceAtLeast(1)).coerceIn(1 / 2.39f, 2.39f)
+        val ratio = android.util.Rational((r * 1000).toInt(), 1000)
+        pipTab = tab
+        try {
+            enterPictureInPictureMode(
+                android.app.PictureInPictureParams.Builder().setAspectRatio(ratio).build())
+        } catch (_: Exception) { pipTab = null }
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        if (inPip) showPipSurface() else hidePipSurface()
+    }
+
+    /** Only the video is on screen in the PiP window. */
+    private fun showPipSurface() {
+        val tab = pipTab ?: tabs.current ?: return
+        pipHiddenViews.clear()
+        val cv = chromeClient.activeCustomView()
+        if (cv != null) {
+            // the fullscreen video already fills the container: hide its extras
+            for (i in 0 until fullscreenContainer.childCount) {
+                val c = fullscreenContainer.getChildAt(i)
+                if (c !== cv && c.visibility == View.VISIBLE) { c.visibility = View.GONE; pipHiddenViews += c }
+            }
+            return
+        }
+        val wv = tab.webView ?: return
+        (wv.parent as? ViewGroup)?.removeView(wv)
+        fullscreenContainer.removeAllViews()
+        fullscreenContainer.addView(wv, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        fullscreenContainer.visibility = View.VISIBLE
+        pipWebView = wv
+        setVideoFocus(wv, true)
+    }
+
+    /** Back from PiP (expanded, or closed): the page returns to its place. */
+    private fun hidePipSurface() {
+        pipHiddenViews.forEach { it.visibility = View.VISIBLE }
+        pipHiddenViews.clear()
+        val tab = pipTab
+        val wv = pipWebView
+        pipTab = null
+        pipWebView = null
+        if (wv == null) return
+        setVideoFocus(wv, false)
+        fullscreenContainer.removeView(wv)
+        fullscreenContainer.visibility = View.GONE
+        if (tab != null && tab === tabs.current && tab.webView === wv) {
+            webContainer.removeAllViews()
+            attachPageView(wv)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The window is gone: the app was left, or the PiP window was closed.
+        // Media stops unless «background playback» keeps the playing tab.
+        val keep = mediaKeepAliveTab()
+        pauseAllMedia(except = keep)
+        for (t in tabs.tabs) if (t !== keep) t.webView?.let { try { it.onPause() } catch (_: Exception) {} }
+    }
+
+    // --- tab sleeping ---
+
+    private val sleepTick: Runnable = object : Runnable {
+        override fun run() {
+            if (Prefs.tabSleep) tabs.sleepIdle(Prefs.tabSleepMinutes * 60_000L)
+            main.postDelayed(this, SLEEP_CHECK_MS)
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Memory is short (not merely «the app was hidden»): every tab not on
+        // screen gives its WebView back. It comes back from its saved state.
+        @Suppress("DEPRECATION")
+        val pressure = level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        if (pressure && Prefs.tabSleep && ::tabs.isInitialized) tabs.sleepAllBackground()
+    }
+
+    /** A WebView's renderer died. Before, the CURRENT tab was closed whatever
+     *  WebView it was. Now the dead one's tab just sleeps (history kept) and,
+     *  when it is on screen, comes straight back. */
+    fun onRenderGone(view: WebView): Boolean {
+        val tab = tabs.tabs.firstOrNull { it.webView === view }
+        if (tab == null) {
+            try { (view.parent as? ViewGroup)?.removeView(view); view.destroy() } catch (_: Exception) {}
+            return true
+        }
+        if (tab === floatingTab) detachFloatingUi()
+        val onScreenTab = tab === tabs.current
+        tabs.sleep(tab)
+        if (onScreenTab) {
+            Toast.makeText(this, R.string.renderer_crashed, Toast.LENGTH_SHORT).show()
+            onTabSwitched(tab)
+        }
+        return true
+    }
+
+    // --- crash recovery ---
+
+    private val sessionSaveTask = Runnable { tabs.saveSession() }
+
+    /** The session file follows the pages, so a crash loses at most ~2 s. */
+    private fun scheduleSessionSave() {
+        main.removeCallbacks(sessionSaveTask)
+        main.postDelayed(sessionSaveTask, 2000)
+    }
+
+    private fun offerCrashRestore() {
+        if (isFinishing) return
+        ZDialogBuilder(this)
+            .setTitle(R.string.crash_restore_title)
+            .setMessage(R.string.crash_restore_msg)
+            .setPositiveButton(R.string.crash_restore_yes) { _, _ ->
+                val start = tabs.current?.takeIf { it.isHome }   // the blank tab of this run
+                val back = tabs.restoreSession(force = true)
+                if (back.isEmpty()) return@setPositiveButton
+                val sel = back.firstOrNull { it.id == tabs.restoreCurrentId && !it.incognito }
+                    ?: back.firstOrNull { !it.incognito } ?: back.first()
+                tabs.select(sel)
+                if (start != null && start !== sel) tabs.closeTab(start, selectReplacement = false)
+            }
+            .setNegativeButton(R.string.crash_restore_no, null)
+            .show()
+    }
+
     // ---------------- popups & fullscreen ----------------
 
     fun createPopupWebView(parent: WebView?): WebView {
         val incognito = tabs.current?.incognito ?: false
-        val tab = tabs.newTab("about:blank", incognito)
+        val opener = tabs.current
+        // v1.9.22: born in the background; PopupGuard shows it once its first
+        // URL is known not to be an ad (no opener: nothing to judge against)
+        val tab = tabs.newTab("about:blank", incognito, select = opener == null)
+        if (opener != null) popupGuard.register(tab, opener)
         val wv = tabs.ensureWebView(tab)
         wireWebView(wv, tab)
         return wv
     }
 
     fun closePopup(webView: WebView) {
-        tabs.tabs.firstOrNull { it.webView === webView }?.let { tabs.closeTab(it) }
+        tabs.tabs.firstOrNull { it.webView === webView }?.let { popupGuard.forget(it); tabs.closeTab(it) }
     }
 
     // v1.7.10 FIX 3c: delayed re-asserts that re-hide the system bars while a
@@ -4759,6 +5449,14 @@ class MainActivity : AppCompatActivity() {
     private var fullscreenReassert2: Runnable? = null
 
     fun enterFullscreen(view: View) {
+        // v1.9.23 (user: «жму плавающий — играет и тут же пауза, жму плей —
+        // секунду играет и снова пауза»): the floated page is laid out in a
+        // landscape mini viewport, and YouTube asks for fullscreen the moment
+        // it plays there. Shown over the whole browser, that fullscreen was
+        // dropped again and the player paused. A fullscreen that can only have
+        // come from the floated page stays in the mini window — the same state
+        // a float started from fullscreen is in.
+        if (hostFullscreenInFloat(view)) return
         fullscreenContainer.removeAllViews()
         fullscreenContainer.addView(view, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -4883,15 +5581,59 @@ class MainActivity : AppCompatActivity() {
                 setLightStatusIcons(false)
                 setLightNavIcons(false)
             } else {
-                val ta = obtainStyledAttributes(Prefs.themeStyle(), intArrayOf(R.attr.zBackground))
-                val bg = ta.getColor(0, 0xFFFFFFFF.toInt())
-                ta.recycle()
-                window.statusBarColor = bg
+                val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
+                window.statusBarColor = statusBarColorFor(bg)
                 window.navigationBarColor = bg
                 setLightStatusIcons(themeUsesLightStatusIcons())
                 setLightNavIcons(themeUsesLightStatusIcons())
+                applyNavBarColor()
             }
         } catch (_: Exception) {}
+    }
+
+    /**
+     * v1.9.17 (user: «панель навигации в цвет верхней панели или под цвет
+     * сайтов?»): the system navigation bar follows the PAGE — its bottom edge
+     * color is sampled after load, so the bar reads as part of the site (like
+     * Chrome edge-to-edge). Home → theme background; bottom omnibox → toolbar
+     * color (the bar then sits right under it). Mode 1 = always toolbar color,
+     * mode 2 = always background. Incognito and fullscreen keep their own paint.
+     */
+    fun applyNavBarColor() {
+        try {
+            if (fullscreenContainer.visibility == View.VISIBLE) return
+            val tab = tabs.current
+            if (tab?.incognito == true) return
+            val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
+            val color = when {
+                Prefs.navBarStyle == 1 || Prefs.bottomSearchBar -> resolveThemeColor(R.attr.zToolbar)
+                Prefs.navBarStyle == 2 -> bg
+                tab == null || homeView.visibility == View.VISIBLE || tab.isHome -> bg
+                tab.siteColor != 0 && tabs.effectiveAppearance(tab) == 0 -> tab.siteColor
+                else -> bg
+            } or 0xFF000000.toInt()
+            window.navigationBarColor = color
+            setLightNavIcons(androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.5)
+        } catch (_: Exception) {}
+    }
+
+    /** v1.9.17: reads the background right above the page's bottom edge (walks up
+     *  from the element there to the first opaque background). */
+    private fun sampleSiteColor(view: WebView, tab: TabManager.Tab) {
+        if (tab.incognito || Prefs.navBarStyle != 0) return
+        view.evaluateJavascript(NAV_COLOR_JS) { raw ->
+            val c = parseCssColor(raw?.trim('"') ?: "")
+            if (c != 0 && c != tab.siteColor) {
+                tab.siteColor = c
+                if (tab === tabs.current) applyNavBarColor()
+            }
+        }
+    }
+
+    private fun parseCssColor(s: String): Int {
+        val m = Regex("""rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)""").find(s) ?: return 0
+        val (r, g, b) = m.destructured
+        return android.graphics.Color.rgb(r.toInt(), g.toInt(), b.toInt())
     }
 
     fun exitFullscreen() {
@@ -4904,11 +5646,13 @@ class MainActivity : AppCompatActivity() {
         // v1.7.18: the SITE ended fullscreen while the video was floated (player
         // finished / its own ✕ / navigation) — the float overlay (its live view
         // already removed by onHideCustomView) must come down with it.
+        // v1.9.23: the page is in the window under the film — the window stays
+        // and shows the page's video, as a float opened from the menu does
         if (floatingVideoMode) {
-            floatingTab?.webView?.let { wv ->
-                try { wv.evaluateJavascript(pauseMediaJs(), null) } catch (_: Exception) {}
-            }
-            detachFloatingUi()
+            floatingVideoMode = false
+            val wv = floatingTab?.webView
+            if (wv != null && wv.parent === floatingStage) setVideoFocus(wv, true)
+            else detachFloatingUi()
         }
         fullscreenContainer.removeAllViews()
         fullscreenContainer.visibility = View.GONE
@@ -4934,8 +5678,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
                 val wbg = if (tabs.current?.incognito == true) 0xFF241A3D.toInt() else run {
-                    val ta = obtainStyledAttributes(Prefs.themeStyle(), intArrayOf(R.attr.zBackground))
-                    val c = ta.getColor(0, 0xFFFFFFFF.toInt()); ta.recycle(); c
+                    ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
                 }
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(wbg))
             } catch (_: Exception) {}
@@ -4977,6 +5720,10 @@ class MainActivity : AppCompatActivity() {
     private var floatingVideoMode = false
     /** v1.7.18: the drag-down-to-close ✕ disc (kept to remove it on detach). */
     private var floatCloseTarget: View? = null
+    /** v1.9.23: the full-size, scaled-down stage the floated page lives on (see FloatStage). */
+    private var floatingStage: com.zephyr.browser.ui.FloatStage? = null
+    /** v1.9.23: play / pause in the window's chip — the focused video hides the site's own controls. */
+    private var floatPlayBtn: ImageButton? = null
 
     /** Shrinks the current tab into the floating window — or expands it back
      *  when one already floats (toggle). Fully armored (house convention). */
@@ -4994,6 +5741,9 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             val wv = tab.webView ?: return
+            // v1.9.23: moving the WebView detaches it for a moment, and YouTube
+            // pauses a page that goes hidden — whatever played keeps playing
+            rememberPlayback(wv)
             // Detach the page: the WebView out of its SwipeRefreshLayout, and the
             // (now empty) SmartPull out of the content stage. attachPageView later
             // re-wraps the WebView in a FRESH SmartPull (its parent is no SRL).
@@ -5003,15 +5753,24 @@ class MainActivity : AppCompatActivity() {
             val marginX = dp(12)
             val topSafe = dp(24)     // status bar / cutout zone
             val bottomSafe = dp(80)  // nav bar / gesture area
+            floatAspect = floatAspectOf(tab)
             val size = floatWindowSize(dm)
             val width = size.first
             val height = size.second
             val win = buildFloatWindow(dm, width, height, marginX, topSafe, bottomSafe)
-            // The page itself — MATCH_PARENT: it re-lays out to the mini size and
-            // keeps playing (a WebView resize never stops HTML5 media).
-            win.addView(wv, FrameLayout.LayoutParams(
+            // v1.9.23: the page keeps a full-screen viewport and is shown scaled
+            // down — laid out at the mini size, YouTube took it for a PiP window
+            // and paused it every second (see FloatStage)
+            val stage = com.zephyr.browser.ui.FloatStage(this, floatAspect)
+            win.addView(stage, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            stage.addView(wv)
+            floatingStage = stage
             attachFloatControls(win, width, height)
+            // v1.9.22 (user: «в плавающем плеере сайт сверху или снизу, видео
+            // приходится искать»): the page is laid out for the full screen, the
+            // window shows a corner of it. The video is put over the whole window.
+            setVideoFocus(wv, true)
             // android.R.id.content LAST → the window draws above EVERYTHING in the
             // activity (home view, tab switcher and error overlay included).
             (window.findViewById<View>(android.R.id.content) as? ViewGroup)?.addView(win)
@@ -5024,6 +5783,7 @@ class MainActivity : AppCompatActivity() {
             // Switch the browser away: the omnibox/tab counter follow the new
             // current tab; the floated tab (and its media) stays live untouched.
             switchAwayFromFloated(tab)
+            resumePlayback(wv)
         } catch (t: Throwable) {
             // armor-recovery: a mid-build failure must not leave the just-detached
             // page blank — run the standard re-attach for the tab we tried to float
@@ -5044,6 +5804,25 @@ class MainActivity : AppCompatActivity() {
     /** v1.7.18: a fullscreen video is on → the LIVE fullscreen view (site
      *  player with its own controls) becomes the floating window content. The
      *  page never shows, the film never leaves its state, the time keeps running. */
+    /** See [enterFullscreen]. The chrome client is shared by every tab, so the
+     *  request is taken as the floated page's only when no other page is on
+     *  screen to have made it; otherwise it is an ordinary fullscreen. */
+    private fun hostFullscreenInFloat(view: View): Boolean {
+        val stage = floatingStage ?: return false
+        val tab = floatingTab ?: return false
+        if (floatingVideoMode) return false
+        val wv = tab.webView ?: return false
+        if (wv.parent !== stage) return false
+        val cur = tabs.current
+        if (cur != null && cur !== tab && !cur.isHome && isTabPageVisibleNow(cur)) return false
+        (view.parent as? ViewGroup)?.removeView(view)
+        // over the page, on the same stage (the controls chip stays above it)
+        stage.addView(view)
+        floatingVideoMode = true
+        try { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } catch (_: Exception) {}
+        return true
+    }
+
     private fun floatFullscreenVideo(cv: View) {
         try {
             val tab = tabs.current ?: return
@@ -5061,12 +5840,28 @@ class MainActivity : AppCompatActivity() {
             val marginX = dp(12)
             val topSafe = dp(24)
             val bottomSafe = dp(80)
+            floatAspect = floatAspectOf(tab)
             val size = floatWindowSize(dm)
             val width = size.first
             val height = size.second
             val win = buildFloatWindow(dm, width, height, marginX, topSafe, bottomSafe)
-            win.addView(cv, FrameLayout.LayoutParams(
+            // v1.9.23 (user: «из полного экрана жму плавающий — всё исчезает»):
+            // the page goes into the window too, under the film. Left in the
+            // browser it was detached by the switch-away below; the site took
+            // that as hidden, paused and left fullscreen, and the window closed.
+            val wv = tab.webView
+            val stage = com.zephyr.browser.ui.FloatStage(this, floatAspect)
+            win.addView(stage, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            if (wv != null) {
+                rememberPlayback(wv)
+                (wv.parent as? ViewGroup)?.removeView(wv)
+                webContainer.removeAllViews()
+                stage.addView(wv)
+            }
+            // the film on the same full-size stage — its viewport is the page's
+            stage.addView(cv)
+            floatingStage = stage
             attachFloatControls(win, width, height)
             (window.findViewById<View>(android.R.id.content) as? ViewGroup)?.addView(win)
             floatingWindow = win
@@ -5076,6 +5871,7 @@ class MainActivity : AppCompatActivity() {
             Anim.popIn(win, 200)
             // 4) switch away — browsing continues, the film floats along
             switchAwayFromFloated(tab)
+            wv?.let { resumePlayback(it) }
         } catch (t: Throwable) {
             // armor-recovery: put the film back into the fullscreen overlay
             try {
@@ -5094,11 +5890,61 @@ class MainActivity : AppCompatActivity() {
 
     /** v1.7.18: comfortable mini size — the old 42% width / 180dp cap rendered a
      *  postage stamp (user: «плавающий плеер очень мелкий увеличь его»). */
+    /** v1.9.18: the size the user last pinched to (0 = default) — the next
+     *  floating window opens at it. */
+    private var floatPrefWidth = 0
+
+    private fun floatMaxWidth(dm: android.util.DisplayMetrics) = dm.widthPixels - dp(12) * 2
+
+    /** v1.9.18: pinch step — scale around the window center, keep 16:9. */
+    private fun resizeFloatWindow(win: FrameLayout, factor: Float) {
+        val dm = resources.displayMetrics
+        val lp = win.layoutParams ?: return
+        val oldW = if (lp.width > 0) lp.width else win.width
+        val oldH = if (lp.height > 0) lp.height else win.height
+        val maxH = (dm.heightPixels * 0.6f).toInt()
+        var w = (oldW * factor).toInt().coerceIn(dp(160), floatMaxWidth(dm))
+        var h = floatHeightFor(w)
+        if (h > maxH) { h = maxH; w = floatWidthFor(h) }
+        if (w == oldW && h == oldH) return
+        win.translationX -= (w - oldW) / 2f
+        win.translationY -= (h - oldH) / 2f
+        lp.width = w; lp.height = h
+        win.layoutParams = lp
+        floatPrefWidth = w
+    }
+
+    /** v1.9.18: after a pinch — pull the window back inside the screen. */
+    private fun settleFloatWindow(win: FrameLayout) {
+        val dm = resources.displayMetrics
+        val w = win.layoutParams?.width?.takeIf { it > 0 } ?: win.width
+        val h = win.layoutParams?.height?.takeIf { it > 0 } ?: win.height
+        val tx = win.translationX.coerceIn(dp(12).toFloat(), (dm.widthPixels - w - dp(12)).toFloat().coerceAtLeast(dp(12).toFloat()))
+        val ty = win.translationY.coerceIn(dp(24).toFloat(), (dm.heightPixels - h - dp(80)).toFloat().coerceAtLeast(dp(24).toFloat()))
+        win.animate().translationX(tx).translationY(ty).setDuration(160).start()
+    }
+
+    /** v1.9.23: width / height of the floating window and its stage — the
+     *  playing video's shape, so the film fills the window with no bars. */
+    private var floatAspect = com.zephyr.browser.ui.FloatStage.DEFAULT_ASPECT
+
+    private fun floatAspectOf(tab: TabManager.Tab): Float =
+        if (tab.videoW > 0 && tab.videoH > 0)
+            com.zephyr.browser.ui.FloatStage.clampAspect(tab.videoW.toFloat() / tab.videoH)
+        else com.zephyr.browser.ui.FloatStage.DEFAULT_ASPECT
+
+    private fun floatHeightFor(w: Int): Int = (w / floatAspect).toInt()
+    private fun floatWidthFor(h: Int): Int = (h * floatAspect).toInt()
+
     private fun floatWindowSize(dm: android.util.DisplayMetrics): Pair<Int, Int> {
+        if (floatPrefWidth > 0) {
+            val w = floatPrefWidth.coerceIn(dp(160), floatMaxWidth(dm))
+            return Pair(w, floatHeightFor(w))
+        }
         var width = minOf(dm.widthPixels * 0.56f, dp(300).toFloat()).toInt()
-        var height = width * 9 / 16
+        var height = floatHeightFor(width)
         val maxH = (dm.heightPixels * 0.42f).toInt()
-        if (height > maxH) { height = maxH; width = height * 16 / 9 }
+        if (height > maxH) { height = maxH; width = floatWidthFor(height) }
         return Pair(width.coerceAtLeast(dp(120)), height.coerceAtLeast(dp(68)))
     }
 
@@ -5109,7 +5955,40 @@ class MainActivity : AppCompatActivity() {
         marginX: Int, topSafe: Int, bottomSafe: Int,
     ): FrameLayout {
         val corner = dp(16).toFloat()
-        return FrameLayout(this).apply {
+        // v1.9.18 (user: «нельзя двумя пальцами увеличить или уменьшить»): the
+        // window intercepts every TWO-finger gesture (one finger still reaches the
+        // video/page controls) and resizes itself around the pinch center, 16:9,
+        // from a small 160dp thumbnail up to the full screen width.
+        var self: FrameLayout? = null
+        val win = object : FrameLayout(this) {
+            private var pinching = false
+            private val scaler = android.view.ScaleGestureDetector(context,
+                object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+                        self?.let { resizeFloatWindow(it, d.scaleFactor) }
+                        return true
+                    }
+                })
+            override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+                if (ev.pointerCount >= 2) { pinching = true; scaler.onTouchEvent(ev); return true }
+                return super.onInterceptTouchEvent(ev)
+            }
+            @SuppressLint("ClickableViewAccessibility")
+            override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+                if (pinching) {
+                    scaler.onTouchEvent(ev)
+                    if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                        ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+                        pinching = false
+                        settleFloatWindow(this)
+                    }
+                    return true
+                }
+                return super.onTouchEvent(ev)
+            }
+        }
+        self = win
+        return win.apply {
             layoutParams = FrameLayout.LayoutParams(width, height)
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(android.graphics.Color.BLACK)
@@ -5137,7 +6016,7 @@ class MainActivity : AppCompatActivity() {
         val topSafe = dp(24)
         val bottomSafe = dp(80)
         // the window may dip below the bottom bound so its center can reach the ✕
-        val dragMaxY = (dm.heightPixels - height * 0.35f).toFloat()
+        fun dragMaxY() = (dm.heightPixels - (if (win.height > 0) win.height else height) * 0.35f).toFloat()
 
         // ---- drag-down-to-close target (v1.7.28: shared premium drop target) ----
         // user: «там кнопка X не красивая, сделай что-то лучше» — the flat grey
@@ -5187,15 +6066,15 @@ class MainActivity : AppCompatActivity() {
                         val ddy = ev.rawY - downRawY
                         if (!dragged && (abs(ddx) > dp(6) || abs(ddy) > dp(6))) dragged = true
                         win.translationX = (downTx + ddx).coerceIn(
-                            marginX.toFloat(), (dm.widthPixels - width - marginX).toFloat())
-                        win.translationY = (downTy + ddy).coerceIn(topSafe.toFloat(), dragMaxY)
+                            marginX.toFloat(), (dm.widthPixels - win.width - marginX).toFloat())
+                        win.translationY = (downTy + ddy).coerceIn(topSafe.toFloat(), dragMaxY())
                         // armed = the window center hovers over the ✕ disc
                         val c = discCenterOnScreen()
                         if (c != null) {
                             val loc = IntArray(2)
                             win.getLocationOnScreen(loc)
-                            val wx = loc[0] + width / 2f
-                            val wy = loc[1] + height / 2f
+                            val wx = loc[0] + win.width / 2f
+                            val wy = loc[1] + win.height / 2f
                             val dist = kotlin.math.hypot(wx - c[0].toDouble(), wy - c[1].toDouble())
                             setArmed(dist < (dropTarget?.catchRadius() ?: dp(84).toFloat()).toDouble())
                         }
@@ -5212,11 +6091,11 @@ class MainActivity : AppCompatActivity() {
                         }
                         // snap to the nearest screen half (chrome-PiP feel) and
                         // back into the normal vertical band
-                        val toLeft = win.translationX + width / 2f < dm.widthPixels / 2f
+                        val toLeft = win.translationX + win.width / 2f < dm.widthPixels / 2f
                         val targetX = if (toLeft) marginX.toFloat()
-                            else (dm.widthPixels - width - marginX).toFloat()
+                            else (dm.widthPixels - win.width - marginX).toFloat()
                         val targetY = win.translationY.coerceIn(
-                            topSafe.toFloat(), (dm.heightPixels - height - bottomSafe).toFloat())
+                            topSafe.toFloat(), (dm.heightPixels - win.height - bottomSafe).toFloat())
                         win.animate().translationX(targetX).translationY(targetY)
                             .setDuration(180)
                             .setInterpolator(android.view.animation.DecelerateInterpolator(1.4f))
@@ -5236,6 +6115,11 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
                 setOnClickListener { onClick() }
             }
+        floatPlayBtn = chipBtn(
+            if (floatingTab?.mediaPlaying == true) R.drawable.ic_player_pause else R.drawable.ic_player_play,
+            R.string.media_pause
+        ) { toggleFloatPlayback() }
+        chip.addView(floatPlayBtn)
         chip.addView(chipBtn(R.drawable.ic_fullscreen, R.string.fl_expand) { expandFloatingPlayer() })
         chip.addView(chipBtn(R.drawable.ic_close, R.string.fl_close) { closeFloatingPlayer() })
         win.addView(chip)
@@ -5243,10 +6127,43 @@ class MainActivity : AppCompatActivity() {
 
     /** The browser switches to the most recently used OTHER tab (or a fresh one)
      *  so the user keeps surfing while the media floats. */
+    /** v1.9.22 (user: «сайт уходит в плеер и открывается мой другой сайт из
+     *  вкладок»): behind the floating player comes the HOME screen, not some
+     *  other tab: an empty home tab is reused, else one is opened. */
+    /** v1.9.23: the chip's play / pause — through the site's own player API
+     *  where there is one, so its state stays consistent. */
+    private fun toggleFloatPlayback() {
+        val tab = floatingTab ?: return
+        val wv = tab.webView ?: return
+        val play = !tab.mediaPlaying
+        val js = "(function(p){try{var m=document.getElementById('movie_player');" +
+            "if(m&&m.playVideo){p?m.playVideo():m.pauseVideo();return}" +
+            "window.__zMediaCmd&&window.__zMediaCmd(p?'play':'pause',0)}catch(e){}})($play)"
+        try { wv.evaluateJavascript(js, null) } catch (_: Exception) {}
+    }
+
+    /** v1.9.23: notes in the page whether its video plays, before the WebView is moved. */
+    private fun rememberPlayback(wv: WebView) {
+        try {
+            wv.evaluateJavascript("(function(){try{var v=document.querySelector('video');" +
+                "window.__zfPlay=!!(v&&!v.paused&&!v.ended);}catch(e){}})()", null)
+        } catch (_: Exception) {}
+    }
+
+    /** v1.9.23: plays again what [rememberPlayback] found playing — twice, as a
+     *  player may pause a beat after the page became visible again. */
+    private fun resumePlayback(wv: WebView) {
+        val js = "(function(){try{if(!window.__zfPlay)return;" +
+            "var p=document.getElementById('movie_player');var v=document.querySelector('video');" +
+            "if(v&&v.paused){if(p&&p.playVideo)p.playVideo();else v.play();}}catch(e){}})()"
+        for (delay in longArrayOf(250L, 900L)) {
+            main.postDelayed({ try { if (floatingTab?.webView === wv) wv.evaluateJavascript(js, null) } catch (_: Exception) {} }, delay)
+        }
+    }
+
     private fun switchAwayFromFloated(tab: TabManager.Tab) {
-        val others = tabs.tabs.filter { it !== tab }
-        val next = others.maxByOrNull { it.lastUsed }
-        if (next != null) tabs.select(next)
+        val home = tabs.tabs.firstOrNull { it !== tab && it.isHome && it.incognito == tab.incognito }
+        if (home != null) tabs.select(home)
         else tabs.newTab(Urls.DEFAULT_HOME, tab.incognito, select = true)
     }
 
@@ -5280,15 +6197,7 @@ class MainActivity : AppCompatActivity() {
         (cv.parent as? ViewGroup)?.removeView(cv)
         // 2) drop the overlay + clear the state WITHOUT touching the fullscreen
         //    state (no hideCustomViewIfShown here — the film stays "fullscreen")
-        try {
-            floatingWindow?.let { win ->
-                (win.parent as? ViewGroup)?.removeView(win)
-                for (i in win.childCount - 1 downTo 0) win.removeViewAt(i)
-            }
-        } catch (_: Exception) {}
-        try { floatCloseTarget?.let { (it.parent as? ViewGroup)?.removeView(it) } } catch (_: Exception) {}
-        floatCloseTarget = null
-        floatingWindow = null
+        releaseFloatWindow()
         floatingTab = null
         tabs.evictProtected = null
         floatingVideoMode = false
@@ -5345,17 +6254,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Tears the overlay down and clears all floating state. v1.7.18: in video
-     *  mode Chromium's fullscreen state goes down FIRST (proper callback); in
-     *  every mode the floated children are RELEASED from the window — the old
-     *  code left the WebView hanging in the removed window, and the next
-     *  attachPageView addView threw IllegalStateException (user: «жму
-     *  раскрыть… выдает ошибку illegalstateexception и вкладка пустая»). */
-    private fun detachFloatingUi() {
-        if (floatingVideoMode) {
-            floatingVideoMode = false
-            try { chromeClient.hideCustomViewIfShown() } catch (_: Exception) {}
-        }
+    /** Takes the window off screen and lets go of everything it held — the
+     *  page and the film leave the stage with their own geometry back. */
+    private fun releaseFloatWindow() {
+        try { floatingStage?.releaseAll() } catch (_: Exception) {}
+        floatingStage = null
+        floatPlayBtn = null
         try {
             floatingWindow?.let { win ->
                 (win.parent as? ViewGroup)?.removeView(win)
@@ -5365,6 +6269,22 @@ class MainActivity : AppCompatActivity() {
         try { floatCloseTarget?.let { (it.parent as? ViewGroup)?.removeView(it) } } catch (_: Exception) {}
         floatCloseTarget = null
         floatingWindow = null
+    }
+
+    /** Tears the overlay down and clears all floating state. v1.7.18: in video
+     *  mode Chromium's fullscreen state goes down FIRST (proper callback); in
+     *  every mode the floated children are RELEASED from the window — the old
+     *  code left the WebView hanging in the removed window, and the next
+     *  attachPageView addView threw IllegalStateException (user: «жму
+     *  раскрыть… выдает ошибку illegalstateexception и вкладка пустая»). */
+    private fun detachFloatingUi() {
+        // v1.9.22: page mode — the page gets its normal layout back
+        if (!floatingVideoMode) floatingTab?.webView?.let { setVideoFocus(it, false) }
+        if (floatingVideoMode) {
+            floatingVideoMode = false
+            try { chromeClient.hideCustomViewIfShown() } catch (_: Exception) {}
+        }
+        releaseFloatWindow()
         floatingTab = null
         tabs.evictProtected = null
     }
@@ -5383,7 +6303,7 @@ class MainActivity : AppCompatActivity() {
     // ---------------- JS dialogs ----------------
 
     fun showJsDialog(isAlert: Boolean, message: String, result: JsResult) {
-        val b = MaterialAlertDialogBuilder(this)
+        val b = ZDialogBuilder(this)
             .setTitle(R.string.javascript)
             .setMessage(message)
             .setOnCancelListener { result.cancel() }
@@ -5401,7 +6321,7 @@ class MainActivity : AppCompatActivity() {
             setText(defaultValue)
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.javascript)
             .setMessage(message)
             .setView(input)
@@ -5414,10 +6334,45 @@ class MainActivity : AppCompatActivity() {
     // ---------------- bridge ----------------
 
     inner class ZephyrBridge(private val tab: TabManager.Tab) {
+        /** v1.9.20: a page (any frame) started / paused audible media → media notification.
+         *  Private tabs never reach the shade or the lock screen. */
+        @JavascriptInterface
+        fun onMediaState(playing: Boolean, title: String?, artist: String?, artwork: String?,
+                         duration: Double, position: Double, host: String?, videoW: Int, videoH: Int) {
+            main.post {
+                // v1.9.22: the tab always knows its own media (PiP, background
+                // playback, sleeping); only the notification skips private tabs
+                tab.mediaPlaying = playing
+                if (tab === floatingTab) floatPlayBtn?.setImageResource(
+                    if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play)
+                if (videoW > 0 && videoH > 0) { tab.videoW = videoW; tab.videoH = videoH }
+                else if (playing) { tab.videoW = 0; tab.videoH = 0 }
+                if (tab.incognito || Prefs.alwaysIncognito) return@post
+                MediaControls.onState(this@MainActivity, tab.id, playing, (title ?: "").take(200),
+                    (artist ?: "").take(120), artwork ?: "", duration, position,
+                    tab.title, Urls.domainOf(tab.pageUrlSnapshot).ifEmpty { host ?: "" })
+            }
+        }
+
+        /** v1.9.22: COOKIE_HOOK asks which answer to give (0 off, 1 reject, 2 accept). */
+        @JavascriptInterface
+        fun cookieMode(): Int = Prefs.cookieBanners
+
+        /** v1.9.22: the page's theme-color (SiteColor.HOOK); "" = none. */
+        @JavascriptInterface
+        fun onThemeColor(css: String?) {
+            val c = SiteColor.parse(css)
+            main.post {
+                tab.themeColor = c
+                if (tab === tabs.current) refreshSiteColor(animate = true)
+            }
+        }
+
         @JavascriptInterface
         fun onLoginSubmitted(user: String, pass: String) {
             val url = tab.pageUrlSnapshot
-            if (user.isEmpty() || pass.isEmpty()) return
+            // v1.9.16: an empty login no longer drops the offer (password-only steps)
+            if (pass.isEmpty()) return
             if (tab.incognito || Prefs.alwaysIncognito || !Prefs.savePasswords) return
             val origin = Urls.originOf(url)
             if (origin.isEmpty()) return
@@ -5554,7 +6509,7 @@ class MainActivity : AppCompatActivity() {
             main.post {
                 if (tabs.current?.id != tab.id || isFinishing) return@post
                 val names = profiles.map { it.label }.toTypedArray()
-                MaterialAlertDialogBuilder(this@MainActivity)
+                ZDialogBuilder(this@MainActivity)
                     // v1.7.98: message + list share one slot; the explanation
                     // would have hidden the profiles it is explaining.
                     .setCustomTitle(com.zephyr.browser.settings.SettingsUi.dialogTitle(
@@ -5617,7 +6572,15 @@ class MainActivity : AppCompatActivity() {
             val creds = saved.username to pass
             main.post {
                 if (tabs.current?.id != tab.id || isFinishing) return@post
-                MaterialAlertDialogBuilder(this@MainActivity)
+                // Kiwi-style: tap login field → fingerprint prompt → login+password filled.
+                // One prompt per page (a dismissed prompt is not repeated on every field tap).
+                val key = "${tab.id}|${tab.pageUrlSnapshot}"
+                if (autofillPromptKey == key) return@post
+                if (showBiometricAutofill(tab, saved.username, realDomain, creds)) {
+                    autofillPromptKey = key
+                    return@post
+                }
+                ZDialogBuilder(this@MainActivity)
                     .setTitle(R.string.autofill_offer_title)
                     .setMessage(getString(R.string.autofill_offer_msg, saved.username, realDomain))
                     .setPositiveButton(R.string.autofill_fill) { _, _ ->
@@ -5627,6 +6590,42 @@ class MainActivity : AppCompatActivity() {
                     .show()
             }
         }
+    }
+
+    private var autofillPromptKey: String? = null
+
+    /** Shows the system fingerprint/face prompt; on success the saved login is typed into the page.
+     *  Returns false when biometrics are not usable (caller falls back to the old dialog). */
+    private fun showBiometricAutofill(tab: TabManager.Tab, user: String, domain: String,
+                                      creds: Pair<String, String>): Boolean {
+        val auth = if (android.os.Build.VERSION.SDK_INT >= 30)
+            androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        else androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+        val ok = try {
+            androidx.biometric.BiometricManager.from(this).canAuthenticate(auth) ==
+                androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
+        } catch (_: Exception) { false }
+        if (!ok) return false
+        return try {
+            val prompt = androidx.biometric.BiometricPrompt(this,
+                androidx.core.content.ContextCompat.getMainExecutor(this),
+                object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) {
+                        if (tabs.current?.id == tab.id) {
+                            tab.webView?.evaluateJavascript(Scripts.fillScript(creds.first, creds.second), null)
+                        }
+                    }
+                })
+            val info = androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.autofill_offer_title))
+                .setSubtitle(getString(R.string.autofill_bio_subtitle, user, domain))
+                .setAllowedAuthenticators(auth)
+                .apply { if (android.os.Build.VERSION.SDK_INT < 30) setNegativeButtonText(getString(R.string.not_now)) }
+                .build()
+            prompt.authenticate(info)
+            true
+        } catch (_: Exception) { false }
     }
 
     /** Gate the fill behind the device lock when one is set (biometric/PIN/pattern). */
@@ -5658,15 +6657,22 @@ class MainActivity : AppCompatActivity() {
         ioScope.launch {
             val existing = try { db.passwordDao().byOrigin(origin) } catch (_: Exception) { null }
             if (existing != null && existing.username == user) {
-                // v1.4.2 FIX 7: same account re-submitted — refresh the ciphertext if the
-                // password was rotated (update in place, no duplicate rows, no prompt).
-                // v1.7.0: NEVER silent — the old catch{} hid the AndroidKeyStore encrypt
-                // failure, so the user's "Да" saved NOTHING and later logins had no autofill.
-                try {
-                    val newEnc = VaultCrypto.encrypt(pass)
-                    if (newEnc != existing.passwordEnc) db.passwordDao().update(existing.copy(passwordEnc = newEnc))
-                } catch (_: Exception) {
-                    main.post { if (!isFinishing) Toast.makeText(this@MainActivity, R.string.vault_encrypt_error, Toast.LENGTH_SHORT).show() }
+                // v1.9.23 (user: «пароль сменил, ввёл новый — не запросил сохранить
+                // изменения»): same account, compare the PLAIN passwords — ciphertexts
+                // carry a random IV, so the old ciphertext check rewrote the row on
+                // every login and never asked. A changed password is now offered as
+                // «Обновить пароль?»; a mistyped one is no longer stored silently.
+                val stored = try { VaultCrypto.decrypt(existing.passwordEnc) } catch (_: Exception) { null }
+                if (stored == pass) return@launch
+                when (Prefs.passwordSiteMode(origin)) {
+                    "never" -> return@launch
+                    "always" -> { updateSavedPassword(existing, pass); return@launch }
+                }
+                main.post {
+                    if (isFinishing) return@post
+                    showSavePasswordSheet(origin, user, pass, update = true,
+                        onSave = { ioScope.launch { updateSavedPassword(existing, pass) } },
+                        onSkip = { })
                 }
                 return@launch
             }
@@ -5687,15 +6693,9 @@ class MainActivity : AppCompatActivity() {
             }
             main.post {
                 if (isFinishing) return@post
-                val remember = android.widget.CheckBox(this@MainActivity).apply {
-                    text = getString(R.string.save_remember_site)
-                    setPadding(dp(22), dp(2), dp(22), dp(2))
-                }
-                MaterialAlertDialogBuilder(this@MainActivity)
-                    .setTitle(R.string.save_password_title)
-                    .setMessage(getString(R.string.save_password_msg, Urls.domainOf(origin), user))
-                    .setView(remember)
-                    .setPositiveButton(R.string.save) { _, _ ->
+                // v1.9.16 (user: «окно топорное и некрасивое»): modern bottom sheet
+                showSavePasswordSheet(origin, user, pass,
+                    onSave = { remember ->
                         ioScope.launch {
                             try {
                                 db.passwordDao().insert(
@@ -5707,14 +6707,217 @@ class MainActivity : AppCompatActivity() {
                                 main.post { if (!isFinishing) Toast.makeText(this@MainActivity, R.string.vault_encrypt_error, Toast.LENGTH_SHORT).show() }
                             }
                         }
-                        if (remember.isChecked) Prefs.setPasswordSiteMode(origin, "always")
-                    }
-                    .setNegativeButton(R.string.not_now) { _, _ ->
-                        if (remember.isChecked) Prefs.setPasswordSiteMode(origin, "never")
-                    }
-                    .show()
+                        if (remember) Prefs.setPasswordSiteMode(origin, "always")
+                    },
+                    onSkip = { remember ->
+                        if (remember) Prefs.setPasswordSiteMode(origin, "never")
+                    })
             }
         }
+    }
+
+    /** Re-encrypts [pass] into the saved row in place (no duplicate rows). */
+    private suspend fun updateSavedPassword(existing: PasswordEntity, pass: String) {
+        try {
+            db.passwordDao().update(existing.copy(passwordEnc = VaultCrypto.encrypt(pass)))
+        } catch (_: Exception) {
+            // v1.7.0: NEVER silent — surface crypto/DB failures to the user
+            main.post { if (!isFinishing) Toast.makeText(this@MainActivity, R.string.vault_encrypt_error, Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    /**
+     * v1.9.16: «Сохранить пароль?» bottom sheet — gradient key badge, site favicon +
+     * domain, an account card (login + masked password with a reveal eye), a
+     * «remember for this site» switch and two full-width pill buttons.
+     */
+    private fun showSavePasswordSheet(
+        origin: String, user: String, pass: String,
+        update: Boolean = false,
+        onSave: (Boolean) -> Unit, onSkip: (Boolean) -> Unit
+    ) {
+        val ctx = this
+        fun attr(a: Int, fb: Int): Int = try {
+            val ta = theme.obtainStyledAttributes(intArrayOf(a)); val c = ta.getColor(0, fb); ta.recycle(); c
+        } catch (_: Exception) { fb }
+        val surface = attr(com.google.android.material.R.attr.colorSurface, 0xFFFFFFFF.toInt())
+        val onSurface = attr(com.google.android.material.R.attr.colorOnSurface, 0xFF1B1B1F.toInt())
+        val sub = attr(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF5F6368.toInt())
+        val accent = attr(androidx.appcompat.R.attr.colorPrimary, 0xFF6A4DFF.toInt())
+        val teal = 0xFF14B8A6.toInt()
+        val dark = androidx.core.graphics.ColorUtils.calculateLuminance(surface) < 0.4
+        val tonal = if (dark) androidx.core.graphics.ColorUtils.blendARGB(surface, 0xFFFFFFFF.toInt(), 0.07f)
+            else androidx.core.graphics.ColorUtils.blendARGB(surface, 0xFF000000.toInt(), 0.04f)
+        val domain = Urls.domainOf(origin)
+
+        val sheet = com.google.android.material.bottomsheet.BottomSheetDialog(ctx)
+        var decided = false
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(10), dp(20), dp(20))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(surface)
+                cornerRadii = floatArrayOf(dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(), dp(28).toFloat(), 0f, 0f, 0f, 0f)
+            }
+        }
+        // drag handle
+        root.addView(View(ctx).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(3).toFloat(); setColor((sub and 0x00FFFFFF) or 0x55000000)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(4)).apply {
+                gravity = android.view.Gravity.CENTER_HORIZONTAL; bottomMargin = dp(16)
+            }
+        })
+        // header: key badge + title + site
+        val head = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        head.addView(android.widget.FrameLayout(ctx).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(accent, teal)
+            ).apply { cornerRadius = dp(16).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(dp(50), dp(50))
+            addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_key)
+                imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+                layoutParams = android.widget.FrameLayout.LayoutParams(dp(24), dp(24), android.view.Gravity.CENTER)
+            })
+        })
+        val headCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) }
+        }
+        headCol.addView(TextView(ctx).apply {
+            text = getString(if (update) R.string.pw_update_title else R.string.save_password_title)
+            textSize = 19f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(onSurface)
+        })
+        headCol.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, 0)
+            addView(ImageView(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) }
+                try { setImageBitmap(FaviconLoader.load(ctx, origin, domain)) } catch (_: Exception) {}
+            })
+            addView(TextView(ctx).apply {
+                text = domain; textSize = 13.5f; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTextColor(sub)
+            })
+        })
+        head.addView(headCol)
+        root.addView(head)
+
+        // account card
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(6), dp(8), dp(6))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat(); setColor(tonal)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) }
+        }
+        fun line(icon: Int, value: String, mono: Boolean): Pair<LinearLayout, TextView> {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = dp(44)
+            }
+            row.addView(ImageView(ctx).apply {
+                setImageResource(icon)
+                imageTintList = android.content.res.ColorStateList.valueOf(sub)
+                layoutParams = LinearLayout.LayoutParams(dp(19), dp(19)).apply { marginEnd = dp(12) }
+            })
+            val tv = TextView(ctx).apply {
+                text = value; textSize = 15f; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                setTextColor(onSurface)
+                if (mono) letterSpacing = 0.12f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            row.addView(tv)
+            return row to tv
+        }
+        val masked = "•".repeat(pass.length.coerceIn(8, 14))
+        val (userRow, _) = line(R.drawable.ic_user, user.ifEmpty { getString(R.string.pw_no_user) }, false)
+        card.addView(userRow)
+        val (pwRow, pwText) = line(R.drawable.ic_lock, masked, true)
+        var shown = false
+        pwRow.addView(ImageButton(ctx).apply {
+            setImageResource(R.drawable.ic_visibility)
+            background = null
+            imageTintList = android.content.res.ColorStateList.valueOf(sub)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            contentDescription = getString(R.string.pw_show)
+            setOnClickListener {
+                shown = !shown
+                pwText.text = if (shown) pass else masked
+                pwText.letterSpacing = if (shown) 0f else 0.12f
+                setImageResource(if (shown) R.drawable.ic_visibility_off else R.drawable.ic_visibility)
+            }
+        })
+        card.addView(pwRow)
+        root.addView(card)
+
+        // remember switch
+        val remember = com.google.android.material.materialswitch.MaterialSwitch(ctx).apply {
+            text = getString(R.string.save_remember_site)
+            textSize = 14f
+            setTextColor(onSurface)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(10); marginStart = dp(4)
+            }
+        }
+        // an update concerns an account already saved here — no per-site mode to pick
+        if (!update) root.addView(remember)
+
+        // buttons
+        val btns = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
+        }
+        fun pill(textRes: Int, filled: Boolean, click: () -> Unit) = TextView(ctx).apply {
+            text = getString(textRes)
+            textSize = 15.5f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = android.view.Gravity.CENTER
+            setTextColor(if (filled) 0xFFFFFFFF.toInt() else onSurface)
+            background = if (filled) android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(accent, teal)
+            ).apply { cornerRadius = dp(18).toFloat() }
+            else android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(tonal) }
+            foreground = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x33FFFFFF), null,
+                android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0xFF000000.toInt()) })
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                if (filled) marginStart = dp(10)
+            }
+            setOnClickListener { click() }
+        }
+        btns.addView(pill(R.string.not_now, false) {
+            decided = true; onSkip(remember.isChecked); sheet.dismiss()
+        })
+        btns.addView(pill(if (update) R.string.pw_update else R.string.save, true) {
+            decided = true; onSave(remember.isChecked); sheet.dismiss()
+        })
+        root.addView(btns)
+
+        sheet.setContentView(root)
+        sheet.setOnShowListener {
+            sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        }
+        sheet.setOnDismissListener { if (!decided) { /* swiped away = «не сейчас» without remembering */ } }
+        sheet.show()
     }
 
     private fun fillIfEmpty() { /* superseded by onLoginFocus autofill (v1.4.2 FIX 7) */ }
@@ -5739,7 +6942,7 @@ class MainActivity : AppCompatActivity() {
                     if (it.kind == "paypal") it.label
                     else "${it.label}${if (it.expMonth > 0) " · %02d/%02d".format(it.expMonth, it.expYear % 100) else ""}"
                 }.toTypedArray()
-                MaterialAlertDialogBuilder(this@MainActivity)
+                ZDialogBuilder(this@MainActivity)
                     .setTitle(R.string.pay_quick_fill)
                     .setItems(names) { d, which ->
                         d.dismiss()
@@ -5786,7 +6989,7 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing) return@post
                 val msg = getString(R.string.card_save_msg, last4)
                     .let { m -> if (holder.isNotBlank()) "$m\n$holder" else m }
-                MaterialAlertDialogBuilder(this@MainActivity)
+                ZDialogBuilder(this@MainActivity)
                     .setTitle(R.string.card_save_title)
                     .setMessage(msg)
                     .setPositiveButton(R.string.save) { _, _ ->
@@ -5846,19 +7049,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun clearSiteData(url: String) {
-        val uri = Uri.parse(url)
-        val host = uri.host ?: return
-        val variants = listOf(
-            "https://$host", "http://$host", "https://$host/", "http://$host/",
-            "https://${host.removePrefix("www.")}", "http://${host.removePrefix("www.")}"
-        )
-        val cm = CookieManager.getInstance()
-        for (v in variants) {
-            try { cm.setCookie(v, "") } catch (_: Exception) {}
+        // v1.9.16: `setCookie(url, "")` removed nothing — real cleanup + reload
+        val domain = SiteDataCleaner.baseDomain(url) ?: return
+        SiteDataCleaner.clear(domain) {
+            main.post { tabs.current?.webView?.reload() }
         }
-        try { cm.removeExpiredCookie() } catch (_: Exception) {}
-        try { android.webkit.WebStorage.getInstance().deleteOrigin("https://$host") } catch (_: Exception) {}
-        try { android.webkit.WebStorage.getInstance().deleteOrigin("http://$host") } catch (_: Exception) {}
+        ioScope.launch { try { db.siteDataDao().deleteDomain(domain) } catch (_: Exception) {} }
         tabs.current?.webView?.clearCache(true)
         tabs.current?.webView?.clearFormData()
         Toast.makeText(this, R.string.site_data_cleared, Toast.LENGTH_SHORT).show()
@@ -5962,7 +7158,7 @@ class MainActivity : AppCompatActivity() {
             // v1.5.1: the broken "save to private" checkbox is REMOVED — the private
             // bookmark group never worked and is gone from the panel as well.
             main.post {
-                MaterialAlertDialogBuilder(this@MainActivity)
+                ZDialogBuilder(this@MainActivity)
                     .setTitle(R.string.add_bookmark)
                     .setMessage(url)
                     .setPositiveButton(R.string.save) { _, _ ->
@@ -6015,7 +7211,7 @@ class MainActivity : AppCompatActivity() {
                     addView(name)
                     addView(urlInput)
                 }
-                MaterialAlertDialogBuilder(this@MainActivity)
+                ZDialogBuilder(this@MainActivity)
                     .setTitle(R.string.quick_dialog_title)
                     .setView(box)
                     .setPositiveButton(R.string.save) { _, _ ->
@@ -6123,7 +7319,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(resolveThemeColor(R.attr.colorOnSurface))
         }
         var result: String? = null
-        val dlg = MaterialAlertDialogBuilder(this)
+        val dlg = ZDialogBuilder(this)
             .setTitle(R.string.translate)
             .setView(android.widget.ScrollView(this).apply { addView(body) })
             .setPositiveButton(R.string.translate_copy) { _, _ -> result?.let { copyToClipboard(it) } }
@@ -6193,39 +7389,49 @@ class MainActivity : AppCompatActivity() {
         }
         suggestJob = ioScope.launch {
             val q = text.trim()
-            val results = mutableListOf<SuggestionsAdapter.Suggestion>()
-            results.add(SuggestionsAdapter.Suggestion(null, q, getString(R.string.suggestion_search,
-                getString(Prefs.currentEngine().nameRes)), "search"))
+            val engine = Prefs.currentEngine()
+            val head = SuggestionsAdapter.Suggestion(null, q, getString(R.string.suggestion_search,
+                getString(engine.nameRes)), "search")
+            val local = mutableListOf<SuggestionsAdapter.Suggestion>()
             try {
                 for (h in db.historyDao().search(q).take(4)) {
-                    results.add(SuggestionsAdapter.Suggestion(null, h.url, h.title.ifEmpty { h.url }, "history"))
+                    local.add(SuggestionsAdapter.Suggestion(null, h.url, h.title.ifEmpty { h.url }, "history"))
                 }
             } catch (_: Exception) {}
             try {
                 for (b in db.bookmarkDao().allOnce().filter {
                     it.title.contains(q, true) || it.url.contains(q, true)
                 }.take(3)) {
-                    results.add(SuggestionsAdapter.Suggestion(null, b.url, b.title, "bookmark"))
+                    local.add(SuggestionsAdapter.Suggestion(null, b.url, b.title, "bookmark"))
                 }
             } catch (_: Exception) {}
-            main.post {
+            fun publish(list: List<SuggestionsAdapter.Suggestion>) = main.post {
                 if (!omniboxInput.hasFocus()) return@post
-                suggestionsAdapter?.submit(results)
-                if (results.isEmpty()) hideSuggestions() else showSuggestionsPanel()
+                suggestionsAdapter?.submit(list)
+                if (list.isEmpty()) hideSuggestions() else showSuggestionsPanel()
                 suggestionsAdapter?.onPick = { s ->
-                    omniboxInput.setText(if (s.kind == "search") s.url else s.url)
+                    omniboxInput.setText(s.url)
                     omniboxInput.setSelection(omniboxInput.text.length)
                     submitOmnibox()
                 }
             }
+            // 1) instant: search row + history/bookmarks
+            publish(listOf(head) + local)
+            // 2) debounced network suggestions (cancelled by the next keystroke); URLs skipped
+            val looksLikeUrl = q.contains("://") || (!q.contains(' ') && q.contains('.') && q.length > 3)
+            if (looksLikeUrl) return@launch
+            kotlinx.coroutines.delay(120)
+            val net = SearchSuggest.fetch(engine, q)
+            if (net.isEmpty()) return@launch
+            kotlinx.coroutines.yield()
+            publish(listOf(head) + net.map { SuggestionsAdapter.Suggestion(null, it, it, "suggest") } + local)
         }
     }
-
     // ---------------- misc ----------------
 
     private fun maybeFirstRun() {
         if (Prefs.firstRunDone) return
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.welcome_title)
             .setMessage(R.string.welcome_msg)
             .setPositiveButton(R.string.ok) { _, _ -> }
@@ -6293,7 +7499,7 @@ class MainActivity : AppCompatActivity() {
 
     fun recreateUi() {
         applyIncognitoUi(tabs.current?.incognito == true)
-        setupToolbarSlots()
+        applyBarLayout()
         updateOmniboxForTab(tabs.current)
         updateTabCounter()
         homeView.reload()
@@ -6351,3 +7557,14 @@ class MainActivity : AppCompatActivity() {
 }
 
 val Context.db: com.zephyr.browser.db.AppDb get() = com.zephyr.browser.db.AppDb.get(this)
+
+/** v1.9.17: color just above the page's bottom edge → nav bar. Transparent chains
+ *  fall back to body/html; a page with no background at all is the white canvas
+ *  (dark only when the page itself declares a dark color-scheme). */
+private const val NAV_COLOR_JS = """(function(){try{
+function bg(e){for(;e&&e.nodeType===1;e=e.parentElement){var c=getComputedStyle(e).backgroundColor;
+if(c&&c!=='transparent'&&!/rgba\([^)]*,\s*0(\.0+)?\)$/.test(c))return c;}return '';}
+var x=innerWidth/2,y=innerHeight-2,el=document.elementFromPoint(x,y);
+var c=bg(el)||bg(document.body)||bg(document.documentElement);
+if(!c){var cs=getComputedStyle(document.documentElement).colorScheme||'';c=(cs.indexOf('dark')>=0&&cs.indexOf('light')<0)?'rgb(18,18,18)':'rgb(255,255,255)';}
+return c;}catch(e){return '';}})()"""

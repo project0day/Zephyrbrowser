@@ -11,7 +11,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
@@ -200,7 +200,7 @@ object AgentPairSheet {
 
         if (Prefs.agentCode.isNotBlank()) {
             col.addView(actionRow(R.string.agent_unpair, R.string.agent_unpair_sub) {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(R.string.agent_unpair)
                     .setMessage(R.string.agent_unpair_confirm)
                     .setPositiveButton(R.string.delete) { _, _ ->

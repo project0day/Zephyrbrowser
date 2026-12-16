@@ -26,7 +26,13 @@ class TabManager(private val context: Context) {
         const val MAX_TABS = 32
         // v1.4.2 FIX 5: more live tabs kept in memory (6 → 8) before LRU eviction;
         // evicted tabs are restorable from savedState instead of reloading.
-        const val MAX_LIVE = 8
+        /** v1.9.22: where the home screen sits in a tab's history next to the page
+         *  its WebView still holds (see [Tab.homeLink]). */
+        const val HOME_NONE = 0
+        /** Home was opened ON TOP of the page (Home button): Back returns to it. */
+        const val HOME_AFTER = 1
+        /** Home is BEFORE the page (Back left its first page): Forward returns to it. */
+        const val HOME_BEFORE = 2
     }
 
     class Tab(
@@ -58,6 +64,33 @@ class TabManager(private val context: Context) {
         // still needs its initial loadUrl when its WebView is (re)created.
         var needsInitialLoad: Boolean = false
         var pendingScrollRestore: Boolean = false
+        /** v1.9.17: page background sampled after load — the nav bar takes it (0 = unknown). */
+        var siteColor: Int = 0
+        /** v1.9.18: preview changed since it was last written to disk */
+        var thumbDirty: Boolean = false
+        /** v1.9.22: what the page's media last reported (MEDIA_HOOK). The video
+         *  size is 0×0 for audio. Drives PiP, background playback and sleeping. */
+        var mediaPlaying: Boolean = false
+        /** v1.9.22: the color the page declares for the browser chrome (0 = none). */
+        var themeColor: Int = 0
+        var videoW: Int = 0
+        var videoH: Int = 0
+        /** v1.9.22: the WebView was rebuilt from savedState. Until its first page
+         *  finishes it reads the HTTP cache first (a history navigation, the same as
+         *  the Back button), so the page comes back at once instead of reloading. */
+        var cacheFirst: Boolean = false
+        /** v1.9.22: HOME_NONE / HOME_AFTER / HOME_BEFORE. The home screen is not a
+         *  WebView page, so it is kept as one virtual history entry here. */
+        var homeLink: Int = HOME_NONE
+        /** v1.9.22: the live page the home screen covers (null when there is none). */
+        val pageUnderHome: String?
+            get() = if (!isHome) null else webView?.url?.takeIf { it.startsWith("http") } ?: savedUnder
+        /** v1.9.23: the page a home tab covered when the session was saved — only
+         *  for the «Продолжить» card; the tab itself reopens on the home screen. */
+        var savedUnder: String? = null
+        /** v1.9.23: the tab was opened by a link from another app (Prefs.backToApp):
+         *  Back from its first page closes it and returns to that app, as in Chrome. */
+        var fromApp: Boolean = false
         // v1.4.1 FIX: home state must track the CURRENT url, not the birth url —
         // `startUrl == DEFAULT_HOME` kept every new tab "home" forever, which blanked the
         // omnibox URL text and hid the lock icon even after navigating to a real site.
@@ -65,9 +98,24 @@ class TabManager(private val context: Context) {
     }
 
     private val main = Handler(Looper.getMainLooper())
+
+    /** v1.9.22: live WebViews kept before the least recently used one sleeps,
+     *  by device memory (it was 8 on every phone: with 12 tabs a tab left a
+     *  while ago reloaded). Memory pressure still puts background tabs to sleep
+     *  (MainActivity.onTrimMemory → [sleepAllBackground]). */
+    private val maxLive: Int = run {
+        val mi = android.app.ActivityManager.MemoryInfo()
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(mi)
+        val gb = mi.totalMem / (1024L * 1024 * 1024)
+        when { gb < 3 -> 4; gb < 5 -> 8; gb < 7 -> 12; else -> 16 }
+    }
     val tabs = mutableListOf<Tab>()
     var current: Tab? = null
     var listener: ((Tab?) -> Unit)? = null   // called on tab switch/create/close
+    /** v1.9.22: the tab LIST changed but the current tab did not (a background
+     *  tab opened or closed). Re-attaching the current page for that made it
+     *  flash like a reload. */
+    var listChanged: (() -> Unit)? = null
     // v1.7.17: the FLOATING-PLAYER tab (set by MainActivity while its WebView is
     // detached into the floating overlay window). LRU eviction and the MAX_TABS
     // overflow below would destroy the playing WebView, killing the video/music
@@ -96,6 +144,7 @@ class TabManager(private val context: Context) {
         }
         tabs.add(tab)
         if (select) { current = tab; tab.lastUsed = System.currentTimeMillis(); listener?.invoke(tab) }
+        else listChanged?.invoke()
         return tab
     }
 
@@ -111,7 +160,10 @@ class TabManager(private val context: Context) {
     fun select(tab: Tab) {
         if (current === tab) return
         // capture preview of the tab we are leaving (for the switcher)
-        current?.let { captureThumbnail(it) }
+        // v1.9.20 (user: «вкладка открывается с паузой ~1 сек»): from the switcher
+        // the previews were captured a moment ago when it opened — redrawing a
+        // heavy page in software here was most of the delay
+        if (!switcherOpen) current?.let { captureThumbnail(it) }
         current = tab
         tab.lastUsed = System.currentTimeMillis()
         ensureWebView(tab)
@@ -119,6 +171,7 @@ class TabManager(private val context: Context) {
     }
 
     fun closeTab(tab: Tab, selectReplacement: Boolean = true) {
+        MediaControls.clear(tab.id)   // v1.9.20: its media card goes with it
         val idx = tabs.indexOf(tab)
         captureThumbnail(tab)
         deleteThumbnail(tab)   // v1.4.2 FIX 4: no orphaned preview files
@@ -126,16 +179,28 @@ class TabManager(private val context: Context) {
         tabs.remove(tab)
         tab.savedState = null
         if (current === tab) {
-            current = if (selectReplacement && tabs.isNotEmpty()) {
-                val next = tabs.getOrNull(idx.coerceAtMost(tabs.size - 1)) ?: tabs.last()
+            // v1.9.22: `current` is set BEFORE the listener runs — the UI reads
+            // tabs.current while switching (counter, mode); it used to still see
+            // the closed tab (an incognito window showed the normal-tab count).
+            // The replacement stays in the SAME mode: closing a normal tab must not
+            // drop the user into a private one (or the reverse). The neighbour
+            // after the closed position wins, else the one before; another mode
+            // only when this one has no tabs left.
+            val next = if (selectReplacement && tabs.isNotEmpty()) {
+                val same = { t: Tab -> t.incognito == tab.incognito }
+                tabs.drop(idx).firstOrNull(same)
+                    ?: tabs.take(idx).lastOrNull(same)
+                    ?: tabs.getOrNull(idx.coerceAtMost(tabs.size - 1)) ?: tabs.last()
+            } else null
+            current = next
+            if (next != null) {
                 ensureWebView(next)
                 next.lastUsed = System.currentTimeMillis()
                 listener?.invoke(next)
-                next
-            } else null
+            }
         } else {
-            // a background tab was closed: notify listeners so switcher lists refresh
-            listener?.invoke(current)
+            // a background tab was closed: the current page stays attached
+            listChanged?.invoke()
         }
     }
 
@@ -206,7 +271,13 @@ class TabManager(private val context: Context) {
             val url = tab.pageUrlSnapshot.ifEmpty { tab.startUrl }
             if (url.isNotEmpty() && url != Urls.DEFAULT_HOME) wv.loadUrl(url)
         }
-        if (restored) tab.pendingScrollRestore = true
+        if (restored) {
+            tab.pendingScrollRestore = true
+            if (Prefs.instantBack) {
+                wv.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                tab.cacheFirst = true
+            }
+        }
         tab.needsInitialLoad = false
         evictLRU()
         return wv
@@ -241,6 +312,28 @@ class TabManager(private val context: Context) {
         // User-Agent: DEFAULT (system WebView mobile UA) unless desktop/custom explicitly set.
         // v1.3.2 bug: unconditional desktopUA() made Google serve PC pages with the toggle OFF.
         s.userAgentString = uaFor(tab)
+        applyBrowserIdentity(s, tab.desktop || Prefs.uaMode == 2)
+        // v1.9.16: many "supported browser" checks test `window.chrome`, which every
+        // Chromium browser exposes but a bare WebView does not — provide the basic
+        // object at document start (only when the page has none).
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, CHROME_SHIM, setOf("*"))
+                // v1.9.20: play/pause reports for the media notification (all frames)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, MEDIA_HOOK, setOf("*"))
+                // v1.9.22: cookie banners answered (mode read per page, see CookieBanners.kt)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, COOKIE_HOOK, setOf("*"))
+                // v1.9.22: the site's theme-color for the toolbar (SiteColor.kt)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, SiteColor.HOOK, setOf("*"))
+            }
+        } catch (_: Throwable) {}
+        // v1.9.22: back/forward cache — Back and Forward show the page exactly
+        // as it was left (scroll, playing video, typed text), no reload.
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.BACK_FORWARD_CACHE)) {
+                WebSettingsCompat.setBackForwardCacheEnabled(s, Prefs.instantBack)
+            }
+        } catch (_: Throwable) {}
         applySettingsFor(wv, tab)
         // appearance: algorithmic darkening for "dark page" look
         val appearance = effectiveAppearance(tab)
@@ -295,11 +388,36 @@ class TabManager(private val context: Context) {
         } catch (_: Exception) {}
     }
 
-    fun desktopUA(): String =
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    // v1.9.16 (user: «сайт не поддерживает наш браузер» — Clerk/Turnstile sign-up
+    // said "Please try again from a supported browser"): the stock WebView UA carries
+    // "; wv" + "Version/4.0", Client Hints advertise the "Android WebView" brand and
+    // every request has X-Requested-With: <package>. Bot-protection treats that as an
+    // embedded in-app view. We now present as a regular Chromium browser using the
+    // REAL engine version (reduced UA format, exactly like Chrome for Android).
+    private val engineVersion: String get() = UserAgents.engineVersion(context)
+    private val engineMajor: String get() = UserAgents.engineMajor(context)
 
-    fun mobileUA(): String =
-        "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+    private val CHROME_SHIM = """
+        (function(){try{
+          if(typeof window.chrome==='undefined'){
+            var c={app:{isInstalled:false,
+                InstallState:{DISABLED:'disabled',INSTALLED:'installed',NOT_INSTALLED:'not_installed'},
+                RunningState:{CANNOT_RUN:'cannot_run',READY_TO_RUN:'ready_to_run',RUNNING:'running'},
+                getDetails:function(){return null;},getIsInstalled:function(){return false;}},
+              runtime:{},
+              csi:function(){return {startE:Date.now(),onloadT:Date.now(),pageT:0,tran:15};},
+              loadTimes:function(){return {requestTime:Date.now()/1000,startLoadTime:Date.now()/1000,
+                commitLoadTime:Date.now()/1000,finishDocumentLoadTime:0,finishLoadTime:0,
+                firstPaintTime:0,navigationType:'Other',wasFetchedViaSpdy:true,
+                wasNpnNegotiated:true,npnNegotiatedProtocol:'h2',connectionInfo:'h2'};}};
+            Object.defineProperty(window,'chrome',{value:c,writable:true,configurable:true,enumerable:true});
+          }
+        }catch(e){}})();
+    """.trimIndent()
+
+    fun desktopUA(): String = UserAgents.desktop(context)
+
+    fun mobileUA(): String = UserAgents.mobile(context)
 
     /** Resolve the UA for a tab: explicit desktop > UA-mode pref (custom/mobile/desktop/system). */
     fun uaFor(tab: Tab): String? = when {
@@ -307,20 +425,55 @@ class TabManager(private val context: Context) {
         Prefs.uaMode == 1 -> mobileUA()
         Prefs.uaMode == 2 -> desktopUA()
         Prefs.uaMode == 3 -> Prefs.customUa.ifEmpty { null }
-        else -> null   // system default (mobile on real devices)
+        else -> mobileUA()   // v1.9.16: clean browser UA instead of the raw WebView one
+    }
+
+    /** Client Hints + X-Requested-With hardening (no-ops on WebViews without the features). */
+    fun applyBrowserIdentity(s: WebSettings, desktop: Boolean) {
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+                WebSettingsCompat.setRequestedWithHeaderOriginAllowList(s, emptySet())
+            }
+        } catch (_: Throwable) {}
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) {
+                fun bv(brand: String, major: String, full: String) =
+                    androidx.webkit.UserAgentMetadata.BrandVersion.Builder()
+                        .setBrand(brand).setMajorVersion(major).setFullVersion(full).build()
+                val meta = androidx.webkit.UserAgentMetadata.Builder()
+                    .setBrandVersionList(listOf(
+                        bv("Chromium", engineMajor, engineVersion),
+                        bv("Not_A Brand", "24", "24.0.0.0")
+                    ))
+                    .setFullVersion(engineVersion)
+                    .setPlatform(if (desktop) "Linux" else "Android")
+                    .setPlatformVersion(if (desktop) "" else android.os.Build.VERSION.RELEASE)
+                    .setModel("")
+                    .setMobile(!desktop)
+                    .build()
+                WebSettingsCompat.setUserAgentMetadata(s, meta)
+            }
+        } catch (_: Throwable) {}
     }
 
     fun setDesktopMode(tab: Tab, on: Boolean) {
         tab.desktop = on
         val wv = tab.webView ?: return
-        // uaFor respects the fresh tab.desktop value (null = system mobile default)
+        // uaFor respects the fresh tab.desktop value
         wv.settings.userAgentString = uaFor(tab)
+        applyBrowserIdentity(wv.settings, on)
     }
 
     /** Capture a scaled page preview of the tab's WebView (called on switch/close/pause). */
     fun captureThumbnail(tab: Tab) {
         val wv = tab.webView ?: return
         if (tab.isHome) { tab.thumbnail = null; return }
+        // v1.9.18 (user: «на главном было превью фильма, потом пропало — я включал
+        // плавающий плеер»): the floated WebView is a 16:9 mini window, and once it
+        // is closed it hangs detached — both drew an empty frame that REPLACED the
+        // good preview. The floating tab is skipped, and a blank capture (a single
+        // flat color: detached view, video surface) never overwrites a real one.
+        if (tab === evictProtected) return
         try {
             if (wv.width <= 0 || wv.height <= 0) return
             val w = 480
@@ -329,9 +482,33 @@ class TabManager(private val context: Context) {
             val canvas = Canvas(bmp)
             canvas.scale(w.toFloat() / wv.width, h.toFloat() / wv.height)
             wv.draw(canvas)
-            tab.thumbnail?.recycle()
+            if (isBlank(bmp) && tab.thumbnail?.isRecycled == false) { bmp.recycle(); return }
+            // v1.9.18: the old preview is NOT recycled — the home card, a switcher
+            // card or a pending disk write may still hold it (crash: «recycled
+            // bitmap»; lost previews). The GC frees it once nobody does.
             tab.thumbnail = bmp
+            tab.thumbDirty = true
         } catch (_: Exception) {}
+    }
+
+    /** true when a capture is one flat color (nothing real was drawn). */
+    private fun isBlank(b: Bitmap): Boolean {
+        val first = b.getPixel(0, 0)
+        val stepX = (b.width / 9).coerceAtLeast(1)
+        val stepY = (b.height / 13).coerceAtLeast(1)
+        var y = stepY / 2
+        while (y < b.height) {
+            var x = stepX / 2
+            while (x < b.width) {
+                val p = b.getPixel(x, y)
+                if (kotlin.math.abs(((p shr 16) and 0xFF) - ((first shr 16) and 0xFF)) > 10 ||
+                    kotlin.math.abs(((p shr 8) and 0xFF) - ((first shr 8) and 0xFF)) > 10 ||
+                    kotlin.math.abs((p and 0xFF) - (first and 0xFF)) > 10) return false
+                x += stepX
+            }
+            y += stepY
+        }
+        return true
     }
 
     /**
@@ -341,8 +518,23 @@ class TabManager(private val context: Context) {
      * shows a real screenshot instead of the branded home mock.
      * UI thread only (draws a live view).
      */
-    fun captureHomeThumbnail(tab: Tab, view: android.view.View) {
-        if (!tab.isHome) return
+    /** v1.9.22 (user: «превью домашней то фон, то макет — выбери одно»): every
+     *  home tab looks the same, so they share ONE picture of the home screen.
+     *  It is taken whenever the switcher opens over the home screen, kept on
+     *  disk, and loaded at start; until the very first capture the cards use
+     *  the branded mock. Home tabs never keep a preview of their own. */
+    var homePreview: Bitmap? = null
+        private set
+    /** The incognito home screen looks different (purple), so it has its own
+     *  picture — kept in memory only, never written to disk. */
+    var homePreviewIncognito: Bitmap? = null
+        private set
+
+    fun homePreviewFor(incognito: Boolean): Bitmap? =
+        if (incognito) homePreviewIncognito else homePreview
+    private fun homePreviewFile() = File(context.filesDir, "home_preview.jpg")
+
+    fun captureHomePreview(view: android.view.View, incognito: Boolean) {
         try {
             if (view.width <= 0 || view.height <= 0) return
             val w = 480
@@ -351,9 +543,20 @@ class TabManager(private val context: Context) {
             val canvas = Canvas(bmp)
             canvas.scale(w.toFloat() / view.width, h.toFloat() / view.height)
             view.draw(canvas)
-            tab.thumbnail?.recycle()
-            tab.thumbnail = bmp
+            if (incognito) { homePreviewIncognito = bmp; return }
+            homePreview = bmp
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                try { homePreviewFile().outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) } } catch (_: Exception) {}
+            }
         } catch (_: Exception) {}
+    }
+
+    fun loadHomePreview() {
+        if (homePreview != null) return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            val b = try { homePreviewFile().takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) } } catch (_: Exception) { null }
+            if (b != null) main.post { if (homePreview == null) homePreview = b }
+        }
     }
 
     /** Freshen previews of every LIVE tab (called when the switcher opens). */
@@ -391,6 +594,7 @@ class TabManager(private val context: Context) {
             try {
                 f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
                 thumbUrlFile(tab.id).writeText(url)
+                tab.thumbDirty = false
             } catch (_: Exception) { f.delete() }
         }
     }
@@ -410,17 +614,33 @@ class TabManager(private val context: Context) {
                     // (e.g. an old id collision) is discarded instead of shown.
                     val uf = thumbUrlFile(tab.id)
                     val ok = if (uf.exists()) {
-                        try { uf.readText() == expectedUrl } catch (_: Exception) { false }
+                        try { Urls.domainOf(uf.readText()) == Urls.domainOf(expectedUrl) } catch (_: Exception) { false }
                     } else {
                         // pre-1.7.5 file without a sidecar: only trusted for NON-home
                         // tabs — a fresh home tab must never inherit an old screenshot.
                         expectedUrl != Urls.DEFAULT_HOME
                     }
-                    if (ok) bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath)
+                    // v1.9.22: 16-bit — half the memory; a card-sized preview shows no difference
+                    if (ok) bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath,
+                        android.graphics.BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
                 }
             } catch (_: Exception) {}
             val result = bmp
-            main.post { cb(result) }
+            main.post {
+                // v1.9.20: keep the decoded preview — every switcher rebuild (closing a
+                // tab rebuilds the grid) showed placeholders, then the images: flicker
+                if (result != null && tab.thumbnail == null && !tab.incognito) tab.thumbnail = result
+                cb(result)
+            }
+        }
+    }
+
+    /** v1.9.22: decodes the saved previews of the session ahead of time (after the
+     *  start has settled), so the first opening of the tab switcher shows every
+     *  card with its picture at once instead of filling them in one by one. */
+    fun prewarmThumbnails() {
+        for (t in tabs.toList()) {
+            if (t.thumbnail == null && !t.isHome && !t.incognito) loadPersistedThumbnail(t) { }
         }
     }
 
@@ -438,7 +658,7 @@ class TabManager(private val context: Context) {
         val liveIds = tabs.map { it.id }.toHashSet()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try { dir.listFiles()?.forEach { f ->
-                val n = f.name.removeSuffix(".png").toLongOrNull()
+                val n = f.name.substringBefore('.').toLongOrNull()
                 if (n == null || n !in liveIds) f.delete()
             } } catch (_: Exception) {}
         }
@@ -446,27 +666,64 @@ class TabManager(private val context: Context) {
 
     fun effectiveAppearance(tab: Tab): Int = if (tab.appearance >= 0) tab.appearance else Prefs.pageAppearance
 
+    /** v1.9.22: called for every finished main-frame load of [view]. */
+    fun onPageFinished(view: WebView) {
+        val tab = tabs.firstOrNull { it.webView === view } ?: return
+        if (tab.cacheFirst) {
+            tab.cacheFirst = false
+            view.settings.cacheMode = WebSettings.LOAD_DEFAULT
+        }
+    }
+
+    /** Can [tab] give its WebView back right now? Never the page on screen, a
+     *  pinned tab, the floating player or a tab that is playing media. */
+    private fun canSleep(tab: Tab): Boolean =
+        tab.webView != null && tab !== current && !tab.pinned &&
+            tab !== evictProtected && !tab.mediaPlaying
+
+    /**
+     * Free [tab]'s WebView and keep everything needed to bring it back as it
+     * was: preview, scroll offset and the WebView state (back/forward list).
+     * Selecting it again goes through [ensureWebView], which restores the
+     * state. This is the one way a tab gives its memory back: LRU overflow,
+     * idle sleep, system memory pressure and a dead renderer all use it.
+     */
+    fun sleep(tab: Tab) {
+        val wv = tab.webView ?: return
+        tab.scrollY = wv.scrollY
+        captureThumbnail(tab)
+        persistThumbnail(tab)   // v1.4.2 FIX 4: preview survives eviction
+        // v1.4.2 FIX 5: snapshot WebView state BEFORE destroying it — selecting the
+        // tab again restores the session (history kept).
+        try {
+            val b = Bundle()
+            wv.saveState(b)
+            if (!b.isEmpty) tab.savedState = b
+        } catch (_: Exception) {}
+        tab.needsInitialLoad = true   // backup path if restoreState fails
+        tab.mediaPlaying = false
+        destroy(tab)
+    }
+
+    /** v1.9.22: tabs not used for [idleMs] give their memory back. */
+    fun sleepIdle(idleMs: Long): Int {
+        val now = System.currentTimeMillis()
+        val victims = tabs.filter { canSleep(it) && now - it.lastUsed >= idleMs }
+        victims.forEach { sleep(it) }
+        return victims.size
+    }
+
+    /** v1.9.22: the system is short of memory: every tab that may sleep does. */
+    fun sleepAllBackground(): Int {
+        val victims = tabs.filter { canSleep(it) }
+        victims.forEach { sleep(it) }
+        return victims.size
+    }
+
     private fun evictLRU() {
         val live = tabs.filter { it.webView != null }.sortedByDescending { it.lastUsed }
-        if (live.size <= MAX_LIVE) return
-        for (victim in live.drop(MAX_LIVE)) {
-            if (victim === current) continue
-            if (victim.pinned) continue   // v1.7.7: pinned tabs stay alive
-            if (victim === evictProtected) continue   // v1.7.17: floating player stays alive
-            val wv = victim.webView ?: continue
-            victim.scrollY = wv.scrollY
-            captureThumbnail(victim)
-            persistThumbnail(victim)   // v1.4.2 FIX 4: preview survives eviction
-            // v1.4.2 FIX 5: snapshot WebView state BEFORE destroying it — selecting the
-            // tab again restores the session (no reload, history kept).
-            try {
-                val b = Bundle()
-                wv.saveState(b)
-                if (!b.isEmpty) victim.savedState = b
-            } catch (_: Exception) {}
-            victim.needsInitialLoad = true   // backup path if restoreState fails
-            destroy(victim)
-        }
+        if (live.size <= maxLive) return
+        for (victim in live.drop(maxLive)) if (canSleep(victim)) sleep(victim)
     }
 
     private fun destroy(tab: Tab) {
@@ -483,6 +740,7 @@ class TabManager(private val context: Context) {
     }
 
     fun destroyAll() {
+        MediaControls.clear()
         tabs.toList().forEach {
             deleteThumbnail(it)
             destroy(it)
@@ -534,11 +792,20 @@ class TabManager(private val context: Context) {
             for (t in tabs) {
                 arr.put(JSONObject().apply {
                     put("id", t.id)   // v1.4.2 FIX 4: stable ids → persisted thumbnails match after restart
+                    // v1.9.23 (user: «нажал домой, закрыл браузер — открывается
+                    // гугл, а не домашняя»): the tab is saved as what it SHOWS; the
+                    // page under the home screen goes in its own field, for the
+                    // «Продолжить» card only
                     put("url", t.pageUrlSnapshot.ifEmpty { t.startUrl })
+                    t.pageUnderHome?.let { put("under", it) }
+                    put("lu", t.lastUsed)   // v1.9.23: «Продолжить» = the most recent tab, also after a restart
                     put("incognito", t.incognito)
                     put("desktop", t.desktop)
                     if (t.group.isNotEmpty()) put("g", t.group)   // v1.7.6: tab groups
                     if (t.pinned) put("p", true)   // v1.7.7: pinned tabs
+                    // position memory: where the user stopped reading (live WebView first, else last known)
+                    val sy = try { t.webView?.scrollY ?: t.scrollY } catch (_: Exception) { t.scrollY }
+                    if (sy > 0) put("sy", sy)
                 })
             }
             val root = JSONObject().apply {
@@ -560,6 +827,7 @@ class TabManager(private val context: Context) {
                 }
             }
             val json = root.toString()
+            android.util.Log.i("ZSession", "save tabs=${tabs.size} cur=${current?.id} urls=" + tabs.joinToString { it.pageUrlSnapshot.ifEmpty { it.startUrl }.take(40) })
             Prefs.setSaveTabs(json)   // legacy copy (DataStore) kept for downgrade safety
             try {
                 val f = sessionFile()
@@ -575,8 +843,10 @@ class TabManager(private val context: Context) {
     /** v1.7.7: whether the switcher overlay was on screen when the session was saved. */
     var restoreSwitcherOpen: Boolean = false
 
-    fun restoreSession(): List<Tab> {
-        if (!Prefs.restoreTabs) return emptyList()
+    /** [force]: restore even when «restore tabs» is off (crash recovery). */
+    fun restoreSession(force: Boolean = false): List<Tab> {
+        android.util.Log.i("ZSession", "restore flag=${Prefs.restoreTabs} file=${sessionFile().exists()} len=${try { sessionFile().length() } catch (_: Exception) { -1 }}")
+        if (!Prefs.restoreTabs && !force) return emptyList()
         var json = ""
         try {
             val f = sessionFile()
@@ -589,7 +859,9 @@ class TabManager(private val context: Context) {
                 JSONArray(json) to null
             } else {
                 val r = JSONObject(json)
-                JSONArray(r.optJSONArray("tabs") ?: return emptyList()) to r
+                // FIX: JSONArray(JSONArray) throws "Not a primitive array" on new
+                // Android → every restore failed and all tabs were lost.
+                (r.optJSONArray("tabs") ?: return emptyList()) to r
             }
             val restored = mutableListOf<Tab>()
             for (i in 0 until arr.length()) {
@@ -598,6 +870,10 @@ class TabManager(private val context: Context) {
                 t.desktop = o.optBoolean("desktop", Prefs.desktopDefault)
                 t.group = o.optString("g", "")   // v1.7.6: tab groups survive restarts
                 t.pinned = o.optBoolean("p", false)   // v1.7.7: pinned tabs survive restarts
+                t.scrollY = o.optInt("sy", 0)
+                t.pendingScrollRestore = t.scrollY > 0
+                t.lastUsed = o.optLong("lu", t.lastUsed)
+                t.savedUnder = o.optString("under").takeIf { it.startsWith("http") }
                 restored.add(t)
             }
             if (root != null) {
@@ -618,7 +894,8 @@ class TabManager(private val context: Context) {
                     }
                 }
             }
+            android.util.Log.i("ZSession", "restored ${restored.size} cur=$restoreCurrentId")
             restored
-        } catch (_: Exception) { emptyList() }
+        } catch (e: Exception) { android.util.Log.w("ZSession", "restore failed", e); emptyList() }
     }
 }

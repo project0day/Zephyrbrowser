@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.8.2: real numbers on a download, not just a moving bar -->
+    <string name="dl_progress_fmt">%1$s / %2$s · %3$d%%</string>
+    <string name="dl_progress_unknown_fmt">%1$s descargados</string>
+    <string name="dl_cancel">Cancelar descarga</string>
+    <string name="dl_cancelled">Descarga cancelada</string>
+    <string name="ai_act_run_js">Ejecutar un script en la página</string>
+    <string name="bk_password_required">Las contraseñas y las tarjetas solo se incluyen si estableces una contraseña de archivo; la copia se cifra entonces con AES-256. Si dejas el campo vacío, se exporta todo lo demás igualmente.</string>
+</resources>

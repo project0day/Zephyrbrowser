@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_tab_overview">Resumen</string>
+    <string name="fo_search">Buscar en todo el almacenamiento</string>
+    <string name="fo_storage_title">Almacenamiento interno</string>
+    <string name="fo_storage_used_fmt">%1$s de %2$s usados</string>
+    <string name="fo_storage_free_fmt">%1$s libres</string>
+    <string name="fo_categories">Categorías</string>
+    <string name="fo_recent">Recientes</string>
+    <string name="fo_all">Todo</string>
+    <string name="fo_count_fmt">%1$d · %2$s</string>
+    <string name="fo_trash_sub_fmt">Archivos: %1$d · se guardan 30 días</string>
+    <string name="fo_sched">Programador de descargas</string>
+    <string name="fo_sched_sub">Solo Wi‑Fi, de noche</string>
+    <string name="fo_cat_downloads">Descargas</string>
+    <string name="fo_cat_photos">Fotos</string>
+    <string name="fo_cat_videos">Vídeos</string>
+    <string name="fo_cat_music">Música</string>
+    <string name="fo_cat_docs">Documentos</string>
+    <string name="fo_cat_apk">APK</string>
+    <string name="set_files_overview">Pestaña «Resumen» en Archivos</string>
+    <string name="set_files_overview_sum">Almacenamiento, categorías y archivos recientes en la primera pantalla</string>
+</resources>

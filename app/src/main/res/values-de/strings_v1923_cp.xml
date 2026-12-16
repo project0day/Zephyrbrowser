@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cp_was">Vorher</string>
+    <string name="cp_palette">Palette</string>
+    <string name="cp_spectrum">Spektrum</string>
+    <string name="cp_recent">Zuletzt</string>
+    <string name="cp_default">Standard</string>
+    <string name="cp_hex">HEX-Code</string>
+    <string name="cp_hex_bad">6 Zeichen eingeben, z. B. 1A73E8</string>
+    <string name="cp_apply">Übernehmen</string>
+    <string name="set_color_sheet">Neue Farbauswahl</string>
+    <string name="set_color_sheet_sum">Palette, Spektrum und HEX-Code in einem Fenster — Farbe antippen oder Code eingeben</string>
+    <string name="set_adblock_v2">Neuer Werbeblocker-Bildschirm</string>
+    <string name="set_adblock_v2_sum">Neu gestaltete Seite „Werbeblocker“ mit Statistik und Schnelleinstellungen</string>
+    <string name="ab2_today">heute blockiert</string>
+    <string name="ab2_total">gesamt</string>
+    <string name="ab2_trackers">Tracker</string>
+    <string name="ab2_rules">Regeln</string>
+    <string name="ab2_chip_on">Aktiv</string>
+    <string name="ab2_chip_off">Aus</string>
+    <string name="ab2_power_off">Blockierung ausschalten</string>
+    <string name="ab2_protection">Schutz</string>
+    <string name="ab2_youtube_sum">Überspringt Videowerbung und blendet Banner im Player aus</string>
+    <string name="ab2_add_site">Website hinzufügen</string>
+    <string name="ab2_site_removed">%s aus den Ausnahmen entfernt</string>
+    <string name="ab2_undo">Rückgängig</string>
+    <string name="ab2_site_bad">Domain eingeben, z. B. example.com</string>
+    <string name="ab2_lists_summary">%1$d von %2$d aktiv · %3$s Regeln</string>
+    <string name="ab2_update_all">Alle aktualisieren</string>
+    <string name="ab2_cat_privacy">Tracker</string>
+    <string name="ab2_cat_ads">Werbung</string>
+    <string name="ab2_loading">Wird geladen…</string>
+    <string name="ab2_not_loaded">nicht geladen</string>
+    <string name="ab2_from_url">Per Link</string>
+    <string name="ab2_from_file">Aus Datei</string>
+    <string name="ab2_updated_all">%1$d Listen aktualisiert · %2$d Regeln</string>
+    <string name="ab2_url_bad">Der Link muss mit http beginnen</string>
+</resources>

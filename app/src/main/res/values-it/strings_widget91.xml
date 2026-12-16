@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.91: second widget (tasks) and the wider colour set. -->
+<resources>
+    <string name="tw_widget_label">Attività di Zephyr</string>
+    <string name="tw_widget_desc">Cosa c\'è da fare, sulla schermata Home. Tocca per aprire l\'elenco o il più per aggiungerne una.</string>
+    <string name="tw_title">Attività</string>
+    <string name="tw_add">Aggiungi un\'attività</string>
+    <string name="tw_empty">Niente in programma: tocca + per aggiungerne una</string>
+    <string name="tw_more_fmt">e altre %1$d</string>
+    <string name="tw_sample1">09:30 · Chiama il cliente</string>
+    <string name="tw_sample2">Domani · Invia il preventivo</string>
+
+    <string name="wg_theme_ocean">Oceano</string>
+    <string name="wg_theme_teal">Verde petrolio</string>
+    <string name="wg_theme_green">Verde</string>
+    <string name="wg_theme_plum">Prugna</string>
+    <string name="wg_theme_rose">Rosa</string>
+    <string name="wg_theme_amber">Ambra</string>
+    <string name="wg_theme_graphite">Grafite</string>
+    <string name="wg_theme_sand">Sabbia</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.zephyr.browser.ai
 
+import com.zephyr.browser.ui.ThemeCrossfade
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -21,7 +22,7 @@ import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
@@ -122,6 +123,32 @@ object AiAssistantSheet {
             }
         } catch (_: Throwable) {}
     }
+
+    /**
+     * v1.9.23: the window is about to be rebuilt (a theme applied from a card) —
+     * close the chat quietly; MainActivity opens it again afterwards. No
+     * floating bubble: it would belong to the window that is going away.
+     */
+    fun closeForRecreate() {
+        val d = openDialog ?: return
+        try {
+            if (d.isShowing) {
+                closingForRecreate = true
+                // no slide-down: the crossfade picture already shows this window
+                d.window?.setWindowAnimations(0)
+                d.dismiss()
+            }
+        } catch (_: Throwable) {
+        } finally {
+            closingForRecreate = false
+        }
+    }
+
+    /** True while [closeForRecreate] dismisses the window: no bubble for a window going away. */
+    private var closingForRecreate = false
+
+    /** The open chat window, for a screen capture before the activity is rebuilt. */
+    fun openWindow(): android.view.Window? = openDialog?.takeIf { it.isShowing }?.window
 
     /** Text waiting to be sent (or pre-filled) the next time the chat opens. */
     @Volatile
@@ -505,6 +532,184 @@ object AiAssistantSheet {
         }
 
 
+        /**
+         * v1.9.23: the theme / home background the assistant designed — a mini
+         * browser preview in its colours, the swatches, and «Применить» /
+         * «Отмена». The state is stored, so a reopened chat shows the outcome.
+         */
+        fun attachStyleCards(into: LinearLayout, text: String) {
+            for (id in AiStyleProposals.idsIn(text)) {
+                val p0 = AiStyleProposals.get(ctx, id) ?: continue
+                val theme = AiStyleProposals.theme(ctx, p0)
+                val tp = com.zephyr.browser.ThemePalette
+                val bg = theme?.background ?: tp.color(ctx, R.attr.zBackground, Color.WHITE)
+                val bar = theme?.toolbar ?: tp.color(ctx, R.attr.zToolbar, Color.WHITE)
+                val field = theme?.field ?: tp.color(ctx, R.attr.zOmniboxFill, Color.LTGRAY)
+                val accent = theme?.accent ?: ACCENT
+                val card = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(18).toFloat()
+                        setColor(AiUi.withAlpha(onVariant, 0x14))
+                    }
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(10) }
+                }
+                // ---- mini browser: toolbar with the address field, then the home screen ----
+                val homeBg: android.graphics.drawable.Drawable = when {
+                    p0.hasHome && p0.homeTo != 0 -> GradientDrawable(
+                        com.zephyr.browser.ui.HomeBackground.DIRECTIONS[p0.homeDir.coerceIn(0, 3)],
+                        intArrayOf(p0.homeFrom, p0.homeTo))
+                    p0.hasHome -> GradientDrawable().apply { setColor(p0.homeFrom) }
+                    else -> GradientDrawable().apply { setColor(bg) }
+                }
+                val homeColor = if (p0.hasHome) p0.homeFrom else bg
+                val mock = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    clipToOutline = true
+                    background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(bg) }
+                }
+                mock.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setBackgroundColor(bar)
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    addView(LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(10), 0, dp(10), 0)
+                        background = GradientDrawable().apply { cornerRadius = dp(13).toFloat(); setColor(field) }
+                        addView(View(ctx).apply {
+                            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(accent) }
+                        }, LinearLayout.LayoutParams(dp(8), dp(8)))
+                        addView(View(ctx).apply {
+                            background = GradientDrawable().apply {
+                                cornerRadius = dp(3).toFloat(); setColor(tp.onColor(field, 0.35f))
+                            }
+                        }, LinearLayout.LayoutParams(0, dp(6), 1f).apply { marginStart = dp(8); marginEnd = dp(30) })
+                    }, LinearLayout.LayoutParams(0, dp(26), 1f))
+                    addView(View(ctx).apply {
+                        background = GradientDrawable().apply {
+                            cornerRadius = dp(5).toFloat(); setStroke(dp(2), tp.onColor(bar, 0.55f))
+                        }
+                    }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(10) })
+                })
+                mock.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    background = homeBg
+                    setPadding(dp(14), dp(16), dp(14), dp(14))
+                    // the home search pill and two shortcut tiles
+                    addView(View(ctx).apply {
+                        background = GradientDrawable().apply {
+                            cornerRadius = dp(14).toFloat(); setColor(tp.shade(homeColor, 0.12f))
+                        }
+                    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(28)))
+                    addView(LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        setPadding(0, dp(10), 0, 0)
+                        for (i in 0 until 4) addView(View(ctx).apply {
+                            background = GradientDrawable().apply {
+                                cornerRadius = dp(10).toFloat()
+                                setColor(if (i == 0) accent else tp.shade(homeColor, 0.10f))
+                            }
+                        }, LinearLayout.LayoutParams(0, dp(34), 1f).apply { if (i > 0) marginStart = dp(8) })
+                    })
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(104)))
+                card.addView(mock)
+
+                // ---- name, what it changes, swatches ----
+                val kinds = listOfNotNull(
+                    if (p0.hasTheme) ctx.getString(R.string.ai_style_theme) else null,
+                    if (p0.hasHome) ctx.getString(R.string.ai_style_home) else null).joinToString(" · ")
+                card.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(4), dp(10), dp(4), dp(2))
+                    addView(LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(TextView(ctx).apply {
+                            this.text = p0.name
+                            textSize = 15f
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            maxLines = 1
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            setTextColor(onSurface)
+                        })
+                        addView(TextView(ctx).apply {
+                            this.text = kinds
+                            textSize = 12f
+                            setTextColor(onVariant)
+                        })
+                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    val swatches = buildList {
+                        if (theme != null) { add(theme.background); add(theme.toolbar); add(theme.accent) }
+                        if (p0.hasHome) { add(p0.homeFrom); if (p0.homeTo != 0) add(p0.homeTo) }
+                    }
+                    for ((i, c) in swatches.withIndex()) addView(View(ctx).apply {
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL; setColor(c)
+                            setStroke(dp(2), AiUi.withAlpha(onVariant, 0x30))
+                        }
+                    }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { if (i > 0) marginStart = -dp(5) })
+                })
+
+                // ---- actions / outcome ----
+                val actions = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(10), 0, 0)
+                }
+                card.addView(actions)
+                fun showOutcome(state: Int) {
+                    actions.removeAllViews()
+                    actions.addView(TextView(ctx).apply {
+                        this.text = ctx.getString(
+                            if (state == AiStyleProposals.APPLIED) R.string.ai_style_applied else R.string.ai_style_dismissed)
+                        textSize = 13f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        setTextColor(if (state == AiStyleProposals.APPLIED) ACCENT else onVariant)
+                        if (state == AiStyleProposals.APPLIED) {
+                            compoundDrawablePadding = dp(6)
+                            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_check, 0, 0, 0)
+                            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(ACCENT)
+                        }
+                        setPadding(dp(4), dp(4), 0, dp(2))
+                    })
+                }
+                fun pill(textRes: Int, filled: Boolean, click: () -> Unit) = TextView(ctx).apply {
+                    setText(textRes)
+                    textSize = 14f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setTextColor(if (filled) Color.WHITE else onSurface)
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(14).toFloat()
+                        setColor(if (filled) ACCENT else AiUi.withAlpha(onVariant, 0x1E))
+                    }
+                    foreground = AiUi.ripple(ctx, borderless = false)
+                    isClickable = true
+                    setOnClickListener { click() }
+                }
+                if (p0.state != AiStyleProposals.PENDING) showOutcome(p0.state)
+                else {
+                    actions.addView(pill(R.string.cancel, false) {
+                        AiStyleProposals.get(ctx, id)?.let { AiStyleProposals.dismiss(ctx, it) }
+                        showOutcome(AiStyleProposals.DISMISSED)
+                    }, LinearLayout.LayoutParams(0, dp(42), 1f))
+                    actions.addView(pill(R.string.ai_style_apply, true) {
+                        val p = AiStyleProposals.get(ctx, id) ?: return@pill
+                        val themeChanged = AiStyleProposals.apply(ctx, p)
+                        showOutcome(AiStyleProposals.APPLIED)
+                        activity.applyStyleFromAi(themeChanged)
+                    }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginStart = dp(8) })
+                }
+                into.addView(card)
+            }
+        }
+
         /** Zephyr's own "being generated" block — a travelling wave of dots. */
         fun mediaPlaceholder(): Pair<View, TextView> {
             val caption = TextView(ctx).apply {
@@ -759,12 +964,19 @@ object AiAssistantSheet {
                 ).apply { bottomMargin = dp(10) }
             }
 
-            val maxW = (ctx.resources.displayMetrics.widthPixels * 0.84f).toInt()
+            // v1.9.23 (user: «убрать пузыри»): an answer is text on the panel,
+            // full width, like a document; only what the USER wrote stays a
+            // bubble, so the two voices are still told apart at a glance.
+            // Errors keep their tinted card — they must stand out.
+            val flat = !isUser && !m.error && Prefs.aiFlatAnswers
+            val maxW = if (flat) Int.MAX_VALUE
+                       else (ctx.resources.displayMetrics.widthPixels * 0.84f).toInt()
 
             val bubble = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), dp(11), dp(14), dp(11))
-                background = GradientDrawable().apply {
+                if (flat) setPadding(dp(4), dp(2), dp(4), dp(2))
+                else setPadding(dp(14), dp(11), dp(14), dp(11))
+                if (!flat) background = GradientDrawable().apply {
                     val r = dp(18).toFloat()
                     val small = dp(6).toFloat()
                     cornerRadii = if (isUser)
@@ -781,7 +993,8 @@ object AiAssistantSheet {
                     }
                 }
                 layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                    if (flat) LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             }
 
@@ -805,8 +1018,8 @@ object AiAssistantSheet {
                     // v1.9.7: the URLs that are about to become bubbles never
                     // appear in the prose — see stripMediaUrls
                     val bodyForDisplay =
-                        if (isUser || m.error) m.text
-                        else stripMediaUrls(m.text, mediaCandidates(m.text))
+                        if (isUser || m.error) AiStyleProposals.strip(m.text)
+                        else stripMediaUrls(AiStyleProposals.strip(m.text), mediaCandidates(m.text))
                     tv.text = AiMarkdown.render(
                         bodyForDisplay, onSurface, onVariant, ACCENT, codeBg,
                         onLink = { openLink(it) },
@@ -820,6 +1033,7 @@ object AiAssistantSheet {
                 if (!isUser && !m.error) {
                     attachAnswerMedia(bubble, m.text, m.error)
                     attachFileCards(bubble, m.text)
+                    attachStyleCards(bubble, m.text)
                 }
             }
 
@@ -830,8 +1044,8 @@ object AiAssistantSheet {
             // What leaves the app is what the user can see.
             val shareText = {
                 AiMarkdown.stripMarkdown(
-                    if (isUser || m.error) m.text
-                    else stripMediaUrls(m.text, mediaCandidates(m.text))
+                    if (isUser || m.error) AiStyleProposals.strip(m.text)
+                    else stripMediaUrls(AiStyleProposals.strip(m.text), mediaCandidates(m.text))
                 )
             }
             fun copyAll() {
@@ -862,10 +1076,11 @@ object AiAssistantSheet {
             bubble.isLongClickable = true
             bubble.setOnLongClickListener {
                 val menu = PopupMenu(ctx, it)
-                menu.menu.add(0, 1, 0, ctx.getString(R.string.ai_copy))
-                menu.menu.add(0, 2, 1, ctx.getString(R.string.ai_select_text))
-                menu.menu.add(0, 3, 2, ctx.getString(R.string.ai_share))
-                if (!isUser) menu.menu.add(0, 4, 3, ctx.getString(R.string.ai_retry))
+                menu.menu.add(0, 1, 0, ctx.getString(R.string.ai_copy)).setIcon(R.drawable.ic_copy)
+                menu.menu.add(0, 2, 1, ctx.getString(R.string.ai_select_text)).setIcon(R.drawable.ic_text_file)
+                menu.menu.add(0, 3, 2, ctx.getString(R.string.ai_share)).setIcon(R.drawable.ic_share)
+                if (!isUser) menu.menu.add(0, 4, 3, ctx.getString(R.string.ai_retry)).setIcon(R.drawable.ic_reload)
+                AiUi.withIcons(ctx, menu)
                 menu.setOnMenuItemClickListener { item ->
                     when (item.itemId) {
                         1 -> copyAll(); 2 -> selectText(); 3 -> shareAll(); 4 -> retryHook?.invoke()
@@ -1407,17 +1622,9 @@ object AiAssistantSheet {
                 .setIcon(R.drawable.ic_image)
             menu.menu.add(0, 3, 2, ctx.getString(R.string.ai_attach_doc))
                 .setIcon(R.drawable.ic_file)
-            if (android.os.Build.VERSION.SDK_INT >= 29) {
-                try { menu.setForceShowIcon(true) } catch (_: Throwable) {}
-            }
-            // v1.7.79 (user: «иконки чёрные, а названия белые»). A PopupMenu
-            // tints its TEXT from the theme but leaves the icon's own colour
-            // alone — which is black here, and invisible on a dark menu. Each
-            // icon is tinted to match the label it sits beside.
-            val menuTint = AiUi.onSurface(ctx)
-            for (i in 0 until menu.menu.size()) {
-                menu.menu.getItem(i).icon?.mutate()?.setTint(menuTint)
-            }
+            // v1.7.79 (user: «иконки чёрные, а названия белые»): a PopupMenu
+            // leaves an icon's own colour alone — withIcons tints it like its label
+            AiUi.withIcons(ctx, menu)
             menu.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> activity.openAiCamera()
@@ -1432,7 +1639,7 @@ object AiAssistantSheet {
         // ── send pipeline ─────────────────────────────────────────────────────
 
         fun notConfigured() {
-            MaterialAlertDialogBuilder(ctx)
+            ZDialogBuilder(ctx)
                 .setTitle(R.string.ai_no_key_title)
                 .setMessage(R.string.ai_no_key_msg)
                 .setPositiveButton(R.string.ai_add_model) { _, _ ->
@@ -1445,6 +1652,35 @@ object AiAssistantSheet {
         /** The bubble currently being streamed into, and its text view. */
         var liveView: View? = null
         var liveText: TextView? = null
+
+        /** v1.9.23: paces the streamed text into [liveText] (Prefs.aiTypewriter). */
+        var writer: AiTypewriter? = null
+
+        /** Paint the streamed text as it is to be seen right now. */
+        fun paintLive(styled: CharSequence, plain: String) {
+            liveView?.visibility = if (plain.isBlank()) View.GONE else View.VISIBLE
+            liveText?.text = styled
+        }
+
+        /**
+         * Put the finished answer where its streaming placeholder was — in
+         * place, not at the end: by the time a paced reveal has caught up, a
+         * queued question may already have been sent after it.
+         */
+        fun replaceLive(old: View?, msg: AiMessage) {
+            val idx = old?.let { messagesContainer.indexOfChild(it) } ?: -1
+            if (idx < 0) { appendMessage(msg, false); return }
+            messagesContainer.removeViewAt(idx)
+            lastDayStamp = dayKey(msg.at)
+            messagesContainer.addView(renderMessage(msg, false), idx)
+        }
+
+        /** Forget the placeholder; the caller decides what replaces it. */
+        fun dropLive() {
+            writer?.cancel(); writer = null
+            liveView?.let { messagesContainer.removeView(it) }
+            liveView = null; liveText = null
+        }
 
         val ticker = object : Runnable {
             override fun run() {
@@ -1484,12 +1720,18 @@ object AiAssistantSheet {
         }
 
         /** Make the streaming placeholder exist and show [text] in it. */
-        fun ensureLiveBubble(text: String) {
+        fun ensureLiveBubble(text: String, instant: Boolean = false) {
             if (liveView == null) {
                 val holder = renderMessage(AiMessage("assistant", ""), false)
                 liveView = holder
                 liveText = holder.findViewWithTag<TextView>("body")
                 messagesContainer.addView(holder)
+                writer = if (Prefs.aiTypewriter) AiTypewriter(onSurface) { styled, plain ->
+                    val wasGone = liveView?.visibility != View.VISIBLE
+                    paintLive(styled, plain)
+                    // follow the text as it grows, not only when a chunk lands
+                    if (wasGone || styled.isNotEmpty()) scrollToEnd()
+                } else null
             }
             // v1.9.12 (user: «когда ищет, в бабле появляются пустые строки и
             // бабл спускается вниз, как будто что-то пишется, а там пусто»).
@@ -1500,8 +1742,13 @@ object AiAssistantSheet {
             // whitespace has nothing to show while streaming; the finished
             // message is rendered separately and keeps its own formatting.
             val shown = text.trimEnd()
-            liveView?.visibility = if (shown.isBlank()) View.GONE else View.VISIBLE
-            liveText?.text = shown
+            val w = writer
+            when {
+                w == null -> paintLive(shown, shown)
+                // re-opened mid-answer: what was already streamed is shown as is
+                instant -> w.snap(shown)
+                else -> w.update(shown)
+            }
         }
 
         /**
@@ -1530,14 +1777,19 @@ object AiAssistantSheet {
 
                 override fun finished(msg: AiMessage, visible: Boolean) {
                     clearBusyUi()
-                    liveView?.let { messagesContainer.removeView(it) }
-                    liveView = null; liveText = null
-                    if (visible) {
-                        appendMessage(msg, false)
+                    if (!visible) { dropLive(); return }
+                    // the placeholder is handed over: a new request may start
+                    // its own while this one is still typing out its tail
+                    val old = liveView
+                    val w = writer
+                    liveView = null; liveText = null; writer = null
+                    val settle = {
+                        replaceLive(old, msg)
                         refreshHeader()
                         scrollToEnd()
                         reclaimInput()
                     }
+                    if (w != null && w.pending && old != null) w.finish { settle() } else settle()
                 }
             }
             // paint the current state immediately
@@ -1551,7 +1803,7 @@ object AiAssistantSheet {
                 reasoningToggle.visibility = View.VISIBLE
                 reasoningBody.text = l.reason.takeLast(1200)
             }
-            if (l.answer.isNotEmpty()) ensureLiveBubble(l.answer.toString())
+            if (l.answer.isNotEmpty()) ensureLiveBubble(l.answer.toString(), instant = true)
         }
 
         fun runRequest() {
@@ -1564,6 +1816,7 @@ object AiAssistantSheet {
             live = l
             val generation = ++requestGeneration
             l.generation = generation
+            AiStyleProposals.beginTurn()
 
             reasoningToggle.visibility = View.GONE
             reasoningBody.visibility = View.GONE
@@ -1629,7 +1882,8 @@ object AiAssistantSheet {
                                         target.messages.removeAt(target.messages.size - 1)
                                     }
                                     target.messages[idx] = prev.copy(
-                                        text = prev.text.trimEnd() + " " + result.text.trimStart(),
+                                        text = AiStyleProposals.attachMarkers(
+                                            prev.text.trimEnd() + " " + result.text.trimStart()),
                                         truncated = result.truncated,
                                         tokens = prev.tokens + (result.usage?.total ?: 0)
                                     )
@@ -1649,22 +1903,23 @@ object AiAssistantSheet {
                                         if (live === l) live = null
                                         if (ui != null && generation == requestGeneration) {
                                             clearBusyUi()
-                                            liveView?.let { messagesContainer.removeView(it) }
-                                            liveView = null; liveText = null
+                                            dropLive()
                                             loadChat(target)
                                             reclaimInput()
                                         }
                                         // a merged continuation is still a
                                         // finished answer — announce it too
                                         if (!com.zephyr.browser.MainActivity.onScreen) {
-                                            AiReplyNotice.post(ctx, plainAnswerText(result.text))
+                                            AiReplyNotice.post(ctx, plainAnswerText(AiStyleProposals.strip(result.text)))
                                         }
                                     }
                                     return
                                 }
                             }
+                            // v1.9.23: a theme / background the assistant designed
+                            // becomes a card under this answer
                             val msg = AiMessage(
-                                "assistant", result.text, error = !result.ok,
+                                "assistant", AiStyleProposals.attachMarkers(result.text), error = !result.ok,
                                 tokens = result.usage?.total ?: 0,
                                 elapsedMs = System.currentTimeMillis() - l.startedAt,
                                 via = result.via,
@@ -1691,7 +1946,7 @@ object AiAssistantSheet {
                                 // seen by anyone. Both branches fall through to
                                 // the same check.
                                 if (result.ok && !com.zephyr.browser.MainActivity.onScreen) {
-                                    AiReplyNotice.post(ctx, plainAnswerText(result.text))
+                                    AiReplyNotice.post(ctx, plainAnswerText(AiStyleProposals.strip(result.text)))
                                 }
                                 // v1.7.99: anything still queued was typed too
                                 // late for this answer — the loop had already
@@ -1725,8 +1980,7 @@ object AiAssistantSheet {
             clearBusyUi()
             // keep whatever was streamed so far instead of losing it
             val partial = l?.answer?.toString()?.trim().orEmpty()
-            liveView?.let { messagesContainer.removeView(it) }
-            liveView = null; liveText = null
+            dropLive()
             if (partial.isNotEmpty()) {
                 val msg = AiMessage("assistant", partial, elapsedMs = System.currentTimeMillis() - (l?.startedAt ?: 0L))
                 chat.messages.add(msg)
@@ -1871,14 +2125,15 @@ object AiAssistantSheet {
         })
         header.addView(headerBtn(R.drawable.ic_more_vert, R.string.settings) { v ->
             val menu = PopupMenu(ctx, v)
-            menu.menu.add(0, 1, 0, ctx.getString(R.string.ai_choose_model))
-            menu.menu.add(0, 8, 1, ctx.getString(R.string.think_title))
-            menu.menu.add(0, 6, 2, ctx.getString(R.string.preset_title))
-            menu.menu.add(0, 7, 2, ctx.getString(R.string.ai_actions))
-            menu.menu.add(0, 2, 3, ctx.getString(R.string.ai_chats))
-            menu.menu.add(0, 3, 2, ctx.getString(R.string.ai_delete_chat))
-            menu.menu.add(0, 4, 3, ctx.getString(R.string.set_ai_assistant))
-            menu.menu.add(0, 5, 4, ctx.getString(R.string.close))
+            menu.menu.add(0, 1, 0, ctx.getString(R.string.ai_choose_model)).setIcon(R.drawable.ic_ai)
+            menu.menu.add(0, 8, 1, ctx.getString(R.string.think_title)).setIcon(R.drawable.ic_tune)
+            menu.menu.add(0, 6, 2, ctx.getString(R.string.preset_title)).setIcon(R.drawable.ic_script)
+            menu.menu.add(0, 7, 2, ctx.getString(R.string.ai_actions)).setIcon(R.drawable.ic_history)
+            menu.menu.add(0, 2, 3, ctx.getString(R.string.ai_chats)).setIcon(R.drawable.ic_list)
+            menu.menu.add(0, 3, 2, ctx.getString(R.string.ai_delete_chat)).setIcon(R.drawable.ic_delete)
+            menu.menu.add(0, 4, 3, ctx.getString(R.string.set_ai_assistant)).setIcon(R.drawable.ic_settings)
+            menu.menu.add(0, 5, 4, ctx.getString(R.string.close)).setIcon(R.drawable.ic_close)
+            AiUi.withIcons(ctx, menu)
             menu.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> AiModelsSheet.show(ctx) { refreshHeader() }
@@ -2014,12 +2269,19 @@ object AiAssistantSheet {
             if (openDialog === dialog) openDialog = null
             // detach the views, but let the request itself keep running
             live?.onUi = null
+            writer?.cancel()
             // a request in flight keeps running — the answer lands on the bubble
-            if (minimize && chat.messages.isNotEmpty()) AiFloatingBubble.show(activity, unread)
+            if (closingForRecreate) Unit
+            else if (minimize && chat.messages.isNotEmpty()) AiFloatingBubble.show(activity, unread)
             else if (busy) AiFloatingBubble.show(activity, unread)
         }
         dialog.setOnCancelListener { minimize = true }   // back button = minimize
+        // v1.9.23: reopened right after a theme was applied — no slide-up; the
+        // previous screen dissolves into this one instead (ThemeCrossfade)
+        val crossfade = ThemeCrossfade.active
+        if (crossfade) dialog.window?.setWindowAnimations(0)
         dialog.show()
+        if (crossfade) ThemeCrossfade.reveal(dialog.window, owner = false)
 
         // v1.7.77: photos from the camera, waiting for their question
         if (seededAttachOnly) {
@@ -2232,10 +2494,11 @@ object AiAssistantSheet {
     private fun pathMenu(activity: MainActivity, anchor: View, path: String) {
         val f = java.io.File(path)
         val menu = PopupMenu(activity, anchor)
-        menu.menu.add(0, 1, 0, activity.getString(R.string.ai_open_in_files))
-        if (f.isFile) menu.menu.add(0, 2, 1, activity.getString(R.string.ai_path_open))
-        menu.menu.add(0, 3, 2, activity.getString(R.string.ai_path_copy))
-        if (f.isFile) menu.menu.add(0, 4, 3, activity.getString(R.string.ai_share))
+        menu.menu.add(0, 1, 0, activity.getString(R.string.ai_open_in_files)).setIcon(R.drawable.ic_folder_open)
+        if (f.isFile) menu.menu.add(0, 2, 1, activity.getString(R.string.ai_path_open)).setIcon(R.drawable.ic_external)
+        menu.menu.add(0, 3, 2, activity.getString(R.string.ai_path_copy)).setIcon(R.drawable.ic_copy)
+        if (f.isFile) menu.menu.add(0, 4, 3, activity.getString(R.string.ai_share)).setIcon(R.drawable.ic_share)
+        AiUi.withIcons(activity, menu)
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> openInFiles(activity, path)

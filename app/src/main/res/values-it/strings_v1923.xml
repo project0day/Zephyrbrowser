@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pwd_transfer">Importa ed esporta</string>
+    <string name="pwd_import_csv">Importa da CSV</string>
+    <string name="pwd_import_help">Da Kiwi, Chrome, Edge o Brave: apri il vecchio browser → Impostazioni → Password → ⋮ → Esporta password, salva il file e sceglilo qui. Vanno bene anche i CSV di Firefox e Bitwarden.</string>
+    <string name="pwd_choose_file">Scegli file</string>
+    <string name="pwd_export_warn">Il file conterrà TUTTE le password in chiaro: chiunque lo abbia può leggerle. Eliminalo dopo il trasferimento.</string>
+    <string name="pwd_export_go">Esporta</string>
+    <string name="pwd_exported_fmt">Esportate: %1$d password</string>
+    <string name="pwd_imported_fmt">Aggiunte: %1$d · aggiornate: %2$d · saltate: %3$d</string>
+    <string name="pwd_import_bad_file">Questo file non è un CSV di password</string>
+    <string name="set_ssl_quiet">Blocca in silenzio le parti non sicure</string>
+    <string name="set_ssl_quiet_sum">Un player o una pubblicità di un altro sito con certificato non valido non viene caricato e la pagina continua a funzionare (come in Chrome). Per il certificato del sito stesso resta l\'avviso</string>
+</resources>

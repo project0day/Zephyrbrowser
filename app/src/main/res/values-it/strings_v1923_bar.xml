@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_bar_layout">Barra del browser</string>
+    <string name="bar_editor_title">Barra del browser</string>
+    <string name="bar_item_field">Campo indirizzo</string>
+    <string name="bar_add_button">Aggiungi pulsante</string>
+    <string name="bar_preset_classic">Classica</string>
+    <string name="bar_preset_thumb">Ricerca in basso</string>
+    <string name="bar_move_left">Sposta a sinistra</string>
+    <string name="bar_move_right">Sposta a destra</string>
+    <string name="bar_remove">Rimuovi</string>
+</resources>

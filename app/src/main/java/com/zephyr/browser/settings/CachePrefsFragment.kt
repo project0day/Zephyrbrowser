@@ -21,7 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.FaviconLoader
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
@@ -347,7 +347,7 @@ class CachePrefsFragment : Fragment() {
     }
 
     private fun confirmClear(ctx: Context, domain: String) {
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(domain)
             .setMessage(getString(R.string.cache_clear_confirm, domain))
             .setPositiveButton(R.string.cache_clear_site) { _, _ -> cleanupSite(domain) }
@@ -362,32 +362,17 @@ class CachePrefsFragment : Fragment() {
             try { AppDb.get(ctx.applicationContext).siteDataDao().deleteDomain(domain) } catch (_: Exception) {}
             withContext(Dispatchers.Main) {
                 if (!isAdded) return@withContext
-                try { WebStorage.getInstance().deleteOrigin("https://$domain") } catch (_: Exception) {}
-                try { WebStorage.getInstance().deleteOrigin("http://$domain") } catch (_: Exception) {}
-                clearCookies(domain)
+                // v1.9.16 (user: «данные сайтов при очистке не очищаются»): the list
+                // shows the host WITHOUT "www." and folds sub-domains, but only the bare
+                // https/http origin was deleted — real data under www./m./accounts.
+                // stayed. Now every stored origin of the domain is removed.
+                com.zephyr.browser.SiteDataCleaner.clear(domain)
                 Toast.makeText(ctx, R.string.cache_cleared, Toast.LENGTH_SHORT).show()
-                refresh()
+                // WebStorage deletes asynchronously — refreshing at once re-read the
+                // OLD usage and wrote it straight back into the list
+                view?.postDelayed({ if (isAdded) refresh() }, 900)
             }
         }
-    }
-
-    /** Expire every cookie of the origin (no per-domain remove API — Max-Age=0 trick). */
-    private fun clearCookies(domain: String) {
-        try {
-            val cm = CookieManager.getInstance()
-            for (url in listOf("https://$domain", "http://$domain")) {
-                try {
-                    val raw = cm.getCookie(url) ?: continue
-                    for (part in raw.split(';')) {
-                        val name = part.substringBefore('=', "").trim()
-                        if (name.isEmpty()) continue
-                        cm.setCookie(url,
-                            "$name=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
-                    }
-                } catch (_: Exception) {}
-            }
-            try { cm.flush() } catch (_: Exception) {}
-        } catch (_: Exception) {}
     }
 
     // =====================================================================

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v1.7.95 (F-016): teaching cards for the four screens whose purpose is least
+  obvious from their name. Dismissible, so they cost one read.
+
+  Written for someone who has just opened the screen and does not yet know what
+  it is for — which is exactly the person a title cannot help.
+-->
+<resources>
+    <string name="tpl_hint_title">Cos\'è un modello</string>
+    <string name="tpl_hint_body">Un documento che crei più e più volte: un preventivo, una fattura, una lettera. Salvalo una volta con degli spazi vuoti dove vanno i dettagli e l\'assistente li compilerà in base a ciò che gli dici, con le tue parole. Anche i tuoi file .docx, .pdf o .html possono essere importati come modelli.</string>
+
+    <string name="ws_hint_title">File creati dall\'assistente</string>
+    <string name="ws_hint_body">Tutto ciò che l\'assistente crea per te finisce qui: codice, documenti, archivi. Puoi aprirlo, condividerlo o chiedere modifiche e modificherà lo stesso file. Niente di ciò che c\'è qui viene inviato da nessuna parte: è una cartella su questo telefono.</string>
+
+    <string name="wf_hint_title">Cos\'è un flusso di lavoro</string>
+    <string name="wf_hint_body">Una sequenza che ripeti, salvata con un nome. Invece di spiegare gli stessi cinque passaggi ogni lunedì, li salvi una volta come «report settimanale» e lo richiedi con quel nome. Un flusso di lavoro può anche essere programmato, così gira da solo.</string>
+
+    <string name="tk_hint_title">Attività e appuntamenti</string>
+    <string name="tk_hint_body">Questi promemoria appartengono al browser, non all\'app orologio del telefono, quindi viaggiano con il tuo backup. Ognuno può suonare come una sveglia o arrivare in silenzio, ripetersi e aprire la pagina a cui si riferisce. L\'assistente può aggiungerli per te: digli quando e lo farà.</string>
+</resources>

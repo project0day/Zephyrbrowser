@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.8.2: real numbers on a download, not just a moving bar -->
+    <string name="dl_progress_fmt">%1$s / %2$s · %3$d%%</string>
+    <string name="dl_progress_unknown_fmt">%1$s scaricati</string>
+    <string name="dl_cancel">Annulla download</string>
+    <string name="dl_cancelled">Download annullato</string>
+    <string name="ai_act_run_js">Esegui uno script nella pagina</string>
+    <string name="bk_password_required">Password e carte vengono incluse solo se imposti una password del file: la copia viene allora cifrata con AES-256. Se lasci il campo vuoto, tutto il resto viene comunque esportato.</string>
+</resources>

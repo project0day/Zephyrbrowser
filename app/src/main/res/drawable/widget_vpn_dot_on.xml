@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.9.22: VPN widget state disc (on). RemoteViews cannot recolour a shape,
+     so each state is its own drawable (same reason as widget_pill_*). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FF1FA889" />
+</shape>

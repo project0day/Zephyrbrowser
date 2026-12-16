@@ -28,7 +28,7 @@ import android.widget.VideoView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import java.util.Locale
 import kotlin.math.abs
@@ -417,7 +417,7 @@ class PlayerActivity : AppCompatActivity() {
             var sel = -1
             for (k in values.indices) if (abs(values[k] - speed) < 0.01f) { sel = k; break }
             if (sel < 0) sel = 2
-            MaterialAlertDialogBuilder(this)
+            ZDialogBuilder(this)
                 .setTitle(R.string.pl_speed)
                 .setSingleChoiceItems(labels, sel) { dlg, which ->
                     dlg.dismiss()
@@ -591,7 +591,7 @@ class PlayerActivity : AppCompatActivity() {
                 } catch (_: Exception) {}
                 sb.append(getString(R.string.pv_path, uri.toString()))
             }
-            MaterialAlertDialogBuilder(this)
+            ZDialogBuilder(this)
                 .setTitle(titleView.text)
                 .setMessage(sb.toString().trimEnd())
                 .setPositiveButton(android.R.string.ok, null)

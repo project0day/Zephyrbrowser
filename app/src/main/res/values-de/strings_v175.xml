@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.5 strings -->
+<resources>
+    <string name="translate_home_blocked">Die Startseite kann nicht übersetzt werden</string>
+
+    <!-- v1.7.5: per-site page appearance -->
+    <string name="appearance_follow_settings">Wie in den Einstellungen</string>
+    <string name="appearance_per_site_msg">Gilt nur für %s</string>
+
+    <!-- v1.7.5: Clear Data time ranges -->
+    <string name="clear_time_title">Zeitraum</string>
+    <string name="clear_range_all">Gesamte Zeit</string>
+    <string name="clear_range_1h">Letzte Stunde</string>
+    <string name="clear_range_6h">Letzte 6 Stunden</string>
+    <string name="clear_range_12h">Letzte 12 Stunden</string>
+    <string name="clear_range_24h">Letzte 24 Stunden</string>
+    <string name="clear_time_note">Der Zeitraum gilt für Verlauf und Download-Protokoll. Alles andere wird vollständig gelöscht.</string>
+    <string name="clear_pick_hint">Was gelöscht werden soll</string>
+    <string name="clear_range_label_fmt">Zeitraum: %s</string>
+    <string name="dl_system_queued">An den System-Downloader übergeben</string>
+
+    <!-- v1.7.5: gestures + backup -->
+    <string name="set_gestures">Gesten</string>
+    <string name="set_edge_gestures">Randgesten</string>
+    <string name="set_edge_gestures_sum">Wische vom linken Rand, um zurückzugehen, vom rechten, um vorwärtszugehen</string>
+    <string name="set_backup">Sicherung</string>
+    <string name="set_backup_export">Daten exportieren</string>
+    <string name="set_backup_export_sum">Lesezeichen, Schnellzugriff, Verlauf und Einstellungen — in einer Datei</string>
+    <string name="set_backup_import">Daten importieren</string>
+    <string name="set_backup_import_sum">Aus einer Sicherungsdatei wiederherstellen (keine Duplikate)</string>
+    <string name="backup_exported">Sicherung gespeichert</string>
+    <string name="backup_imported_fmt">Lesezeichen importiert: %d</string>
+    <string name="backup_failed">Vorgang fehlgeschlagen</string>
+
+    <!-- v1.7.5: scripts — add by URL (catalog removed) -->
+    <string name="scr_add_new">Neues Skript</string>
+    <string name="scr_add_file">Aus Datei (.user.js)</string>
+    <string name="scr_add_url">Über Link</string>
+    <string name="scr_add_url_hint">https://example.com/script.user.js</string>
+    <string name="scr_add_url_load">Laden</string>
+    <string name="scr_add_url_bad">Gib einen Link ein (http/https)</string>
+    <string name="scr_add_url_loading">Skript wird geladen…</string>
+    <string name="scr_add_url_failed">Skript konnte nicht heruntergeladen werden</string>
+</resources>

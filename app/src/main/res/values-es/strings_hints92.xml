@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v1.7.92: an explanation for every setting that had none.
+
+  Sixteen switches and seventeen rows were a bare label. A label tells you what
+  a thing is called, not what happens when you touch it — and someone opening
+  the browser for the first time in a language they did not choose has only
+  these lines to go on.
+
+  Each says what the setting DOES, and where it is not obvious, what it costs.
+-->
+<resources>
+    <!-- general -->
+    <string name="h_pull_refresh">Desliza una página hacia abajo desde arriba para volver a cargarla.</string>
+    <string name="h_omnibox_swipe">Desliza lateralmente por la barra de direcciones para moverte entre las pestañas abiertas.</string>
+    <string name="h_double_tap">Toca dos veces en una página para ampliar ese punto.</string>
+    <string name="h_clipboard">Cuando copies un enlace en otro sitio, se ofrecerá abrirlo aquí.</string>
+    <string name="h_restore_tabs">Vuelve a abrir las pestañas que tenías al iniciar el navegador.</string>
+    <string name="h_suggestions">Muestra sugerencias mientras escribes. Envía lo que escribes a tu motor de búsqueda a medida que lo escribes.</string>
+    <string name="h_pc_default">Solicita la versión de escritorio de todos los sitios en lugar de la móvil.</string>
+
+    <!-- home screen -->
+    <string name="h_home_quick_access">Una fila con los sitios que más abres, en la página de inicio.</string>
+    <string name="h_home_bookmarks">Muestra tus marcadores en la página de inicio.</string>
+    <string name="h_home_recents">Muestra las páginas visitadas recientemente en la página de inicio.</string>
+
+    <!-- sites -->
+    <string name="h_site_js">La mayoría de los sitios necesitan JavaScript para funcionar. Desactivarlo rompe muchos de ellos y también bloquea gran parte del rastreo.</string>
+    <string name="h_site_cookies">Las cookies permiten que un sitio te recuerde entre visitas, incluido el hecho de mantener la sesión iniciada.</string>
+    <string name="h_third_party_cookies">Cookies establecidas por otras empresas integradas en una página. Así es como se te sigue de un sitio a otro; bloquearlas rara vez causa problemas.</string>
+    <string name="h_site_images">Desactivar las imágenes hace que las páginas carguen más rápido y consuman muchos menos datos.</string>
+    <string name="h_site_popups">Permite que un sitio abra una ventana nueva por sí solo. Suele ser publicidad.</string>
+
+    <!-- appearance -->
+    <string name="h_pick_wallpaper">Elige una imagen para la página de inicio.</string>
+    <string name="h_wallpaper_clear">Vuelve al fondo sin adornos.</string>
+    <string name="h_menu_reset">Devuelve los botones del menú a su orden original.</string>
+    <string name="h_reset_all">Devuelve todos los ajustes al estado en que estaban la primera vez. Tus marcadores, contraseñas y archivos no se tocan.</string>
+
+    <!-- library and data -->
+    <string name="h_panel_passwords">Datos de acceso guardados para los sitios y una comprobación de cuáles aparecen en fugas conocidas.</string>
+    <string name="h_panel_payments">Tarjetas para rellenar formularios de pago, guardadas cifradas en este dispositivo.</string>
+    <string name="h_panel_autofill">Tu nombre, tu dirección y otros datos, para rellenar formularios con un solo toque.</string>
+    <string name="h_panel_scripts">Pequeños fragmentos de código que cambian el comportamiento de un sitio.</string>
+    <string name="h_panel_tasks">Recordatorios y reuniones, con alarmas y un calendario.</string>
+    <string name="h_panel_templates">Documentos que reutilizas (presupuestos, facturas, cartas) que el asistente rellena por ti.</string>
+    <string name="h_panel_workspace">Archivos que el asistente ha creado: código, documentos, archivos comprimidos.</string>
+    <string name="h_panel_workflows">Secuencias que repites, guardadas con un nombre para que puedas pedirlas con unas pocas palabras.</string>
+    <string name="h_files_title">Explora los archivos de este teléfono.</string>
+    <string name="h_reader_lib">Artículos guardados para leerlos sin la página que los rodea.</string>
+    <string name="h_set_offline">Páginas completas guardadas para leerlas sin conexión.</string>
+    <string name="h_set_downloads">Dónde van los archivos descargados y qué se ha descargado.</string>
+
+    <!-- assistant -->
+    <string name="h_ai_add_model">Añade un proveedor y su clave de API. El asistente necesita una propia para responder.</string>
+</resources>

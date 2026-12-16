@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.88: extra words that should find a settings entry. The titles already
+     came from resources; these keywords did not, so searching Settings by
+     keyword only ever worked in Russian. -->
+<resources>
+    <string name="ss_k01">motor de búsqueda inicio idioma página de inicio</string>
+    <string name="ss_k02">tema color oscuro claro fuente acento</string>
+    <string name="ss_k03">pantalla de inicio fondo de pantalla feed recientes marcadores</string>
+    <string name="ss_k04">menú botones orden mosaicos</string>
+    <string name="ss_k05">ia asistente modelo clave api neuronal</string>
+    <string name="ss_k06">herramientas acceso permisos interruptores</string>
+    <string name="ss_k07">memoria hechos recuerda</string>
+    <string name="ss_k08">voz micrófono reconocimiento habla dictado</string>
+    <string name="ss_k09">espacio de trabajo carpeta archivos proyectos</string>
+    <string name="ss_k10">scripts javascript</string>
+    <string name="ss_k11">agente emparejamiento conexión puente</string>
+    <string name="ss_k12">enjambre varios modelos equipo</string>
+    <string name="ss_k13">privacidad privado cookies javascript</string>
+    <string name="ss_k14">quemar borrar todo fuego pánico</string>
+    <string name="ss_k15">seguridad huella contraseña bloqueo</string>
+    <string name="ss_k16">anuncios bloqueo filtros banners</string>
+    <string name="ss_k17">sitios permisos cámara micrófono ubicación</string>
+    <string name="ss_k18">vpn proxy túnel wireguard</string>
+    <string name="ss_k19">dns cifrado resolvedor</string>
+    <string name="ss_k20">caché datos de sitios almacenamiento espacio</string>
+    <string name="ss_k21">borrar historial cookies eliminar</string>
+    <string name="ss_k22">copia de seguridad copia exportar importar</string>
+    <string name="ss_k23">marcadores favoritos</string>
+    <string name="ss_k24">historial visitas</string>
+    <string name="ss_k25">descargas descargados</string>
+    <string name="ss_k26">contraseñas inicios de sesión</string>
+    <string name="ss_k27">tarjetas pago pagos</string>
+    <string name="ss_k28">autocompletado formulario dirección nombre</string>
+    <string name="ss_k29">scripts script de usuario</string>
+    <string name="ss_k30">tareas recordatorios alarma calendario reuniones</string>
+    <string name="ss_k31">plantillas documentos factura presupuesto</string>
+    <string name="ss_k32">proyectos asistente archivos código zip</string>
+    <string name="ss_k33">flujos de trabajo comandos automatización</string>
+    <string name="ss_k34">archivos gestor almacenamiento</string>
+    <string name="ss_k35">sin conexión páginas guardadas</string>
+    <string name="ss_k36">biblioteca artículos lectura</string>
+    <string name="ss_k37">acerca de versión actualizar</string>
+</resources>

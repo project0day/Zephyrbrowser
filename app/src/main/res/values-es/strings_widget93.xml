@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tp_widget_label">Píldora de tareas de Zephyr</string>
+    <string name="tp_widget_desc">Una tarea cada vez en una sola fila, con flechas para recorrer lo que toca.</string>
+    <string name="tp_prev">Tarea anterior</string>
+    <string name="tp_next">Tarea siguiente</string>
+</resources>

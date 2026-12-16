@@ -29,8 +29,45 @@ object AiUi {
 
     fun onSurface(ctx: Context) = SettingsUi.themedColor(ctx, R.attr.colorOnSurface, 0xFFE8E8F0.toInt())
     fun onVariant(ctx: Context) = SettingsUi.themedColor(ctx, R.attr.colorOnSurfaceVariant, 0xFF9A9AB0.toInt())
-    fun surface(ctx: Context) = SettingsUi.themedColor(ctx, R.attr.colorSurface, 0xFF15151F.toInt())
-    fun surfaceVar(ctx: Context) = SettingsUi.themedColor(ctx, R.attr.colorSurfaceVariant, 0xFF25252F.toInt())
+    /**
+     * The chat panel's color. v1.9.23 (user: «окно ИИ ровно в один цвет с
+     * темой — сливается; пусть чуть светлее или темнее»): a theme whose
+     * surface is (almost) its page color — every AI-made theme is — gets a
+     * clear step away from the page: lighter on dark pages, darker on light.
+     */
+    fun surface(ctx: Context): Int {
+        val s = SettingsUi.themedColor(ctx, R.attr.colorSurface, 0xFF15151F.toInt())
+        val page = com.zephyr.browser.ThemePalette.color(ctx, android.R.attr.colorBackground, s)
+        if (lumaGap(s, page) >= MIN_STEP) return s
+        return com.zephyr.browser.ThemePalette.shade(page,
+            if (com.zephyr.browser.ThemePalette.isDarkColor(page)) 0.09f else 0.045f)
+    }
+
+    /** Bubbles, fields, chips: a step from [surface] the same way. */
+    fun surfaceVar(ctx: Context): Int {
+        val v = SettingsUi.themedColor(ctx, R.attr.colorSurfaceVariant, 0xFF25252F.toInt())
+        val panel = surface(ctx)
+        return if (lumaGap(v, panel) >= MIN_STEP) v else com.zephyr.browser.ThemePalette.shade(panel, 0.08f)
+    }
+
+    /** Smallest visible difference in luma (0..255) between a surface and what it sits on. */
+    private const val MIN_STEP = 7.0
+
+    private fun luma(c: Int) = 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
+    private fun lumaGap(a: Int, b: Int) = kotlin.math.abs(luma(a) - luma(b))
+
+    /**
+     * v1.9.23 (user: «в выпадающем меню ИИ нужны иконки»): shows the icons of
+     * a [android.widget.PopupMenu] — hidden by the platform unless asked for —
+     * tinted like the labels beside them.
+     */
+    fun withIcons(ctx: Context, menu: android.widget.PopupMenu) {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            try { menu.setForceShowIcon(true) } catch (_: Throwable) {}
+        }
+        val tint = onSurface(ctx)
+        for (i in 0 until menu.menu.size()) menu.menu.getItem(i).icon?.mutate()?.setTint(tint)
+    }
 
     /** Luminance test so the system bars get matching light/dark icons. */
     fun isDarkSurface(c: Int): Boolean =
@@ -273,6 +310,9 @@ object AiUi {
      * Returns the dialog plus the content column; tapping the strip above the
      * panel calls [onScrimTap] (used to minimize into the floating bubble).
      */
+    /** The shade over the page in the strip above a full-screen panel. */
+    private const val SCRIM = 0x66000000
+
     fun fullScreen(ctx: Context, topGapRatio: Float, onScrimTap: () -> Unit): Pair<android.app.Dialog, LinearLayout> {
         val d = android.app.Dialog(ctx)
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
@@ -307,7 +347,11 @@ object AiUi {
             // v1.7.38 (user: «взади чёрный прозрачный экран окрашивается — можно
             // ли убрать?»): no scrim at all. The panel covers almost everything
             // anyway, and the strip above it now shows the page unchanged.
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            // v1.9.23 (user: «ИИ открывается — верх сливается с верхней панелью,
+            // один цвет; можно чтобы верх затенялся»): the strip above the panel
+            // is shaded again. It is painted only here, in the dialog's own
+            // content, so the system bars keep their colours (the v1.7.31 rule).
+            setBackgroundColor(SCRIM)
             setOnClickListener { onScrimTap() }
             addView(panel)
         }
@@ -377,6 +421,7 @@ object AiUi {
                 host.isNavigationBarContrastEnforced else false
         val controller = androidx.core.view.WindowCompat.getInsetsController(host, host.decorView)
         val prevLightNav = controller.isAppearanceLightNavigationBars
+        val prevLightStatus = controller.isAppearanceLightStatusBars
 
         fun apply() {
             try {
@@ -387,6 +432,11 @@ object AiUi {
                     host.isNavigationBarContrastEnforced = false
                 }
                 controller.isAppearanceLightNavigationBars = !isDarkSurface(bg)
+                // v1.9.23 (user: «строка состояния у ИИ так и не затемняется»):
+                // the status bar belongs to the host as well — the same shade as
+                // the strip above the panel goes over its colour, icons turn light
+                host.statusBarColor = androidx.core.graphics.ColorUtils.compositeColors(SCRIM, prevStatus)
+                controller.isAppearanceLightStatusBars = false
             } catch (_: Throwable) {}
         }
         fun restore() {
@@ -397,6 +447,7 @@ object AiUi {
                     host.isNavigationBarContrastEnforced = prevContrast
                 }
                 controller.isAppearanceLightNavigationBars = prevLightNav
+                controller.isAppearanceLightStatusBars = prevLightStatus
             } catch (_: Throwable) {}
         }
 

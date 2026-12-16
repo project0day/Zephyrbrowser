@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.90: banners and empty-state text for the unified hint style. -->
+<resources>
+    <string name="ai_no_key_banner">Der Assistant braucht einen eigenen API-Schlüssel. Er verbindet sich mit dem KI-Anbieter, den du auswählst — er ist kein Dienst dieser App, ohne Schlüssel kann er also nicht antworten. Google Gemini, Groq und OpenRouter haben alle kostenlose Stufen: füge unten ein Modell hinzu und füge den Schlüssel ein.</string>
+
+    <!-- empty states: the title says what is missing, the hint says what to do -->
+    <string name="empty_bookmarks_title">Noch keine Lesezeichen</string>
+    <string name="empty_bookmarks_hint">Öffne eine Seite und tippe im Menü auf den Stern. Lesezeichen lassen sich in Ordnern sortieren.</string>
+    <string name="empty_downloads_title">Noch nichts heruntergeladen</string>
+    <string name="empty_downloads_hint">Dateien, die du von einer Seite speicherst, erscheinen hier — mit ihrem Fortschritt und dem Speicherort.</string>
+    <string name="empty_passwords_title">Keine gespeicherten Passwörter</string>
+    <string name="empty_passwords_hint">Melde dich auf einer Website an, und der Browser bietet an, die Daten zu merken. Gespeicherte Einträge kannst du hinter deinem Fingerabdruck sperren.</string>
+    <string name="empty_payments_title">Keine Karten gespeichert</string>
+    <string name="empty_payments_hint">Füge eine Karte hinzu, um Bestellformulare auszufüllen, ohne jedes Mal die Nummer einzutippen. Karten werden auf diesem Gerät verschlüsselt gespeichert.</string>
+    <string name="empty_scripts_title">Keine Benutzerskripte</string>
+    <string name="empty_scripts_hint">Skripte ändern, wie sich eine Website verhält. Füge eines von Hand hinzu oder bitte den Assistant, es für dich zu schreiben.</string>
+    <string name="empty_tasks_title">Nichts geplant</string>
+    <string name="empty_tasks_hint">Füge eine Aufgabe oder einen Termin hinzu, und du wirst zur festgelegten Zeit daran erinnert. Der Assistant kann sie auch für dich anlegen.</string>
+    <string name="empty_templates_title">Noch keine Vorlagen</string>
+    <string name="empty_templates_hint">Eine Vorlage ist ein Dokument, das du wiederverwendest — ein Angebot, eine Rechnung, ein Brief. Lade deine eigene hoch oder lass den Assistant eine erstellen.</string>
+    <string name="empty_workspace_title">Noch keine Projekte</string>
+    <string name="empty_workspace_hint">Dateien, die der Assistant für dich erstellt, landen hier — Code, Dokumente, Archive.</string>
+    <string name="empty_workflows_title">Noch keine Workflows</string>
+    <string name="empty_workflows_hint">Ein Workflow ist eine Folge von Schritten, die du wiederholst, gespeichert unter einem Namen, damit du mit wenigen Worten danach fragen kannst.</string>
+    <string name="empty_offline_title">Keine gespeicherten Seiten</string>
+    <string name="empty_offline_hint">Speichere eine Seite, um sie später ohne Verbindung zu lesen.</string>
+    <string name="empty_autofill_title">Nichts zum automatischen Ausfüllen</string>
+    <string name="empty_autofill_hint">Speichere Namen, Adresse und weitere Angaben einmal, und Formulare füllen sich danach von selbst aus.</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tabs_open_current">Tabs beim aktuellen öffnen</string>
+    <string name="h_tabs_open_current">Die Tab-Übersicht öffnet sich beim aktuellen Tab (neueste unten), wie in Chrome</string>
+</resources>

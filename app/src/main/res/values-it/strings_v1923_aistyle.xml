@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_tools_design">Temi e sfondi</string>
+    <string name="ai_tools_design_sub">L\'assistente crea un tema dell\'app o uno sfondo della home su richiesta («un tema in stile…»); lo applichi da una scheda</string>
+    <string name="st_design">Creo il design…</string>
+    <string name="ai_style_theme">Tema dell\'app</string>
+    <string name="ai_style_home">Sfondo della home</string>
+    <string name="ai_style_applied">Applicato</string>
+    <string name="ai_style_dismissed">Annullato</string>
+    <string name="ai_style_apply">Applica</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_tools_design">Designs und Hintergründe</string>
+    <string name="ai_tools_design_sub">Der Assistent gestaltet auf Wunsch ein App-Design oder einen Startseiten-Hintergrund („ein Design im Stil von…“); angewendet wird es über eine Karte</string>
+    <string name="st_design">Gestalte…</string>
+    <string name="ai_style_theme">App-Design</string>
+    <string name="ai_style_home">Startseiten-Hintergrund</string>
+    <string name="ai_style_applied">Angewendet</string>
+    <string name="ai_style_dismissed">Abgebrochen</string>
+    <string name="ai_style_apply">Anwenden</string>
+</resources>

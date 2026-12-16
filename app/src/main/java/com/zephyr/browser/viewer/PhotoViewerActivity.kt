@@ -30,7 +30,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import java.io.File
 import java.text.SimpleDateFormat
@@ -405,7 +405,7 @@ class PhotoViewerActivity : AppCompatActivity() {
         try {
             // v1.7.18: the dialog window hides the system bars too — its focus
             // must not resurrect them over the photo (the sheet-shift fix).
-            val dlg = MaterialAlertDialogBuilder(this)
+            val dlg = ZDialogBuilder(this)
                 .setTitle(R.string.pv_delete_q)
                 .setPositiveButton(R.string.delete) { _, _ -> deleteCurrent() }
                 .setNegativeButton(R.string.cancel, null)

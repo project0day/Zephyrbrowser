@@ -16,11 +16,11 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.db.AppDb
@@ -652,7 +652,7 @@ class TasksPanelFragment : Fragment() {
                 if (r.url.isNotBlank()) actions.add(getString(R.string.tk_open_link) to { openUrl(r.url) })
                 actions.add(getString(R.string.edit) to { editTask(r) })
                 actions.add(getString(R.string.delete) to { remove(r) })
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(r.title)
                     .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
                         actions[which].second()
@@ -731,7 +731,7 @@ class TasksPanelFragment : Fragment() {
                 val labels = arrayOf(
                     getString(R.string.tk_kind_task), getString(R.string.tk_kind_job)
                 )
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(R.string.tk_kind)
                     .setSingleChoiceItems(labels, if (isJob) 1 else 0) { d, which ->
                         isJob = which == 1
@@ -774,7 +774,7 @@ class TasksPanelFragment : Fragment() {
                     Reminders.WEEKLY, Reminders.MONTHLY
                 )
                 val labels = modes.map { Reminders.repeatLabel(ctx, it) }.toTypedArray()
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(R.string.tk_repeat)
                     .setSingleChoiceItems(labels, modes.indexOf(repeat).coerceAtLeast(0)) { d, which ->
                         repeat = modes[which]; refresh(); d.dismiss()
@@ -794,7 +794,7 @@ class TasksPanelFragment : Fragment() {
                 setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurface))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(Switch(ctx).apply {
+            addView(MaterialSwitch(ctx).apply {
                 isChecked = alarm
                 setOnCheckedChangeListener { _, on -> alarm = on }
             })
@@ -808,7 +808,7 @@ class TasksPanelFragment : Fragment() {
         })
         refresh()
 
-        val b = MaterialAlertDialogBuilder(ctx)
+        val b = ZDialogBuilder(ctx)
             .setTitle(if (existing == null) R.string.tk_add else R.string.tk_edit)
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->
@@ -833,7 +833,7 @@ class TasksPanelFragment : Fragment() {
                 selectedDay = Reminders.dayStart(at)
                 // say it now, not when the reminder fails to arrive
                 if (!notificationsOn()) {
-                    MaterialAlertDialogBuilder(ctx)
+                    ZDialogBuilder(ctx)
                         .setTitle(R.string.tk_notif_title)
                         .setMessage(R.string.tk_notif_msg)
                         .setPositiveButton(R.string.ok) { _, _ -> openNotificationSettings() }
@@ -896,7 +896,7 @@ class TasksPanelFragment : Fragment() {
 
     private fun askExact() {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.tk_exact_title)
             .setMessage(R.string.tk_exact_msg)
             .setPositiveButton(R.string.ok) { _, _ -> requestExactAlarms() }

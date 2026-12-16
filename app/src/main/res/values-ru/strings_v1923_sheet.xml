@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_action_sheets">Меню действий</string>
+    <string name="set_action_sheets_sum">Единое оформление долгого нажатия на ссылки и картинки, загрузок и файлов</string>
+    <string name="ctx_q_new_tab">Новая вкладка</string>
+    <string name="ctx_q_background">В фоне</string>
+    <string name="ctx_q_private">Приватно</string>
+    <string name="ctx_q_copy">Копировать</string>
+    <string name="ctx_q_share">Поделиться</string>
+    <string name="ctx_q_save">Сохранить</string>
+    <string name="ctx_q_lens">Найти</string>
+    <string name="ctx_g_link">Ссылка</string>
+    <string name="ctx_g_image">Изображение</string>
+    <string name="ctx_image_title">Изображение</string>
+    <string name="ctx_open_image_tab">Открыть картинку в новой вкладке</string>
+    <string name="ctx_copy_image">Копировать изображение</string>
+    <string name="ctx_copy_image_url">Копировать адрес изображения</string>
+    <string name="ctx_copy_link_text">Копировать текст ссылки</string>
+    <string name="ctx_open_external">Открыть в другом приложении</string>
+    <string name="ctx_download_link">Скачать по ссылке</string>
+    <string name="ctx_image_copied">Изображение скопировано</string>
+    <string name="ctx_image_failed">Не удалось получить изображение</string>
+    <string name="as_open_folder">Показать в папке</string>
+    <string name="as_copy_source">Копировать ссылку-источник</string>
+    <string name="as_open_source">Открыть источник</string>
+    <string name="as_open">Открыть</string>
+    <string name="as_rename">Переименовать</string>
+    <string name="as_delete">Удалить</string>
+    <string name="as_info">Свойства</string>
+    <string name="as_open_with">Открыть с помощью</string>
+    <string name="as_more">Ещё</string>
+</resources>

@@ -1,5 +1,7 @@
 package com.zephyr.browser.ai
 
+import com.zephyr.browser.ui.ZDialogBuilder
+
 import android.app.Activity
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -183,7 +185,7 @@ object CvStyleSheet {
                                 setText(if (accent.startsWith("#")) accent else "")
                                 setSingleLine(true)
                             }
-                            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                            ZDialogBuilder(ctx)
                                 .setTitle(R.string.cv_pick_custom)
                                 .setView(LinearLayout(ctx).apply {
                                     setPadding(d(22), d(8), d(22), d(8))

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_tools_design">Thèmes et fonds</string>
+    <string name="ai_tools_design_sub">L\'assistant crée un thème ou un fond d\'accueil sur demande (« un thème dans le style de… ») ; vous l\'appliquez depuis une carte</string>
+    <string name="st_design">Création du design…</string>
+    <string name="ai_style_theme">Thème de l\'appli</string>
+    <string name="ai_style_home">Fond d\'accueil</string>
+    <string name="ai_style_applied">Appliqué</string>
+    <string name="ai_style_dismissed">Annulé</string>
+    <string name="ai_style_apply">Appliquer</string>
+</resources>

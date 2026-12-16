@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pwd_transfer">Importer et exporter</string>
+    <string name="pwd_import_csv">Importer depuis un CSV</string>
+    <string name="pwd_import_help">Depuis Kiwi, Chrome, Edge ou Brave : ouvrez l\'ancien navigateur → Paramètres → Mots de passe → ⋮ → Exporter les mots de passe, enregistrez le fichier puis choisissez-le ici. Les CSV de Firefox et Bitwarden fonctionnent aussi.</string>
+    <string name="pwd_choose_file">Choisir un fichier</string>
+    <string name="pwd_export_warn">Le fichier contiendra TOUS vos mots de passe en clair : quiconque l\'obtient peut les lire. Supprimez-le après le transfert.</string>
+    <string name="pwd_export_go">Exporter</string>
+    <string name="pwd_exported_fmt">Exportés : %1$d mots de passe</string>
+    <string name="pwd_imported_fmt">Ajoutés : %1$d · mis à jour : %2$d · ignorés : %3$d</string>
+    <string name="pwd_import_bad_file">Ce fichier n\'est pas un CSV de mots de passe</string>
+    <string name="set_ssl_quiet">Bloquer discrètement les éléments non sûrs</string>
+    <string name="set_ssl_quiet_sum">Un lecteur ou une pub d\'un autre site au certificat invalide n\'est pas chargé et la page continue de fonctionner (comme dans Chrome). Le certificat du site lui-même reste signalé</string>
+</resources>

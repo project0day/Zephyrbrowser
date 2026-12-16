@@ -33,7 +33,7 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.Switch
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -44,7 +44,7 @@ import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.DownloadEngine
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
@@ -53,6 +53,7 @@ import com.zephyr.browser.db.TrashEntry
 import com.zephyr.browser.settings.SettingsUi
 import com.zephyr.browser.player.PlayerActivity
 import com.zephyr.browser.ui.MenuSheets
+import com.zephyr.browser.ui.Haptics
 import com.zephyr.browser.viewer.PhotoViewerActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -112,6 +113,8 @@ class FilesActivity : AppCompatActivity() {
         const val TAB_DOWNLOADS = 0
         const val TAB_MEDIA = 1
         const val TAB_STORAGE = 2
+        /** v1.9.23: storage, categories and recent files (Prefs.filesOverview). */
+        const val TAB_OVERVIEW = 3
         /** v1.7.49: open Files at this absolute path (file or folder). */
         const val EXTRA_PATH = "zephyr.files.path"
         private val IMAGE_EXT = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic")
@@ -119,6 +122,8 @@ class FilesActivity : AppCompatActivity() {
         private val AUDIO_EXT = setOf("mp3", "flac", "ogg", "wav", "m4a", "opus", "aac", "amr")
         private val ARCHIVE_EXT = setOf("zip", "rar", "7z", "tar", "gz")
         private const val TRASH_KEEP_MS = 30L * 24 * 3600 * 1000
+        /** v1.9.23: rebind payload that repaints only the selection marks. */
+        private val SEL_PAYLOAD = Any()
     }
 
     /**
@@ -134,7 +139,7 @@ class FilesActivity : AppCompatActivity() {
     private lateinit var searchBox: LinearLayout
     private lateinit var searchInput: EditText
     private lateinit var searchAllRow: LinearLayout
-    private lateinit var searchAllSwitch: Switch
+    private lateinit var searchAllSwitch: MaterialSwitch
     private lateinit var gridBtn: ImageButton
     private lateinit var sortBtn: ImageButton
     private lateinit var zoomBtn: ImageButton
@@ -192,6 +197,11 @@ class FilesActivity : AppCompatActivity() {
     private var dmPoll: Runnable? = null
     private var dmDirty = true
 
+    /** v1.9.23: multi-select (Prefs.filesMultiSelect) — state, bars, and the title row they replace. */
+    private val selection = FileSelection()
+    private lateinit var selBars: FileSelectionBars
+    private lateinit var headerRow: View
+
     /** All renderable rows. */
     private sealed class Item {
         class Dm(val entry: DownloadEntry, val live: DownloadEngine.Live?) : Item()
@@ -208,7 +218,14 @@ class FilesActivity : AppCompatActivity() {
         class PremiumHint(val key: String, val iconRes: Int, val title: String, val body: String) : Item()
         /** Download scheduler card (Wi-Fi / night toggles). */
         class Sched : Item()
+        /** v1.9.23: the whole «Обзор» page as one full-width row. */
+        class Overview(val data: FilesOverview.Data) : Item()
     }
+
+    /** v1.9.23: Media tab filter set by an «Обзор» tile — 0 all, 1 photos, 2 videos. */
+    private var mediaKind = 0
+    /** v1.9.23: the photos/videos shown under «Недавние» on the overview. */
+    private var overviewRecent: List<Item.Media> = emptyList()
 
     private val items = mutableListOf<Item>()
 
@@ -244,9 +261,9 @@ class FilesActivity : AppCompatActivity() {
         } catch (_: Throwable) {}
     }
 
-    override fun onNewIntent(i: android.content.Intent?) {
+    override fun onNewIntent(i: android.content.Intent) {
         super.onNewIntent(i)
-        if (i?.hasExtra(EXTRA_PATH) == true) {
+        if (i.hasExtra(EXTRA_PATH)) {
             applyJumpTarget(i)
             try { reloadNow() } catch (_: Throwable) {}
         }
@@ -423,9 +440,13 @@ class FilesActivity : AppCompatActivity() {
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun buildUi(): View {
+        // v1.9.23: one color for the page and both system bars, as in the panels
+        // (was colorSurface for the page while the bars kept the theme's color)
+        val pageColor = com.zephyr.browser.ThemePalette.color(this, android.R.attr.colorBackground, 0xFFFFFFFF.toInt())
+        com.zephyr.browser.ThemePalette.applyWindow(this, pageColor)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(SettingsUi.color(this@FilesActivity, com.google.android.material.R.attr.colorSurface))
+            setBackgroundColor(pageColor)
         }
 
         fun hBtn(iconRes: Int, desc: String, click: (ImageButton) -> Unit): ImageButton =
@@ -440,7 +461,7 @@ class FilesActivity : AppCompatActivity() {
             }
 
         // ---- header: back + title + trash + search + sort + grid + zoom ----
-        root.addView(LinearLayout(this).apply {
+        headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(8), dp(4), dp(4))
@@ -483,7 +504,11 @@ class FilesActivity : AppCompatActivity() {
             // v1.7.9: zoom / density
             zoomBtn = hBtn(R.drawable.ic_fullscreen, getString(R.string.files_zoom)) { showZoomMenu() }
             addView(zoomBtn)
-        })
+        }
+        root.addView(headerRow)
+        // v1.9.23: the selection header takes the title row's place while selecting
+        selBars = FileSelectionBars(this, selectionHost)
+        root.addView(selBars.header)
 
         // ---- search row ----
         searchBox = LinearLayout(this).apply {
@@ -526,7 +551,7 @@ class FilesActivity : AppCompatActivity() {
                 setTextColor(csl(tint(R.attr.colorPrimary)))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            searchAllSwitch = Switch(this@FilesActivity).apply {
+            searchAllSwitch = MaterialSwitch(this@FilesActivity).apply {
                 isChecked = searchAll
                 isClickable = false
                 isFocusable = false
@@ -641,6 +666,8 @@ class FilesActivity : AppCompatActivity() {
             }
         }
         listWrap.addView(fab)
+        listWrap.addView(selBars.actions)
+        listWrap.addView(selBars.paste)
         root.addView(listWrap, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return root
@@ -670,14 +697,11 @@ class FilesActivity : AppCompatActivity() {
                     marginStart = if (tabButtons.isNotEmpty()) dp(6) else 0
                 }
                 tag = idx
-                setOnClickListener { tab = idx; if (idx != TAB_STORAGE) currentDir = null; reloadNow() }
+                setOnClickListener { tab = idx; mediaKind = 0; if (idx != TAB_STORAGE) currentDir = null; reloadNow() }
                 // v1.7.14: long-press any tab → live-apply reorder dialog
                 setOnLongClickListener { showTabOrderDialog(); true }
             }.also { tabButtons.add(it) }
-            val names = mapOf(
-                TAB_DOWNLOADS to getString(R.string.files_tab_downloads),
-                TAB_MEDIA to getString(R.string.files_tab_media),
-                TAB_STORAGE to getString(R.string.files_tab_storage))
+            val names = tabNames()
             for (t in Prefs.filesTabOrderList()) tabsRow.addView(segBtn(names[t] ?: "", t))
         } catch (_: Throwable) {}
         styleTabs()
@@ -689,10 +713,7 @@ class FilesActivity : AppCompatActivity() {
      *  Reset restores [0,1,2] (also applied immediately). */
     private fun showTabOrderDialog() {
         safeSheet("showTabOrderDialog") {
-        val names = mapOf(
-            TAB_DOWNLOADS to getString(R.string.files_tab_downloads),
-            TAB_MEDIA to getString(R.string.files_tab_media),
-            TAB_STORAGE to getString(R.string.files_tab_storage))
+        val names = tabNames()
         var order = Prefs.filesTabOrderList().toMutableList()
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -742,18 +763,24 @@ class FilesActivity : AppCompatActivity() {
             }
         }
         render()
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.files_tab_order)
             .setView(body)
             // live-apply: Reset lands immediately too, then the dialog closes
             .setNeutralButton(R.string.files_tab_order_reset) { _, _ ->
-                order = mutableListOf(TAB_DOWNLOADS, TAB_MEDIA, TAB_STORAGE)
+                order = Prefs.filesTabsAvailable().toMutableList()
                 applyLive()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
         }
     }
+
+    private fun tabNames(): Map<Int, String> = mapOf(
+        TAB_OVERVIEW to getString(R.string.files_tab_overview),
+        TAB_DOWNLOADS to getString(R.string.files_tab_downloads),
+        TAB_MEDIA to getString(R.string.files_tab_media),
+        TAB_STORAGE to getString(R.string.files_tab_storage))
 
     private fun updateSearchAllRow() {
         searchAllRow.visibility =
@@ -782,7 +809,7 @@ class FilesActivity : AppCompatActivity() {
                 override fun getSpanSize(position: Int): Int {
                     val it = items.getOrNull(position) ?: return 1
                     return if (it is Item.Dm || it is Item.Card || it is Item.Hint || it is Item.Msg ||
-                        it is Item.Sched || it is Item.PremiumHint) glm.spanCount else 1
+                        it is Item.Sched || it is Item.PremiumHint || it is Item.Overview) glm.spanCount else 1
                 }
             }
             adapter.notifyDataSetChanged()
@@ -843,7 +870,7 @@ class FilesActivity : AppCompatActivity() {
             getString(R.string.files_zoom_1),
             getString(R.string.files_zoom_2),
             getString(R.string.files_zoom_3))
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.files_zoom)
             .setSingleChoiceItems(labels, Prefs.filesZoom.coerceIn(0, 3)) { d, which ->
                 Prefs.setFilesZoom(which)
@@ -900,6 +927,7 @@ class FilesActivity : AppCompatActivity() {
     private fun onUp() {
         val rootPath = Environment.getExternalStorageDirectory().absolutePath
         when {
+            selection.active -> { selection.clear(); renderSelection() }
             searchBox.visibility == View.VISIBLE -> {
                 searchBox.visibility = View.GONE; searchAllRow.visibility = View.GONE
                 searchInput.setText(""); query = ""; reloadNow()
@@ -946,9 +974,14 @@ class FilesActivity : AppCompatActivity() {
         val gen = ++loadGen
         styleTabs()
         val globalSearch = tabNow == TAB_STORAGE && hasAllFiles() && q.isNotEmpty() && searchAll
-        fab.visibility = if (tabNow == TAB_MEDIA) View.GONE else View.VISIBLE
+        // v1.9.23: a reload (tab, folder, search) ends a selection; the clipboard stays
+        selection.clear()
+        renderSelection()
         trashBtn.visibility =
             if (tabNow == TAB_STORAGE || tabNow == TAB_MEDIA) View.VISIBLE else View.GONE
+        // the overview is one page of its own — sorting, grid and zoom mean nothing there
+        val listTools = if (tabNow == TAB_OVERVIEW) View.GONE else View.VISIBLE
+        sortBtn.visibility = listTools; gridBtn.visibility = listTools; zoomBtn.visibility = listTools
         updateSearchAllRow()
         crumbs.visibility = if (tabNow == TAB_STORAGE && hasAllFiles() && dir != null && !globalSearch)
             View.VISIBLE else View.GONE
@@ -992,6 +1025,7 @@ class FilesActivity : AppCompatActivity() {
                         getString(R.string.files_grant)) { openAllFilesSettings() })
                     tabNow == TAB_STORAGE -> loadStorage(dir ?: File(Environment.getExternalStorageDirectory().absolutePath), q)
                     tabNow == TAB_MEDIA -> loadMedia(q)
+                    tabNow == TAB_OVERVIEW -> listOf<Item>(Item.Overview(loadOverview()))
                     else -> loadDownloads()
                 }
             } catch (t: Throwable) {
@@ -1220,8 +1254,8 @@ class FilesActivity : AppCompatActivity() {
         if (!mediaGranted()) return listOf(Item.Card(
             getString(R.string.files_perm_title), getString(R.string.files_perm_text),
             getString(R.string.files_grant)) { requestMedia() })
-        val imgs = queryMedia(MediaStore.Images.Media.getContentUri("external"), image = true, video = false, q = q)
-        val vids = queryMedia(MediaStore.Video.Media.getContentUri("external"), image = false, video = true, q = q)
+        val imgs = if (mediaKind == 2) emptyList() else queryMedia(MediaStore.Images.Media.getContentUri("external"), image = true, video = false, q = q)
+        val vids = if (mediaKind == 1) emptyList() else queryMedia(MediaStore.Video.Media.getContentUri("external"), image = false, video = true, q = q)
         val all = (imgs + vids).sortedWith(when (Prefs.filesSort) {
             0 -> compareBy<Item.Media> { it.name.lowercase(Locale.getDefault()) }
             2 -> compareBy<Item.Media> { it.added }
@@ -1256,6 +1290,102 @@ class FilesActivity : AppCompatActivity() {
     }
 
     private fun db() = com.zephyr.browser.db.AppDb.get(this)
+
+    // ---- v1.9.23: «Обзор» ----
+
+    /** count and total size of a MediaStore query; -1 when it cannot be read */
+    private fun countAndSize(uri: Uri, sel: String?, args: Array<String>?): Pair<Int, Long> = try {
+        contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.SIZE), sel, args, null)?.use { c ->
+            var n = 0; var s = 0L
+            while (c.moveToNext()) { n++; s += c.getLong(0) }
+            n to s
+        } ?: (-1 to 0L)
+    } catch (_: Exception) { -1 to 0L }
+
+    private suspend fun loadOverview(): FilesOverview.Data {
+        val (total, free) = try {
+            val st = android.os.StatFs(Environment.getExternalStorageDirectory().path)
+            st.totalBytes to st.availableBytes
+        } catch (_: Exception) { 0L to 0L }
+        val media = mediaGranted()
+        val all = hasAllFiles()
+        val unknown = -1 to 0L
+        val photos = if (media) countAndSize(MediaStore.Images.Media.getContentUri("external"), null, null) else unknown
+        val videos = if (media) countAndSize(MediaStore.Video.Media.getContentUri("external"), null, null) else unknown
+        val music = if (all) countAndSize(MediaStore.Audio.Media.getContentUri("external"), null, null) else unknown
+        val files = MediaStore.Files.getContentUri("external")
+        val docMimes = arrayOf("application/pdf", "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "text/plain", "application/rtf", "application/epub+zip")
+        val docs = if (all) countAndSize(files,
+            MediaStore.MediaColumns.MIME_TYPE + " IN (" + docMimes.joinToString(",") { "?" } + ")", docMimes) else unknown
+        val apks = if (all) countAndSize(files, MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?", arrayOf("%.apk")) else unknown
+        val dl = try { db().downloadDao().allOnce().filter { it.status == 1 } } catch (_: Exception) { emptyList() }
+        val trash = try { db().trashDao().allOnce().size } catch (_: Exception) { 0 }
+        overviewRecent = if (!media) emptyList() else
+            (queryMedia(MediaStore.Images.Media.getContentUri("external"), image = true, video = false, q = "").take(4) +
+             queryMedia(MediaStore.Video.Media.getContentUri("external"), image = false, video = true, q = "").take(4))
+                .sortedByDescending { it.added }.take(4)
+        fun cat(key: String, icon: Int, label: Int, color: Int, v: Pair<Int, Long>) =
+            FilesOverview.Category(key, icon, getString(label), color, v.first, v.second)
+        return FilesOverview.Data(total, free, listOf(
+            cat(FilesOverview.CAT_DOWNLOADS, R.drawable.ic_download, R.string.fo_cat_downloads, 0xFF3B82F6.toInt(),
+                dl.size to dl.sumOf { if (it.size > 0) it.size else it.totalBytes }),
+            cat(FilesOverview.CAT_PHOTOS, R.drawable.ic_image, R.string.fo_cat_photos, 0xFF10B981.toInt(), photos),
+            cat(FilesOverview.CAT_VIDEOS, R.drawable.ic_video, R.string.fo_cat_videos, 0xFF8B5CF6.toInt(), videos),
+            cat(FilesOverview.CAT_MUSIC, R.drawable.ic_music_note, R.string.fo_cat_music, 0xFFF59E0B.toInt(), music),
+            cat(FilesOverview.CAT_DOCS, R.drawable.ic_text_file, R.string.fo_cat_docs, 0xFF0EA5E9.toInt(), docs),
+            cat(FilesOverview.CAT_APK, R.drawable.ic_android_file, R.string.fo_cat_apk, 0xFFEF4444.toInt(), apks)),
+            overviewRecent.size, trash)
+    }
+
+    /** Search the whole storage (the overview's search field and the APK tile). */
+    private fun openStorageSearch(q: String) {
+        tab = TAB_STORAGE
+        mediaKind = 0
+        currentDir = null
+        searchAll = true
+        searchBox.visibility = View.VISIBLE
+        searchInput.setText(q)          // the watcher sets [query] and reloads
+        if (q.isEmpty()) {
+            reloadNow()
+            searchInput.requestFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
+                ?.showSoftInput(searchInput, 0)
+        }
+        updateSearchAllRow()
+    }
+
+    private fun openStorageDir(type: String) {
+        tab = TAB_STORAGE
+        mediaKind = 0
+        currentDir = Environment.getExternalStoragePublicDirectory(type).takeIf { it.exists() }
+        reloadNow()
+    }
+
+    private val overviewHost = object : FilesOverview.Host {
+        override fun onSearch() = openStorageSearch("")
+        override fun onCategory(key: String) {
+            when (key) {
+                FilesOverview.CAT_DOWNLOADS -> { tab = TAB_DOWNLOADS; reloadNow() }
+                FilesOverview.CAT_PHOTOS -> { tab = TAB_MEDIA; mediaKind = 1; reloadNow() }
+                FilesOverview.CAT_VIDEOS -> { tab = TAB_MEDIA; mediaKind = 2; reloadNow() }
+                FilesOverview.CAT_MUSIC -> openStorageDir(Environment.DIRECTORY_MUSIC)
+                FilesOverview.CAT_DOCS -> openStorageDir(Environment.DIRECTORY_DOCUMENTS)
+                FilesOverview.CAT_APK -> openStorageSearch(".apk")
+            }
+        }
+        override fun bindRecent(index: Int, iv: ImageView) {
+            val m = overviewRecent.getOrNull(index) ?: return
+            adapter.loadThumbInto(iv, "m:" + m.uri, m.path.ifEmpty { null }, m.uri, m.isVideo)
+        }
+        override fun onRecent(index: Int) { overviewRecent.getOrNull(index)?.let { adapter.openMediaItem(it) } }
+        override fun onAllRecent() { tab = TAB_MEDIA; mediaKind = 0; reloadNow() }
+        override fun onTrash() = showTrashSheet()
+        override fun onScheduler() { tab = TAB_DOWNLOADS; reloadNow() }
+    }
 
     private fun currentDmFolderLabel(): String {
         val uri = Prefs.downloadDirUri
@@ -1337,7 +1467,7 @@ class FilesActivity : AppCompatActivity() {
             getString(R.string.files_sort_old),
             getString(R.string.files_sort_size),
             getString(R.string.files_sort_type))
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(R.string.files_sort)
             .setSingleChoiceItems(labels, Prefs.filesSort) { d, which ->
                 Prefs.setFilesSort(which)
@@ -1441,7 +1571,7 @@ class FilesActivity : AppCompatActivity() {
             setText(preset); setSingleLine(true)
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
-        MaterialAlertDialogBuilder(this)
+        ZDialogBuilder(this)
             .setTitle(title)
             .setView(input)
             .setPositiveButton(R.string.save) { _, _ -> onOk(input.text.toString()) }
@@ -1518,7 +1648,7 @@ class FilesActivity : AppCompatActivity() {
         content.addView(editor, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val dlg = MaterialAlertDialogBuilder(this)
+        val dlg = ZDialogBuilder(this)
             .setView(content)
             .create()
         dialogRef = dlg
@@ -1569,14 +1699,15 @@ class FilesActivity : AppCompatActivity() {
         sibIndex: Int = 0,
         onEdit: (() -> Unit)? = null,
         onDelete: (() -> Unit)? = null,
-        showInFolder: File? = null
+        showInFolder: File? = null,
+        thumbKey: String? = null
     ) {
         // v1.7.11: THE tap-a-file path («при нажатии и попытке открыть файлы…
         // сбой и вылетаю из приложения») — fully armored: any failure (icon
         // load, sheet inflation, resolver query) degrades to a toast + report.
         safeSheet("showOpenWithSheet") {
             showOpenWithSheetInner(uri, name, sub, file, builtinMedia,
-                sibUris, sibNames, sibPaths, sibIndex, onEdit, onDelete, showInFolder)
+                sibUris, sibNames, sibPaths, sibIndex, onEdit, onDelete, showInFolder, thumbKey)
         }
     }
 
@@ -1592,7 +1723,8 @@ class FilesActivity : AppCompatActivity() {
         sibIndex: Int,
         onEdit: (() -> Unit)?,
         onDelete: (() -> Unit)?,
-        showInFolder: File?
+        showInFolder: File?,
+        thumbKey: String?
     ) {
         val mime = bestMime(uri, name)
         // v1.7.15 (user: «выбираю установщик — тишина, не устанавливается»):
@@ -1617,6 +1749,12 @@ class FilesActivity : AppCompatActivity() {
             .filter { it.activityInfo != null && it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName + "/" + it.activityInfo.name }
             .sortedBy { (it.loadLabel(packageManager)?.toString() ?: "").lowercase(Locale.getDefault()) }
+
+        if (Prefs.actionSheets) {
+            openWithActionSheet(uri, name, sub, mime, isApk, viewIntent, apps, file, builtinMedia,
+                sibUris, sibNames, sibPaths, sibIndex, onEdit, onDelete, showInFolder, thumbKey)
+            return
+        }
 
         val sheet = BottomSheetDialog(this)
         val scroll = NestedScrollView(this)
@@ -1844,6 +1982,90 @@ class FilesActivity : AppCompatActivity() {
         sheet.show()
     }
 
+    /** v1.9.23: the open-with sheet on the shared [ActionSheet] (user: «в файлах …
+     *  долгий тап по фото … очень топорное sheets»). Same actions as the classic
+     *  sheet: the built-in viewer / installer first, then other apps, then file actions. */
+    private fun openWithActionSheet(
+        uri: Uri, name: String, sub: String, mime: String, isApk: Boolean, viewIntent: Intent,
+        apps: List<ResolveInfo>, file: File?, builtinMedia: Int,
+        sibUris: List<String>, sibNames: List<String>, sibPaths: List<String>, sibIndex: Int,
+        onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, showInFolder: File?, thumbKey: String?
+    ) {
+        val s = com.zephyr.browser.ui.ActionSheet(this)
+        val thumb = thumbKey?.let { thumbCache.get(it) }
+        if (thumb != null) s.header(name, sub) { it.setImageBitmap(thumb) }
+        else s.header(name, sub, previewIcon = when (builtinMedia) {
+            1 -> R.drawable.ic_image; 2 -> R.drawable.ic_video; 3 -> R.drawable.ic_music_note
+            else -> if (isApk) R.drawable.ic_android_file else R.drawable.ic_file
+        })
+
+        // ---- quick: the built-in way first ----
+        when {
+            builtinMedia == 1 -> s.quick(R.drawable.ic_image, getString(R.string.files_view_in_zephyr)) {
+                openPhotoViewer(
+                    if (sibUris.isNotEmpty()) sibUris else listOf(uri.toString()),
+                    if (sibNames.isNotEmpty()) sibNames else listOf(name),
+                    if (sibUris.isNotEmpty()) sibIndex else 0,
+                    if (sibPaths.isNotEmpty()) sibPaths else listOf(""))
+            }
+            builtinMedia != 0 -> s.quick(R.drawable.ic_player_play,
+                getString(if (builtinMedia == 2) R.string.pl_watch_in_zephyr else R.string.pl_listen_in_zephyr)) {
+                try {
+                    startActivity(Intent(this, PlayerActivity::class.java).apply {
+                        action = Intent.ACTION_VIEW
+                        setDataAndType(uri, mime)
+                        putExtra(Intent.EXTRA_TITLE, name)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    })
+                } catch (_: Exception) { Toast.makeText(this, R.string.files_no_app, Toast.LENGTH_SHORT).show() }
+            }
+            isApk -> s.quick(R.drawable.ic_download, getString(R.string.install_action)) {
+                DownloadEngine.installApk(this, uri, name)
+            }
+        }
+        s.quick(R.drawable.im_share, getString(R.string.ctx_q_share)) { shareUri(uri, name) }
+        if (onEdit != null) s.quick(R.drawable.ic_edit, getString(R.string.files_edit)) { onEdit() }
+        if (showInFolder != null) s.quick(R.drawable.ic_folder_open, getString(R.string.as_open_folder)) {
+            tab = TAB_STORAGE
+            currentDir = showInFolder
+            reloadNow()
+        }
+
+        // ---- other apps ----
+        s.group(getString(R.string.as_open_with))
+        for (ri in apps) {
+            val label = ri.loadLabel(packageManager)?.toString() ?: continue
+            s.appItem(try { ri.loadIcon(packageManager) } catch (_: Exception) { null }, label) {
+                if (isApk) DownloadEngine.installApk(this, uri, name)
+                else try {
+                    startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
+                    })
+                } catch (_: Exception) {
+                    try { startActivity(viewIntent) }
+                    catch (_: Exception) { Toast.makeText(this, R.string.files_no_app, Toast.LENGTH_SHORT).show() }
+                }
+            }
+        }
+        s.item(R.drawable.ic_open_new, getString(R.string.files_open_always)) {
+            if (isApk) DownloadEngine.installApk(this, uri, name)
+            else try { startActivity(viewIntent) }
+            catch (_: Exception) {
+                try { startActivity(Intent.createChooser(viewIntent, name)) }
+                catch (_: Exception) { Toast.makeText(this, R.string.files_no_app, Toast.LENGTH_SHORT).show() }
+            }
+        }
+        if (apps.isEmpty()) s.note(getString(R.string.files_no_apps))
+
+        // ---- file actions ----
+        if (file != null || onDelete != null) s.group()
+        if (file != null) s.item(R.drawable.ic_edit, getString(R.string.files_rename)) { renameFile(file) }
+        if (onDelete != null) s.item(R.drawable.ic_delete, getString(R.string.delete), danger = true, action = onDelete)
+        s.show()
+    }
+
     private fun hairline(): Int {
         val c = tint(R.attr.colorOnSurfaceVariant)
         return (c and 0x00FFFFFF) or 0x22000000
@@ -1931,23 +2153,9 @@ class FilesActivity : AppCompatActivity() {
         return total
     }
 
-    private fun copyFile(src: File, dst: File): Boolean = try {
-        dst.parentFile?.mkdirs()
-        src.inputStream().use { input -> dst.outputStream().use { input.copyTo(it, 64 * 1024) } }
-        true
-    } catch (_: Exception) { false }
+    private fun copyFile(src: File, dst: File): Boolean = FileOps.copyFile(src, dst)
 
-    private fun copyDir(src: File, dst: File): Boolean {
-        if (!dst.exists() && !dst.mkdirs()) return false
-        val kids = try { src.listFiles() } catch (_: Exception) { null } ?: return false
-        var ok = true
-        for (k in kids) {
-            val t = File(dst, k.name)
-            if (k.isDirectory) { if (!copyDir(k, t)) ok = false }
-            else if (!copyFile(k, t)) ok = false
-        }
-        return ok
-    }
+    private fun copyDir(src: File, dst: File): Boolean = FileOps.copyDir(src, dst)
 
     private fun moveToTrashStorage(f: File): File? {
         val target = File(trashDir(), System.currentTimeMillis().toString() + "_" + f.name)
@@ -1962,48 +2170,7 @@ class FilesActivity : AppCompatActivity() {
     /** Storage file/folder → trash + DB row. */
     private fun moveToTrashFile(f: File) {
         ioLaunch {
-            val size = dirSize(f)
-            val stored = moveToTrashStorage(f)
-            if (stored != null) {
-                try {
-                    db().trashDao().insert(TrashEntry(
-                        originalPath = f.absolutePath, fileName = f.name,
-                        storedPath = stored.absolutePath, isDir = f.isDirectory,
-                        size = size, deletedAt = System.currentTimeMillis()))
-                } catch (_: Exception) {}
-            }
-            main.post {
-                Toast.makeText(this@FilesActivity,
-                    if (stored != null) R.string.files_to_trash else R.string.files_delete_failed,
-                    Toast.LENGTH_SHORT).show()
-                loadAsync()
-            }
-        }
-    }
-
-    /** MediaStore item → copy into trash, then delete the provider row. */
-    private fun moveToTrashMedia(uri: Uri, name: String, size: Long, pathHint: String) {
-        ioLaunch {
-            val stored = File(trashDir(), System.currentTimeMillis().toString() + "_" + name)
-            var ok = false
-            try {
-                contentResolver.openInputStream(uri)?.use { input ->
-                    stored.outputStream().use { input.copyTo(it, 64 * 1024) }
-                }
-                val deleted = try { contentResolver.delete(uri, null, null) > 0 } catch (_: Exception) { false }
-                if (deleted) ok = true else stored.delete()
-            } catch (_: Exception) { stored.delete() }
-            if (ok) {
-                val original = pathHint.ifEmpty {
-                    File(Environment.getExternalStorageDirectory(), name).absolutePath
-                }
-                try {
-                    db().trashDao().insert(TrashEntry(
-                        originalPath = original, fileName = name,
-                        storedPath = stored.absolutePath, isDir = false,
-                        size = size, deletedAt = System.currentTimeMillis()))
-                } catch (_: Exception) {}
-            }
+            val ok = trashFileNow(f)
             main.post {
                 Toast.makeText(this@FilesActivity,
                     if (ok) R.string.files_to_trash else R.string.files_delete_failed,
@@ -2013,21 +2180,58 @@ class FilesActivity : AppCompatActivity() {
         }
     }
 
-    private fun uniqueTarget(dest: File): File {
-        if (!dest.exists()) return dest
-        val parent = dest.parentFile ?: return dest
-        val name = dest.name
-        val dot = name.lastIndexOf('.')
-        var i = 1
-        while (i < 200) {
-            val cand = if (dot > 0)
-                File(parent, name.substring(0, dot) + " ($i)" + name.substring(dot))
-            else File(parent, "$name ($i)")
-            if (!cand.exists()) return cand
-            i++
-        }
-        return File(parent, System.currentTimeMillis().toString() + "_" + name)
+    /** Storage file/folder → trash + DB row, on the calling (IO) thread. */
+    private suspend fun trashFileNow(f: File): Boolean {
+        val size = dirSize(f)
+        val stored = moveToTrashStorage(f) ?: return false
+        try {
+            db().trashDao().insert(TrashEntry(
+                originalPath = f.absolutePath, fileName = f.name,
+                storedPath = stored.absolutePath, isDir = f.isDirectory,
+                size = size, deletedAt = System.currentTimeMillis()))
+        } catch (_: Exception) {}
+        return true
     }
+
+    /** MediaStore item → copy into trash, then delete the provider row. */
+    private fun moveToTrashMedia(uri: Uri, name: String, size: Long, pathHint: String) {
+        ioLaunch {
+            val ok = trashMediaNow(uri, name, size, pathHint)
+            main.post {
+                Toast.makeText(this@FilesActivity,
+                    if (ok) R.string.files_to_trash else R.string.files_delete_failed,
+                    Toast.LENGTH_SHORT).show()
+                loadAsync()
+            }
+        }
+    }
+
+    /** MediaStore item → trash + DB row, on the calling (IO) thread. */
+    private suspend fun trashMediaNow(uri: Uri, name: String, size: Long, pathHint: String): Boolean {
+        val stored = File(trashDir(), System.currentTimeMillis().toString() + "_" + name)
+        var ok = false
+        try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                stored.outputStream().use { input.copyTo(it, 64 * 1024) }
+            }
+            val deleted = try { contentResolver.delete(uri, null, null) > 0 } catch (_: Exception) { false }
+            if (deleted) ok = true else stored.delete()
+        } catch (_: Exception) { stored.delete() }
+        if (ok) {
+            val original = pathHint.ifEmpty {
+                File(Environment.getExternalStorageDirectory(), name).absolutePath
+            }
+            try {
+                db().trashDao().insert(TrashEntry(
+                    originalPath = original, fileName = name,
+                    storedPath = stored.absolutePath, isDir = false,
+                    size = size, deletedAt = System.currentTimeMillis()))
+            } catch (_: Exception) {}
+        }
+        return ok
+    }
+
+    private fun uniqueTarget(dest: File): File = FileOps.uniqueTarget(dest)
 
     private fun restoreFromTrash(t: TrashEntry) {
         ioLaunch {
@@ -2220,7 +2424,7 @@ class FilesActivity : AppCompatActivity() {
                 isClickable = true
                 setOnClickListener {
                     sheet.dismiss()
-                    MaterialAlertDialogBuilder(this@FilesActivity)
+                    ZDialogBuilder(this@FilesActivity)
                         .setTitle(R.string.files_trash_clear)
                         .setMessage(R.string.files_trash_confirm)
                         .setPositiveButton(R.string.delete) { _, _ -> clearTrash() }
@@ -2289,6 +2493,7 @@ class FilesActivity : AppCompatActivity() {
         /** grid vs list = different view types → toggling recreates the holders.
          *  Manager/cards/empty rows stay LIST-styled (full span) even in grid mode. */
         override fun getItemViewType(position: Int): Int {
+            if (items.getOrNull(position) is Item.Overview) return 2
             if (!Prefs.filesGrid) return 0
             return when (items.getOrNull(position)) {
                 is Item.Dm, is Item.Card, is Item.Hint, is Item.Msg, is Item.Sched,
@@ -2318,6 +2523,10 @@ class FilesActivity : AppCompatActivity() {
         }
 
         private fun onCreateHolder(ctx: android.content.Context, viewType: Int): VH {
+            if (viewType == 2) return VH(FrameLayout(ctx).apply {
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            })
             val grid = viewType == 1
             val row = LinearLayout(ctx).apply {
                 orientation = if (grid) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -2396,6 +2605,10 @@ class FilesActivity : AppCompatActivity() {
                     is Item.Media -> bindMedia(h, item, ctx)
                     is Item.Fs -> bindFs(h, item, ctx)
                     is Item.Sched -> bindSched(h, ctx)
+                    is Item.Overview -> (h.itemView as FrameLayout).apply {
+                        removeAllViews()
+                        addView(FilesOverview.build(ctx, item.data, overviewHost))
+                    }
                     is Item.Msg -> {
                         resetBasic(h, ctx, false)
                         h.thumb!!.visibility = View.GONE   // GONE even in grid — no empty slab
@@ -2507,6 +2720,7 @@ class FilesActivity : AppCompatActivity() {
             h.more?.visibility = if (grid) View.GONE else View.VISIBLE
             h.itemView.setOnClickListener(null)
             h.itemView.setOnLongClickListener(null)
+            h.itemView.foreground = null
         }
 
         private fun typeColor(name: String): Int = when {
@@ -2547,7 +2761,7 @@ class FilesActivity : AppCompatActivity() {
                 it.relPath != null -> it.relPath.ifEmpty { getString(R.string.files_root) } + "  ·  " + sizeTxt
                 else -> sizeTxt + "  ·  " + fmt.format(Date(f.lastModified()))
             }
-            h.itemView.setOnClickListener {
+            val open = {
                 if (isDir) { currentDir = f; reloadNow() }
                 else {
                     // v1.7.17: builtinMedia routes image/video/audio rows to the
@@ -2570,8 +2784,38 @@ class FilesActivity : AppCompatActivity() {
                         onDelete = { moveToTrashFile(f) })
                 }
             }
-            h.itemView.setOnLongClickListener { fsSheet(f); true }
-            h.more?.setOnClickListener { fsSheet(f) }
+            bindPick(h, Picked.Disk(f), open) { fsSheet(f) }
+        }
+
+        /**
+         * v1.9.23: tap opens and long-press / ⋮ shows the row's menu — until a
+         * selection is active: then every tap toggles the row. Long-press starts
+         * the selection when Prefs.filesMultiSelect is on.
+         */
+        private fun bindPick(h: VH, p: Picked, open: () -> Unit, menu: () -> Unit) {
+            h.itemView.setOnClickListener { if (selection.active) togglePick(p) else open() }
+            h.itemView.setOnLongClickListener {
+                if (Prefs.filesMultiSelect) { Haptics.tick(it); togglePick(p) } else menu()
+                true
+            }
+            h.more?.setOnClickListener { if (selection.active) togglePick(p) else menu() }
+            markPick(h, p)
+        }
+
+        /** The selection look of one row (none outside a selection). */
+        fun markPick(h: VH, p: Picked?) {
+            h.itemView.foreground = if (p == null || !selection.active) null
+                else SelectionMark(tint(R.attr.colorPrimary), tint(R.attr.colorOnPrimary),
+                    resources.displayMetrics.density, p.key in selection)
+        }
+
+        /** A payload-only rebind repaints the selection marks, nothing else (no thumbnail reloads). */
+        override fun onBindViewHolder(h: VH, position: Int, payloads: MutableList<Any>) {
+            if (payloads.isNotEmpty() && payloads.all { it === SEL_PAYLOAD }) {
+                markPick(h, pickedOf(items.getOrNull(position)))
+                return
+            }
+            super.onBindViewHolder(h, position, payloads)
         }
 
         /** Long-press / ⋮ for storage entries: dirs keep a compact sheet; files
@@ -2595,7 +2839,19 @@ class FilesActivity : AppCompatActivity() {
                     sibUris = listOf(fu.toString()), sibNames = listOf(f.name),
                     sibPaths = listOf(f.absolutePath),
                     onEdit = if (isTextFile(f.name)) { { openTextEditor(f.absolutePath, null) } } else null,
-                    onDelete = { moveToTrashFile(f) })
+                    onDelete = { moveToTrashFile(f) },
+                    thumbKey = "f:" + f.absolutePath)
+                return
+            }
+            if (Prefs.actionSheets) {
+                // a folder: its name, rename, delete
+                com.zephyr.browser.ui.ActionSheet(this@FilesActivity).apply {
+                    header(f.name, f.parentFile?.absolutePath, previewIcon = R.drawable.ic_folder)
+                    group()
+                    item(R.drawable.ic_edit, getString(R.string.files_rename)) { renameFile(f) }
+                    group()
+                    item(R.drawable.ic_delete, getString(R.string.delete), danger = true) { moveToTrashFile(f) }
+                }.show()
                 return
             }
             val sheet = BottomSheetDialog(this@FilesActivity)
@@ -2636,9 +2892,9 @@ class FilesActivity : AppCompatActivity() {
             val uri = Uri.parse(mi.uri)
             val folder = if (mi.path.isNotEmpty() && File(mi.path).parentFile?.exists() == true && hasAllFiles())
                 File(mi.path).parentFile else null
-            h.itemView.setOnClickListener { mediaOpen(mi, uri, folder) }
-            h.itemView.setOnLongClickListener { mediaOpen(mi, uri, folder); true }
-            h.more?.setOnClickListener { mediaOpen(mi, uri, folder) }
+            bindPick(h, Picked.Media(uri, mi.name, mi.size, mi.path), { mediaOpen(mi, uri, folder) }) {
+                mediaOpen(mi, uri, folder)
+            }
         }
 
         /** v1.7.9: tapping media asks WHICH APP to use (user request); the
@@ -2647,6 +2903,13 @@ class FilesActivity : AppCompatActivity() {
          *  viewer with a SIBLING WINDOW — all adapter items of the same kind
          *  (images vs video), capped at 120 centered on the tapped one, so
          *  swiping in the viewer walks the whole camera roll. */
+        /** v1.9.23: open a media item from outside the list (overview «Недавние»). */
+        fun openMediaItem(mi: Item.Media) {
+            val folder = if (mi.path.isNotEmpty() && File(mi.path).parentFile?.exists() == true && hasAllFiles())
+                File(mi.path).parentFile else null
+            mediaOpen(mi, Uri.parse(mi.uri), folder)
+        }
+
         private fun mediaOpen(mi: Item.Media, uri: Uri, folder: File?) {
             val sibUris = ArrayList<String>(items.size)
             val sibNames = ArrayList<String>(items.size)
@@ -2683,7 +2946,8 @@ class FilesActivity : AppCompatActivity() {
                 sibUris = sibUris, sibNames = sibNames, sibPaths = sibPaths, sibIndex = sibIndex,
                 onEdit = if (isTextFile(mi.name)) { { openTextEditor(null, uri) } } else null,
                 onDelete = { moveToTrashMedia(uri, mi.name, mi.size, mi.path) },
-                showInFolder = folder)
+                showInFolder = folder,
+                thumbKey = "m:" + mi.uri)
         }
 
         // ---- download-manager rows ----
@@ -2762,16 +3026,14 @@ class FilesActivity : AppCompatActivity() {
                     act(R.drawable.ic_delete, getString(R.string.delete)) { deleteDmRow(e) }
                 }
                 else -> { // done → same open-with sheet as everywhere else
+                    // v1.9.23 (user: «между полями сильное расстояние»): share + ⋮ sat on
+                    // their own line UNDER the text, doubling every row. The row's own ⋮
+                    // opens the sheet, and Share is one of its rows.
                     h.itemView.setOnClickListener { openDmFile(e) }
                     h.itemView.setOnLongClickListener { dmSheet(e); true }
-                    h.more?.visibility = View.GONE
-                    act(R.drawable.ic_share, getString(R.string.share)) {
-                        if (e.path.isNotEmpty()) {
-                            val uri = if (e.path.startsWith("/")) fileUri(File(e.path)) else Uri.parse(e.path)
-                            shareUri(uri, e.fileName)
-                        }
-                    }
-                    act(R.drawable.ic_more_vert, getString(R.string.open)) { dmSheet(e) }
+                    acts.visibility = View.GONE
+                    h.more?.visibility = View.VISIBLE
+                    h.more?.setOnClickListener { dmSheet(e) }
                 }
             }
             if (e.status != 1) {
@@ -2823,9 +3085,42 @@ class FilesActivity : AppCompatActivity() {
             }
         }
 
+        /** v1.9.23: a download row's sheet on the shared [ActionSheet]. */
+        private fun dmActionSheet(e: DownloadEntry) {
+            val s = com.zephyr.browser.ui.ActionSheet(this@FilesActivity)
+            val thumb = if (e.path.startsWith("/")) thumbCache.get("f:" + e.path) else null
+            val sub = Formatter.formatFileSize(this@FilesActivity, if (e.size > 0) e.size else e.totalBytes) +
+                "  ·  " + fmt.format(Date(e.addedAt))
+            if (thumb != null) s.header(e.fileName, sub) { it.setImageBitmap(thumb) }
+            else s.header(e.fileName, sub, previewIcon = if (isImageName(e.fileName)) R.drawable.ic_image else R.drawable.ic_file)
+            if (e.status == 1 && e.path.isNotEmpty()) {
+                s.quick(R.drawable.ic_open_new, getString(R.string.as_open)) { openDmFile(e) }
+                s.quick(R.drawable.im_share, getString(R.string.ctx_q_share)) {
+                    shareUri(if (e.path.startsWith("/")) fileUri(File(e.path)) else Uri.parse(e.path), e.fileName)
+                }
+            }
+            if (e.url.startsWith("http") && e.status != 1)
+                s.quick(R.drawable.ic_replay, getString(R.string.dm_retry)) { DownloadEngine.retry(e.id) }
+            if (e.url.startsWith("http")) {
+                s.group()
+                s.item(R.drawable.im_copylink, getString(R.string.as_copy_source), com.zephyr.browser.Urls.domainOf(e.url).ifEmpty { null }) {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("url", e.url))
+                    Toast.makeText(this@FilesActivity, R.string.copied, Toast.LENGTH_SHORT).show()
+                }
+            }
+            s.group()
+            s.item(R.drawable.ic_delete, getString(R.string.delete), danger = true) {
+                if (e.status == 0 || e.status == 3) DownloadEngine.cancel(e.id)
+                deleteDmRow(e)
+            }
+            s.show()
+        }
+
         private fun dmSheet(e: DownloadEntry) {
             // v1.7.11: armored like every other sheet builder
             safeSheet("dmSheet") {
+            if (Prefs.actionSheets) { dmActionSheet(e); return@safeSheet }
             val sheet = BottomSheetDialog(this@FilesActivity)
             val col = LinearLayout(this@FilesActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(12), dp(8), dp(20)) }
             fun sRow(iconRes: Int, label: String, fn: () -> Unit) {
@@ -2891,7 +3186,12 @@ class FilesActivity : AppCompatActivity() {
          *  cache-hit path as belt-and-braces). Rounds 12-b/13-b chased a
          *  queueing ghost — that diagnosis is retired. */
         private fun loadThumb(h: VH, key: String, path: String?, uri: String?, isVideo: Boolean) {
-            val iv = h.thumb ?: return
+            loadThumbInto(h.thumb ?: return, key, path, uri, isVideo)
+        }
+
+        /** v1.9.23: the same cached, newest-first thumbnail load for any ImageView
+         *  (the overview's «Недавние» use it too). */
+        fun loadThumbInto(iv: ImageView, key: String, path: String?, uri: String?, isVideo: Boolean) {
             iv.tag = key
             iv.scaleType = ImageView.ScaleType.CENTER_CROP
             iv.background = SettingsUi.rounded(iv.context, dp(14))
@@ -3035,6 +3335,141 @@ class FilesActivity : AppCompatActivity() {
             var maxDim = maxOf(w, h)
             while (maxDim / s > target * 2) s *= 2
             return s
+        }
+    }
+
+    // ------------------------------------------------------------- v1.9.23: selection
+
+    private fun pickedOf(item: Item?): Picked? = when (item) {
+        is Item.Fs -> Picked.Disk(item.file)
+        is Item.Media -> Picked.Media(Uri.parse(item.uri), item.name, item.size, item.path)
+        else -> null
+    }
+
+    private fun togglePick(p: Picked) {
+        selection.toggle(p)
+        renderSelection()
+    }
+
+    /** Bars, title row, FAB and row marks follow [selection]. */
+    private fun renderSelection() {
+        if (!::selBars.isInitialized) return
+        selBars.render(selection)
+        headerRow.visibility = if (selection.active) View.GONE else View.VISIBLE
+        val busyBottom = selection.active || selection.clip != null
+        fab.visibility = if (busyBottom || tab == TAB_MEDIA || tab == TAB_OVERVIEW) View.GONE else View.VISIBLE
+        adapter.notifyItemRangeChanged(0, items.size, SEL_PAYLOAD)
+    }
+
+    private fun storageRoot(): File = Environment.getExternalStorageDirectory()
+
+    /** Where a new archive goes: the open folder on «Память», Download elsewhere. */
+    private fun zipTargetDir(): File =
+        if (tab == TAB_STORAGE) currentDir ?: storageRoot()
+        else Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    private val selectionHost = object : FileSelectionBars.Host {
+        override fun onSelectionClose() { selection.clear(); renderSelection() }
+
+        override fun onSelectAll() {
+            selection.selectAll(items.mapNotNull { pickedOf(it) })
+            renderSelection()
+        }
+
+        override fun onCopy() {
+            selection.clip = selection.items
+            selection.clear()
+            renderSelection()
+        }
+
+        override fun onPaste() {
+            val rows = selection.clip ?: return
+            if (tab != TAB_STORAGE || !hasAllFiles()) {
+                // pasting needs a folder: go to «Память» and let the user pick one
+                toast(getString(R.string.fsel_open_folder))
+                if (tab != TAB_STORAGE) { tab = TAB_STORAGE; reloadNow() }
+                return
+            }
+            val dir = currentDir ?: storageRoot()
+            selection.clip = null
+            renderSelection()
+            ioLaunch {
+                val (ok, bad) = FileOps.copyInto(this@FilesActivity, rows, dir)
+                main.post {
+                    toast(if (bad == 0) getString(R.string.fsel_pasted, ok)
+                        else getString(R.string.fsel_paste_partial, ok, bad))
+                    loadAsync()
+                }
+            }
+        }
+
+        override fun onClipCancel() { selection.clip = null; renderSelection() }
+
+        override fun onZip() {
+            val rows = selection.items
+            if (rows.isEmpty()) return
+            val preset = if (rows.size == 1) rows[0].name.substringBeforeLast('.').ifEmpty { rows[0].name }
+                else "Archive_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            inputDialog(getString(R.string.fsel_zip_name), preset) { typed ->
+                val name = typed.trim().removeSuffix(".zip").replace(Regex("""[\\/:*?"<>|]"""), "_").ifEmpty { preset }
+                val dir = zipTargetDir().apply { mkdirs() }
+                val dest = uniqueTarget(File(dir, "$name.zip"))
+                selection.clear()
+                renderSelection()
+                toast(getString(R.string.fsel_zipping))
+                ioLaunch {
+                    val ok = FileOps.zip(this@FilesActivity, rows, dest)
+                    if (ok) MediaScannerConnection.scanFile(this@FilesActivity, arrayOf(dest.absolutePath), null, null)
+                    main.post {
+                        toast(if (ok) getString(R.string.fsel_zip_done, dest.name) else getString(R.string.fsel_zip_failed))
+                        loadAsync()
+                    }
+                }
+            }
+        }
+
+        override fun onShare() {
+            val uris = ArrayList<Uri>()
+            for (p in selection.items) when (p) {
+                is Picked.Disk -> if (p.file.isFile) uris.add(fileUri(p.file))
+                is Picked.Media -> uris.add(p.uri)
+            }
+            if (uris.isEmpty()) { toast(getString(R.string.fsel_no_share)); return }
+            val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).apply {
+                putExtra(Intent.EXTRA_STREAM, uris[0])
+            } else Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            }
+            send.type = "*/*"
+            // the grant covers every uri only through ClipData
+            send.clipData = android.content.ClipData.newRawUri(null, uris[0]).also { c ->
+                for (u in uris.drop(1)) c.addItem(android.content.ClipData.Item(u))
+            }
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try { startActivity(Intent.createChooser(send, null)) } catch (_: Exception) {}
+        }
+
+        override fun onTrash() {
+            val rows = selection.items
+            if (rows.isEmpty()) return
+            selection.clear()
+            renderSelection()
+            ioLaunch {
+                var ok = 0
+                for (p in rows) {
+                    val done = when (p) {
+                        is Picked.Disk -> trashFileNow(p.file)
+                        is Picked.Media -> trashMediaNow(p.uri, p.name, p.size, p.path)
+                    }
+                    if (done) ok++
+                }
+                main.post {
+                    toast(if (ok > 0) getString(R.string.fsel_trashed, ok) else getString(R.string.files_delete_failed))
+                    loadAsync()
+                }
+            }
         }
     }
 

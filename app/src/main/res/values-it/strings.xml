@@ -1,0 +1,577 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zephyr</string>
+
+    <!-- navigation & common -->
+    <string name="ok">OK</string>
+    <string name="cancel">Annulla</string>
+    <string name="save">Salva</string>
+    <string name="delete">Elimina</string>
+    <string name="edit">Modifica</string>
+    <string name="close">Chiudi</string>
+    <string name="retry">Riprova</string>
+    <string name="allow">Consenti</string>
+    <string name="block">Blocca</string>
+    <string name="always">Sempre</string>
+    <string name="done">Fine</string>
+    <string name="copied">Copiato</string>
+    <string name="saved">Salvato</string>
+    <string name="deleted">Eliminato</string>
+    <string name="empty_list">Non c\'è ancora nulla qui</string>
+    <string name="menu">Menu</string>
+    <string name="tabs">Schede</string>
+    <string name="settings">Impostazioni</string>
+    <string name="share_via">Condividi tramite</string>
+    <string name="not_now">Non ora</string>
+    <string name="javascript">JavaScript</string>
+    <string name="continue_anyway">Continua comunque</string>
+    <string name="back_to_safety">Torna alla sicurezza</string>
+    <string name="app_not_found">Nessuna app trovata</string>
+    <string name="external_app">App esterna</string>
+    <string name="dont_ask_again">Non chiedere più per questo sito</string>
+
+    <!-- omnibox -->
+    <string name="omnibox_hint">Cerca o inserisci un URL</string>
+    <string name="omnibox_engine_hint">Cerca con %s o inserisci un URL</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_forward">Avanti</string>
+    <string name="nav_reload">Ricarica</string>
+    <string name="nav_search">Cerca</string>
+    <string name="nav_share">Condividi</string>
+    <string name="site_info">Info sito</string>
+
+    <!-- toolbar actions -->
+    <string name="bookmarks">Segnalibri</string>
+    <string name="history">Cronologia</string>
+    <string name="downloads">Download</string>
+    <string name="voice_search">Ricerca vocale</string>
+    <string name="voice_unavailable">Ricerca vocale non disponibile</string>
+    <string name="image_search">Cerca con un\'immagine</string>
+    <string name="ai_chat">Chat IA</string>
+    <string name="reader_mode">Modalità lettura</string>
+    <string name="new_private_tab">Nuova scheda privata</string>
+    <string name="pc_mode">Modalità desktop</string>
+    <string name="pc_mode_on">Modalità desktop attiva</string>
+    <string name="pc_mode_off">Modalità desktop disattivata</string>
+    <string name="find_on_page">Trova nella pagina</string>
+    <string name="translate">Traduci</string>
+    <string name="add_bookmark">Aggiungi segnalibro</string>
+    <string name="page_source">Sorgente pagina</string>
+    <string name="find_hint">Trova nella pagina…</string>
+    <string name="find_prev">Precedente</string>
+    <string name="find_next">Successivo</string>
+
+    <!-- engines -->
+    <string name="search_engine">Motore di ricerca</string>
+    <string name="engine_google">Google</string>
+    <string name="engine_yandex">Yandex</string>
+    <string name="engine_duckduckgo">DuckDuckGo</string>
+    <string name="engine_bing">Bing</string>
+    <string name="engine_brave">Brave</string>
+    <string name="engine_startpage">Startpage</string>
+    <string name="engine_ecosia">Ecosia</string>
+    <string name="engine_custom">Motore di ricerca personalizzato</string>
+    <string name="suggestion_search">Cerca con %s</string>
+    <string name="suggestion_history">Cronologia</string>
+    <string name="suggestion_bookmark">Segnalibro</string>
+
+    <!-- errors -->
+    <string name="err_cannot_load">Impossibile caricare la pagina</string>
+    <string name="err_http">Errore HTTP %d</string>
+    <string name="ssl_error_title">Connessione non sicura</string>
+    <string name="ssl_error_msg">Il certificato di %s non è valido. Continuare comunque?</string>
+    <string name="renderer_crashed">Scheda riavviata dopo un arresto anomalo</string>
+
+    <!-- permissions -->
+    <string name="geo_title">Richiesta di posizione</string>
+    <string name="geo_msg">Il sito %s vuole conoscere la tua posizione</string>
+    <string name="perm_title">Autorizzazione del sito</string>
+    <string name="perm_msg">Il sito %s richiede l\'accesso a: %s</string>
+    <string name="perm_camera">Fotocamera</string>
+    <string name="perm_mic">Microfono</string>
+    <string name="perm_camera_mic">Fotocamera e microfono</string>
+    <string name="choose_file">Scegli file</string>
+
+    <!-- downloads -->
+    <string name="dl_title">Scarica file</string>
+    <string name="dl_msg">File: %s\nDimensione: %s</string>
+    <string name="dl_unknown_size">sconosciuta</string>
+    <string name="dl_download_btn">Scarica</string>
+    <string name="dl_complete">Download completato</string>
+    <string name="dl_failed">Download non riuscito</string>
+    <string name="dl_open">Apri</string>
+    <string name="dl_share">Condividi</string>
+    <string name="dl_play">Apri nel lettore</string>
+    <string name="dl_delete_confirm">Eliminare questo download?</string>
+    <string name="dl_clear_list">Svuota elenco</string>
+    <string name="dl_open_failed">Nessuna app può aprire questo file</string>
+
+    <!-- passwords -->
+    <string name="save_password_title">Salvare la password?</string>
+    <string name="save_password_msg">Salvare la password per %s (accesso: %s) nella cassaforte protetta?</string>
+    <string name="panel_passwords">Password</string>
+    <string name="pwd_unlock_title">Accesso alle password</string>
+    <string name="pwd_enter_pin">Inserisci il tuo PIN</string>
+    <string name="pwd_set_pin">Imposta un PIN</string>
+    <string name="pwd_set_pin_msg">Il PIN protegge le password salvate</string>
+    <string name="pwd_wrong_pin">PIN errato</string>
+    <string name="pwd_generate">Genera password</string>
+    <string name="pwd_gen_length">Lunghezza</string>
+    <string name="pwd_gen_upper">Maiuscole</string>
+    <string name="pwd_gen_digits">Cifre</string>
+    <string name="pwd_gen_special">Caratteri speciali</string>
+    <string name="pwd_gen_use">Usa password</string>
+    <string name="pwd_show">Mostra</string>
+    <string name="pwd_hide">Nascondi</string>
+    <string name="pwd_copy_login">Copia nome utente</string>
+    <string name="pwd_copy_password">Copia password</string>
+    <string name="pwd_delete_confirm">Eliminare questa password salvata?</string>
+    <string name="pwd_export_csv">Esporta CSV</string>
+    <string name="pwd_clipboard_30s">Negli appunti per 30 secondi</string>
+    <string name="pwd_empty">Nessuna password salvata</string>
+
+    <!-- bookmarks -->
+    <string name="panel_bookmarks">Segnalibri</string>
+    <string name="bm_group_regular">Normali</string>
+    <string name="bm_group_private">Private</string>
+    <string name="bm_new_folder">Nuova cartella</string>
+    <string name="bm_folder_name">Nome cartella</string>
+    <string name="bm_folder_root">Nessuna cartella</string>
+    <string name="bm_rename">Rinomina</string>
+    <string name="bm_edit">Modifica</string>
+    <string name="bm_title">Titolo</string>
+    <string name="bm_url">URL</string>
+    <string name="bm_delete_confirm">Eliminare questo segnalibro?</string>
+    <string name="bm_folder_delete_confirm">Eliminare la cartella? I segnalibri verranno conservati senza cartella.</string>
+    <string name="bm_import_html">Importa HTML</string>
+    <string name="bm_export_html">Esporta HTML</string>
+    <string name="bm_imported">Segnalibri importati: %d</string>
+    <string name="bm_exported">Esportato: %s</string>
+    <string name="bm_open_new_tab">Apri in una nuova scheda</string>
+    <string name="bm_move_to">Sposta nella cartella</string>
+    <string name="bm_exists">Già nei segnalibri</string>
+    <string name="bm_saved">Segnalibro salvato</string>
+    <string name="bm_sort_alpha">Per titolo</string>
+    <string name="bm_sort_date">Per data</string>
+    <string name="bm_private_hint">I segnalibri privati sono nascosti nella modalità normale</string>
+
+    <!-- history -->
+    <string name="panel_history">Cronologia</string>
+    <string name="hist_search_hint">Cerca nella cronologia…</string>
+    <string name="hist_today">Oggi</string>
+    <string name="hist_yesterday">Ieri</string>
+    <string name="hist_week">Ultimi 7 giorni</string>
+    <string name="hist_month">Ultimi 30 giorni</string>
+    <string name="hist_older">Più vecchi</string>
+    <string name="hist_delete_period">Elimina periodo</string>
+    <string name="hist_clear_all">Cancella tutta la cronologia</string>
+    <string name="hist_clear_confirm">Eliminare definitivamente la cronologia?</string>
+    <string name="hist_delete_site">Elimina tutte le voci di %s</string>
+    <string name="hist_delete_entry_confirm">Eliminare questa voce?</string>
+
+    <!-- scripts & autofill -->
+    <string name="panel_scripts">Script utente</string>
+    <string name="scr_new">Nuovo script</string>
+    <string name="scr_name">Nome</string>
+    <string name="scr_code">Codice (JavaScript)</string>
+    <string name="scr_domains">Domini (separati da virgole, * per tutti)</string>
+    <string name="scr_import">Importa .js</string>
+    <string name="scr_export">Esporta JSON</string>
+    <string name="scr_delete_confirm">Eliminare questo script?</string>
+    <string name="scr_empty">Nessuno script</string>
+    <string name="panel_autofill">Compilazione automatica</string>
+    <string name="af_new_profile">Nuovo profilo</string>
+    <string name="af_label">Nome profilo</string>
+    <string name="af_fields">Campi (chiave=valore, uno per riga)</string>
+    <string name="af_delete_confirm">Eliminare questo profilo?</string>
+    <string name="af_empty">Nessun profilo</string>
+
+    <string name="panel_downloads">Download</string>
+
+    <!-- main menu -->
+    <string name="menu_new_tab">Nuova scheda</string>
+    <string name="menu_new_private">Nuova scheda privata</string>
+    <string name="menu_bookmarks">Segnalibri</string>
+    <string name="menu_history">Cronologia</string>
+    <string name="menu_downloads">Download</string>
+    <string name="menu_passwords">Password</string>
+    <string name="menu_scripts">Script</string>
+    <string name="menu_autofill">Compilazione automatica</string>
+    <string name="menu_share">Condividi</string>
+    <string name="menu_add_bookmark">Aggiungi ai segnalibri</string>
+    <string name="menu_find">Trova nella pagina</string>
+    <string name="menu_reader">Modalità lettura</string>
+    <string name="menu_translate">Traduci pagina</string>
+    <string name="menu_desktop">Versione desktop</string>
+    <string name="menu_settings">Impostazioni</string>
+    <string name="menu_adblock_shield">Blocco annunci</string>
+    <string name="menu_blocked_today">Bloccati oggi</string>
+    <string name="menu_blocked_total">Totale di sempre</string>
+    <string name="menu_page_appearance">Aspetto della pagina</string>
+    <string name="menu_more">Altro</string>
+    <string name="menu_private_on">La modalità privata è attiva</string>
+    <string name="add_home_need_page">Apri una pagina prima di aggiungerla alla schermata Home</string>
+    <string name="menu_add_home">Aggiungi a schermata Home</string>
+    <string name="menu_copy_link">Copia link</string>
+    <string name="menu_open_external">Apri in un altro browser</string>
+    <string name="menu_clear_site">Cancella dati sito</string>
+    <string name="clear_site_confirm">Eliminare cookie, archiviazione e cache di questo sito?</string>
+    <string name="add_home_not_supported">Impossibile aggiungere la scorciatoia</string>
+
+    <!-- page appearance -->
+    <string name="appearance_system">Sistema</string>
+    <string name="appearance_light">Chiaro</string>
+    <string name="appearance_dark">Scuro</string>
+    <string name="appearance_sepia">Seppia</string>
+    <string name="appearance_gray">Scala di grigi</string>
+    <string name="appearance_contrast">Contrasto</string>
+
+    <!-- context menu -->
+    <string name="ctx_open">Apri</string>
+    <string name="ctx_open_new">Apri in una nuova scheda</string>
+    <string name="ctx_open_bg">Apri in una scheda in background</string>
+    <string name="ctx_open_private">Apri in una scheda privata</string>
+    <string name="ctx_download">Scarica file</string>
+    <string name="ctx_copy">Copia link</string>
+    <string name="ctx_copy_text">Copia testo</string>
+    <string name="ctx_copy_link">Copia indirizzo di destinazione</string>
+    <string name="ctx_share">Condividi link</string>
+    <string name="ctx_share_image">Condividi immagine</string>
+    <string name="ctx_search_image">Cerca immagini simili</string>
+    <string name="ctx_open_image">Apri immagine</string>
+    <string name="ctx_save_image">Salva immagine</string>
+
+    <!-- site info -->
+    <string name="site_settings_title">Impostazioni sito</string>
+    <string name="site_js">JavaScript</string>
+    <string name="site_cookies">Cookie</string>
+    <string name="site_images">Immagini</string>
+    <string name="site_popups">Finestre popup</string>
+    <string name="site_desktop">Versione desktop</string>
+    <string name="site_clear_data">Cancella dati sito</string>
+    <string name="site_data_cleared">Dati sito cancellati</string>
+    <string name="site_copy_url">Copia indirizzo</string>
+    <string name="site_share">Condividi</string>
+    <string name="site_secure">La connessione è sicura</string>
+    <string name="site_insecure">La connessione non è sicura</string>
+    <string name="site_not_set">Predefinito</string>
+
+    <!-- reader -->
+    <string name="reader_unavailable">La modalità lettura non è disponibile per questa pagina</string>
+    <string name="reader_listen">Ascolta</string>
+    <string name="reader_stop">Interrompi</string>
+    <string name="reader_font_up">Più grande</string>
+    <string name="reader_font_down">Più piccolo</string>
+    <string name="reader_tts_fail">Sintesi vocale non disponibile</string>
+
+    <!-- tab switcher -->
+    <string name="ts_regular">Normali</string>
+    <string name="ts_private">Private</string>
+    <string name="ts_close_all">Chiudi tutto</string>
+    <string name="ts_close_others">Chiudi le altre</string>
+    <string name="ts_empty">Nessuna scheda</string>
+    <string name="ts_new_tab">Nuova scheda</string>
+    <string name="ts_incognito_banner">Sei in modalità privata</string>
+
+    <!-- home -->
+    <string name="home_search_hint">Cerca o inserisci un URL</string>
+    <string name="home_pick_engine">Scegli un motore di ricerca</string>
+    <string name="home_quick_access">Accesso rapido</string>
+    <string name="home_recents">Recenti</string>
+    <string name="home_bookmarks">Segnalibri</string>
+    <string name="home_add_site">Aggiungi sito</string>
+    <string name="home_add_title">Titolo</string>
+    <string name="home_add_url">Indirizzo</string>
+    <string name="home_edit_mode">Modalità modifica</string>
+    <string name="home_remove_confirm">Rimuovere la scorciatoia?</string>
+    <string name="home_private_title">Modalità privata</string>
+    <string name="home_private_subtitle">Cronologia e segnalibri non vengono salvati</string>
+    <string name="home_show_more">Altro</string>
+
+    <string name="welcome_title">Benvenuto in Zephyr</string>
+    <string name="welcome_msg">Un browser leggero con blocco annunci, modalità privata, password e temi. Buona navigazione!</string>
+
+    <!-- settings root -->
+    <string name="set_general">Generali</string>
+    <string name="set_appearance">Aspetto</string>
+    <string name="set_privacy">Privacy</string>
+    <string name="set_security">Sicurezza</string>
+    <string name="set_adblock">Blocco annunci</string>
+    <string name="set_downloads">Download</string>
+    <string name="set_site">Impostazioni siti</string>
+    <string name="set_advanced">Avanzate</string>
+    <string name="set_proxy">Proxy e VPN</string>
+    <string name="set_language">Lingua dell\'app</string>
+    <string name="set_about">Informazioni</string>
+    <string name="set_clear">Cancella dati</string>
+
+    <!-- general -->
+    <string name="set_search_engine">Motore di ricerca</string>
+    <string name="set_custom_engine">Motore di ricerca personalizzato</string>
+    <string name="set_custom_engine_name">Nome</string>
+    <string name="set_custom_engine_url">URL con %s come query di ricerca</string>
+    <string name="set_restore_tabs">Ripristina schede</string>
+    <string name="set_pc_default">Sempre in modalità desktop</string>
+    <string name="set_open_in_apps">Apri link nelle app</string>
+    <string name="open_in_apps_ask">Chiedi</string>
+    <string name="open_in_apps_never">Mai</string>
+    <string name="open_in_apps_always">Sempre</string>
+    <string name="set_suggestions">Suggerimenti di ricerca</string>
+    <string name="open_in_app_title">Aprire nell\'app «%s»?</string>
+    <string name="open_in_app_msg">Questo link può essere aperto da «%s»</string>
+    <string name="open_in_browser">Apri nel browser</string>
+    <string name="open_once">Solo una volta</string>
+
+    <!-- appearance -->
+    <string name="set_theme">Tema</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_dark">Scuro #212121</string>
+    <string name="theme_amoled">Nero AMOLED</string>
+    <string name="theme_sepia">Seppia</string>
+    <string name="theme_slate">Ardesia</string>
+    <string name="set_toolbar_buttons">Pulsanti della barra degli strumenti</string>
+    <string name="toolbar_picker_title">Scegli fino a 4 pulsanti</string>
+    <string name="set_home_bg">Sfondo della pagina iniziale</string>
+    <string name="bg_pick_color">Colore</string>
+    <string name="bg_pick_wallpaper">Sfondo</string>
+    <string name="bg_wallpaper_pick">Scegli una foto</string>
+    <string name="bg_wallpaper_clear">Rimuovi sfondo</string>
+    <string name="bg_hex_hint">HEX, es. 1A73E8</string>
+    <string name="set_home_sections">Sezioni della pagina iniziale</string>
+    <string name="set_page_appearance">Aspetto della pagina</string>
+
+    <!-- privacy -->
+    <string name="set_always_incognito">Sempre in modalità privata</string>
+    <string name="set_always_incognito_sum">Cronologia e dati dei siti non vengono salvati</string>
+    <string name="set_block_webrtc">Blocca WebRTC</string>
+    <string name="set_block_webrtc_sum">Protegge dalle fughe del tuo vero indirizzo IP</string>
+    <string name="set_do_not_track">Invia «Do Not Track»</string>
+    <string name="third_party_cookies">Cookie di terze parti</string>
+
+    <!-- security -->
+    <string name="set_pin">PIN per le password</string>
+    <string name="set_biometrics">Sblocco con impronta digitale</string>
+    <string name="set_save_passwords">Salva password</string>
+    <string name="set_autofill">Compila automaticamente le credenziali</string>
+    <string name="set_clipboard">Cancella gli appunti dopo 30 s</string>
+
+    <!-- adblock -->
+    <string name="adblock_mode">Livello di protezione</string>
+    <string name="adblock_off">Disattivato</string>
+    <string name="adblock_basic">Base</string>
+    <string name="adblock_balanced">Bilanciato</string>
+    <string name="adblock_strict">Rigoroso</string>
+    <string name="adblock_whitelist">Lista bianca dei siti</string>
+    <string name="adblock_add_whitelist">Aggiungi un dominio</string>
+    <string name="adblock_whitelist_hint">es. example.com</string>
+    <string name="adblock_filters">Liste di filtri</string>
+    <string name="adblock_catalog">Catalogo di filtri</string>
+    <string name="adblock_import_file">Importa file di elenco</string>
+    <string name="adblock_add_url">Aggiungi tramite URL</string>
+    <string name="adblock_update">Aggiorna</string>
+    <string name="adblock_updating">Aggiornamento…</string>
+    <string name="adblock_updated">Aggiornato: %d regole</string>
+    <string name="adblock_download_failed">Impossibile scaricare l\'elenco</string>
+    <string name="adblock_imported">Importato: %d righe</string>
+    <string name="adblock_delete_confirm">Eliminare questo elenco di filtri?</string>
+    <string name="adblock_empty">Nessun elenco esterno</string>
+    <string name="adblock_rules_fmt">%d regole</string>
+    <string name="adblock_never_updated">mai aggiornato</string>
+
+    <!-- proxy/vpn -->
+    <string name="proxy_mode">Modalità proxy</string>
+    <string name="proxy_none">Nessun proxy</string>
+    <string name="proxy_http">Proxy HTTP</string>
+    <string name="proxy_orbot">Orbot (TOR)</string>
+    <string name="proxy_i2p">I2P</string>
+    <string name="proxy_host">Host</string>
+    <string name="proxy_port">Porta</string>
+    <string name="proxy_apply">Applica e riavvia il proxy</string>
+    <string name="proxy_applied">Proxy applicato</string>
+    <string name="proxy_not_supported">Il proxy non è supportato da questa versione di WebView</string>
+    <string name="proxy_orbot_missing">Orbot non è installato. Aprire la pagina dello store?</string>
+    <string name="proxy_orbot_open">Apri Orbot</string>
+    <string name="proxy_orbot_note">Avvia Orbot e attiva la modalità VPN: il traffico del browser passerà tramite TOR.</string>
+    <string name="vpn_profiles">Profili VPN (.conf)</string>
+    <string name="vpn_import">Importa .conf</string>
+    <string name="vpn_imported">Profilo importato: %s</string>
+    <string name="vpn_empty">Ancora nessun profilo. Importa un file .conf di WireGuard o Amnezia.</string>
+    <string name="vpn_connect">Connetti</string>
+    <string name="vpn_share">Invia profilo</string>
+    <string name="vpn_delete_confirm">Eliminare questo profilo?</string>
+    <string name="vpn_remotes_fmt">Server: %d</string>
+
+    <!-- site settings -->
+    <string name="site_list_hint">Impostazioni per i singoli siti (dominio)</string>
+    <string name="site_add_domain">Aggiungi un dominio</string>
+    <string name="site_domain_hint">es. example.com</string>
+    <string name="site_entry_delete_confirm">Eliminare le impostazioni del dominio?</string>
+    <string name="site_default">Predefinito</string>
+    <string name="site_allow">Consenti</string>
+    <string name="site_block">Blocca</string>
+
+    <!-- advanced -->
+    <string name="set_user_agent">User agent</string>
+    <string name="set_reset_all">Ripristina tutte le impostazioni</string>
+    <string name="set_reset_confirm">Ripristinare tutte le impostazioni del browser?</string>
+
+    <!-- clear data -->
+    <string name="clear_history">Cronologia</string>
+    <string name="clear_cookies">Cookie e dati dei siti</string>
+    <string name="clear_cache">Cache</string>
+    <string name="clear_forms">Dati dei moduli</string>
+    <string name="clear_pwds">Password salvate</string>
+    <string name="clear_bookmarks">Segnalibri</string>
+    <string name="clear_btn">Cancella gli elementi selezionati</string>
+    <string name="clear_confirm">Eliminare definitivamente i dati selezionati?</string>
+    <string name="clear_done">Dati cancellati</string>
+
+    <!-- language -->
+    <string name="lang_title">Lingua dell\'interfaccia</string>
+    <string name="lang_system">Sistema</string>
+    <string name="lang_restart">La modifica avrà effetto al riavvio dell\'app</string>
+
+    <!-- about -->
+    <string name="about_version">Versione</string>
+    <string name="about_engine">Motore: Android WebView (Chromium)</string>
+    <string name="about_desc">Un browser leggero: blocco annunci, modalità privata, password, temi e proxy.</string>
+
+    <!-- player -->
+    <string name="pl_title_default">File multimediale</string>
+    <string name="pl_error">Impossibile riprodurre il file</string>
+    <string name="pl_play">Riproduci</string>
+    <string name="pl_pause">Pausa</string>
+    <string name="pl_replay">Riproduci di nuovo</string>
+    <string name="pl_back">Indietro</string>
+
+    <!-- widget -->
+    <string name="wg_config_title">Ricerca Zephyr</string>
+    <string name="wg_search_preview">Cerca</string>
+    <string name="wg_search_hint">Cerca con %s</string>
+    <string name="wg_image_search">Cerca con un\'immagine</string>
+    <string name="wg_voice_search">Ricerca vocale</string>
+    <string name="wg_ai_chat">Chat IA</string>
+    <string name="wg_engine_pick">Motore di ricerca per il widget</string>
+    <string name="wg_widget_desc">Ricerca rapida con scelta del motore di ricerca</string>
+    <string name="ua_system">Sistema (predefinito)</string>
+    <string name="ua_mobile">Mobile</string>
+    <string name="ua_desktop">Desktop</string>
+    <string name="ua_custom">Personalizzato</string>
+    <string name="set_do_not_track_sum">I siti vedono il segnale Do Not Track (navigator.doNotTrack)</string>
+    <string name="set_reset_done">Impostazioni ripristinate. Riavvia l\'app.</string>
+    <string name="bg_default">Predefinito</string>
+    <string name="bg_photo_set">Foto</string>
+    <string name="bg_photo_applied">Foto di sfondo applicata</string>
+    <string name="bg_photo_failed">Impossibile caricare la foto</string>
+    <string name="toolbar_applied">Pulsanti della barra degli strumenti aggiornati</string>
+    <string name="bm_save_private">Salva come segnalibro privato</string>
+    <string name="bm_move_private_out">Sposta da privati a normali</string>
+    <string name="bm_move_need_private">Apri prima la sezione Privati</string>
+    <string name="bm_moved_fmt">Segnalibri spostati: %d</string>
+    <string name="ts_count_fmt">Schede: %d</string>
+    <string name="vpn_notif_title">Zephyr VPN</string>
+    <string name="vpn_notif_text">Tunnel integrato attivo</string>
+    <string name="vpn_err_tls">Verifica del certificato del server non riuscita</string>
+    <string name="vpn_err_refused">Server non raggiungibile (connessione rifiutata)</string>
+    <string name="vpn_err_timeout">Tempo di connessione scaduto</string>
+    <string name="vpn_err_auth">Autenticazione non riuscita (nome utente/password)</string>
+    <string name="vpn_err_tlscrypt">Il profilo usa la compressione comp-lzo, che il client integrato non supporta. Puoi aprire il profilo in un client esterno. tls-crypt e UDP ora funzionano!</string>
+    <string name="vpn_err_udp">Nessun server raggiungibile nel profilo</string>
+    <string name="vpn_err_noca">Nessun certificato CA nel profilo</string>
+    <string name="vpn_err_handshake">Handshake non completato</string>
+    <string name="vpn_state_connected">Connesso</string>
+    <string name="vpn_state_connecting">Connessione…</string>
+    <string name="vpn_state_failed">Non riuscito</string>
+    <string name="vpn_state_disconnected">Disconnesso</string>
+    <string name="vpn_state_idle">VPN integrata</string>
+    <string name="vpn_disconnect">Disconnetti VPN</string>
+    <string name="vpn_connect_builtin">Connetti (client integrato)</string>
+    <string name="vpn_open_external">Apri in un client esterno</string>
+    <string name="vpn_browser_only">Solo traffico del browser</string>
+    <string name="vpn_browser_only_sum">Indirizza solo Zephyr nel tunnel, lasciando intatte le altre app</string>
+    <string name="vpn_builtin_sum">Importa un profilo .conf (WireGuard/Amnezia) e connettiti senza app di terze parti</string>
+    <string name="vpn_unparsed">Profilo non supportato</string>
+    <string name="vpn_unsupported_title">Configurazione non supportata</string>
+    <string name="vpn_username">Nome utente</string>
+    <string name="vpn_password">Password</string>
+    <!-- v1.4.1: home screen customization -->
+    <string name="set_home_screen">Pagina iniziale</string>
+    <string name="set_open_panel">Apri pannello</string>
+    <string name="set_search">Ricerca</string>
+    <string name="set_home_search_bar">Barra di ricerca nella pagina iniziale</string>
+    <string name="set_home_search_bar_sum">Disattivala per mantenere solo la barra degli indirizzi superiore</string>
+    <string name="set_home_grid">Griglia e dimensioni</string>
+    <string name="set_grid_columns">Colonne della griglia</string>
+    <string name="set_tile_size">Dimensione dei riquadri</string>
+    <string name="set_tile_size_sum">Scorciatoie piccole, medie o grandi</string>
+    <string name="size_small">Piccola</string>
+    <string name="size_medium">Media</string>
+    <string name="size_large">Grande</string>
+    <string name="bg_none">Non impostato</string>
+    <string name="bg_hex_bad">HEX non valido (6 cifre, es. 1A73E8)</string>
+
+    <!-- v1.4.1: new themes -->
+    <string name="theme_rose">Rosa</string>
+    <string name="theme_forest">Foresta</string>
+    <string name="theme_ocean">Oceano</string>
+    <string name="theme_plum">Prugna</string>
+    <string name="theme_sand">Sabbia</string>
+    <string name="theme_midnight">Mezzanotte</string>
+    <string name="theme_porcelain">Porcellana</string>
+
+    <!-- v1.4.1: payments -->
+    <string name="panel_payments">Metodi di pagamento</string>
+    <string name="menu_payments">Metodi di pagamento</string>
+    <string name="pay_add_card">Aggiungi carta</string>
+    <string name="pay_add_paypal">Aggiungi PayPal</string>
+    <string name="pay_number">Numero carta</string>
+    <string name="pay_holder">Intestatario</string>
+    <string name="pay_expiry">Scadenza (MM/AA)</string>
+    <string name="pay_zip">CAP</string>
+    <string name="pay_bad_number">Controlla il numero della carta</string>
+    <string name="pay_bad_email">Controlla l\'email</string>
+    <string name="pay_paypal">PayPal</string>
+    <string name="pay_empty">Nessun metodo di pagamento salvato</string>
+    <string name="pay_security_title">Cassaforte sicura</string>
+    <string name="pay_security_note">Numero carta e CVV vengono cifrati con una chiave AES-256-GCM da Android Keystore e non lasciano mai il dispositivo in chiaro.</string>
+    <string name="pay_copy_number">Copia numero</string>
+    <string name="pay_copy_cvv">Copia CVV (30 s)</string>
+    <string name="pay_copied_cvv">CVV copiato; gli appunti verranno cancellati tra 30 s</string>
+    <string name="pay_quick_fill">Compila i dati di pagamento</string>
+    <string name="pay_manage">Gestisci</string>
+    <string name="pay_none_saved">Nessuna carta salvata. Aggiungine una in Metodi di pagamento</string>
+
+    <!-- v1.4.1: downloads -->
+    <string name="dl_in_progress">Download…</string>
+
+    <!-- v1.4.2 FIX 7: login autofill + save modes -->
+    <string name="autofill_offer_title">Compilazione automatica dell\'accesso</string>
+    <string name="autofill_offer_msg">Compilare le credenziali salvate %1$s per %2$s?\nLa password resta nascosta finché non confermi con il blocco schermo.</string>
+    <string name="autofill_fill">Compila</string>
+    <string name="save_remember_site">Ricorda la mia scelta per questo sito</string>
+
+    <!-- v1.7.24: Bottom search bar & AI Assistant & New Themes -->
+    <string name="set_bottom_search_bar">Barra di ricerca in basso</string>
+    <string name="set_bottom_search_bar_sum">Posiziona la barra degli indirizzi e i controlli nella parte inferiore dello schermo</string>
+    <string name="set_ai_assistant">Assistente IA</string>
+    <string name="set_ai_provider">Provider IA</string>
+    <string name="set_ai_api_key">Chiave API</string>
+    <string name="set_ai_endpoint">Endpoint (URL API)</string>
+    <string name="set_ai_model">Modello (gpt-4o-mini / deepseek-chat)</string>
+    <string name="set_ai_prompt">Prompt di sistema</string>
+    <string name="ai_summarize">Riassumi pagina</string>
+    <string name="ai_translate">Traduci pagina</string>
+    <string name="ai_explain">Spiega la selezione</string>
+    <string name="ai_ask_hint">Chiedi quello che vuoi all\'assistente IA…</string>
+    <string name="ai_no_key_title">Configura l\'assistente IA</string>
+    <string name="ai_no_key_msg">Imposta la tua chiave API e l\'endpoint in Impostazioni → Assistente IA per collegare il tuo provider IA (OpenAI, DeepSeek, Groq, OpenRouter, Ollama).</string>
+    <string name="ai_thinking">L\'IA sta pensando…</string>
+    <string name="ai_configure">Configura API</string>
+    <string name="theme_cyberpunk">Neon cyberpunk</string>
+    <string name="theme_sakura">Fiore di ciliegio</string>
+    <string name="theme_espresso">Espresso moka</string>
+    <string name="theme_nord">Gelo nordico</string>
+    <string name="theme_emerald">Foresta smeraldo</string>
+    <string name="theme_amber">Oro ambra</string>
+    <string name="autofill_bio_subtitle">%1$s · %2$s</string>
+</resources>

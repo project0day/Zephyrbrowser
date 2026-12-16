@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_imported_many">Импортировано профилей: %1$d</string>
+    <string name="vpn_imported_partial">Импортировано: %1$d · не WireGuard или с ошибкой: %2$d</string>
+    <string name="vpn_ping_button">Пинг</string>
+    <string name="vpn_ping_tunnel_up">Отключите VPN, чтобы измерить пинг: через туннель он удваивается</string>
+    <string name="vpn_ping_ms">%1$d мс</string>
+    <string name="vpn_ping_none">Нет ответа</string>
+    <string name="vpn_ping_toggle">Пинг серверов</string>
+    <string name="vpn_ping_toggle_sum">Показывает, как быстро отвечает сервер каждого профиля. Сервер, который не отвечает на пинг, помечен «—», но может работать</string>
+</resources>

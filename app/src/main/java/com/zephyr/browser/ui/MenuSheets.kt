@@ -18,12 +18,11 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.TextView
 import android.widget.Toast
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zephyr.browser.AdBlockManager
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.Prefs
@@ -55,12 +54,103 @@ object MenuSheets {
     // Main menu
     // =====================================================================
 
+    /**
+     * v1.9.23: every menu action by id — one map shared by the standard menu
+     * (tiles), the smart menu and its search. Each run is counted for the
+     * smart menu's «Часто используете» ([MenuUsage]).
+     */
+    fun menuActions(activity: MainActivity): Map<String, Triple<Int, Int, () -> Unit>> {
+        fun openSettingsScreenId(screen: String) = openSettingsScreen(activity, screen)
+        val raw: Map<String, Triple<Int, Int, () -> Unit>> = mapOf(
+        // tab actions (tile-born)
+        "newtab" to Triple(R.drawable.im_newtab, R.string.menu_new_tab) { activity.tabs.newTab(Urls.DEFAULT_HOME, false) },
+        "private" to Triple(R.drawable.im_private, R.string.menu_new_private) { activity.tabs.newTab(Urls.DEFAULT_HOME, true) },
+        // v1.6.0 core rows — as a tile they simply run the action
+        // ("desktop" loses its Switch and just toggles — acceptable as tile)
+        "passwords" to Triple(R.drawable.im_passwords, R.string.menu_passwords) { activity.openPanel("passwords") },
+        "scripts" to Triple(R.drawable.im_scripts, R.string.menu_scripts) { activity.openPanel("scripts") },
+        // v1.7.54: Дела — календарь с напоминаниями
+        "tasks" to Triple(R.drawable.im_tasks, R.string.panel_tasks) { activity.openPanel("tasks") },
+        "workspace" to Triple(R.drawable.im_workspace, R.string.panel_workspace) { activity.openPanel("workspace") },
+        "workflows" to Triple(R.drawable.im_workflows, R.string.panel_workflows) { activity.openPanel("workflows") },
+        "templates" to Triple(R.drawable.im_templates, R.string.panel_templates) { activity.openPanel("templates") },
+        "autofill" to Triple(R.drawable.im_autofill, R.string.menu_autofill) { activity.openPanel("autofill") },
+        "payments" to Triple(R.drawable.im_payments, R.string.menu_payments) { activity.openPanel("payments") },
+        "desktop" to Triple(R.drawable.im_desktop, R.string.menu_desktop) { activity.toggleDesktopMode() },
+        "find" to Triple(R.drawable.im_find, R.string.menu_find) { activity.showFindBar() },
+        "addbookmark" to Triple(R.drawable.im_addbookmark, R.string.menu_add_bookmark) { activity.addBookmark() },
+        // v1.7.3: "add to quick access" — home-screen quick tile from the site menu.
+        "addquick" to Triple(R.drawable.im_addquick, R.string.menu_add_quick) { activity.addToQuickAccess() },
+        "translate" to Triple(R.drawable.im_translate, R.string.menu_translate) { activity.translateCurrent() },
+        "reader" to Triple(R.drawable.im_reader, R.string.menu_reader) { activity.openReader() },
+        "addhomescreen" to Triple(R.drawable.im_addhomescreen, R.string.menu_add_home) { activity.addToHomeScreen() },
+        "share" to Triple(R.drawable.im_share, R.string.menu_share) { activity.shareCurrent() },
+        "copylink" to Triple(R.drawable.im_copylink, R.string.menu_copy_link) { activity.copyCurrentLink() },
+        "external" to Triple(R.drawable.im_external, R.string.menu_open_external) { activity.openInExternalBrowser() },
+        "clearsite" to Triple(R.drawable.im_clearsite, R.string.menu_clear_site) { activity.clearSiteDataCurrent() },
+        "closeall" to Triple(R.drawable.im_closeall, R.string.ts_close_all) { confirmCloseAll(activity) },
+        "appearance" to Triple(R.drawable.im_appearance, R.string.menu_page_appearance) { showAppearancePicker(activity) },
+        "settings" to Triple(R.drawable.im_settings, R.string.menu_settings) { openSettingsScreen(activity, null) },
+        // v1.6.0 extended rows
+        "vpn" to Triple(R.drawable.im_vpn, R.string.menu_vpn) { openSettingsScreenId("proxy") },
+        "adblock" to Triple(R.drawable.im_adblock, R.string.menu_adblock) { openSettingsScreenId("adblock") },
+        "privacy" to Triple(R.drawable.im_privacy, R.string.menu_privacy) { openSettingsScreenId("privacy") },
+        "site" to Triple(R.drawable.im_site, R.string.menu_site_settings) { openSettingsScreenId("site") },
+        "history" to Triple(R.drawable.im_history, R.string.menu_history) { activity.openPanel("history") },
+        "downloads" to Triple(R.drawable.im_downloads, R.string.menu_downloads) { activity.openPanel("downloads") },
+        "bookmarks" to Triple(R.drawable.im_bookmarks, R.string.menu_bookmarks) { activity.openPanel("bookmarks") },
+        "ai" to Triple(R.drawable.im_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) },
+        // v1.7.76: photograph something and tell the assistant what to do with it
+        "camai" to Triple(R.drawable.im_camai, R.string.cam_title) { activity.openAiCamera() },
+        "voice" to Triple(R.drawable.im_voice, R.string.voice_search) { activity.startVoiceSearch() },
+        "imagesearch" to Triple(R.drawable.im_imagesearch, R.string.image_search) { activity.openImageSearch(com.zephyr.browser.Prefs.engineId) },
+        "source" to Triple(R.drawable.im_source, R.string.page_source) { activity.showPageSource() },
+        "screenshot" to Triple(R.drawable.im_screenshot, R.string.menu_screenshot) { activity.captureScreenshot() },
+        "pdf" to Triple(R.drawable.im_pdf, R.string.menu_save_pdf) { activity.saveAsPdf() },
+        // v1.7.0 new: built-in DNS settings screen (deep-linked by id, like "vpn"→proxy)
+        "dns" to Triple(R.drawable.im_dns, R.string.menu_dns) { openSettingsScreenId("dns") },
+        // v1.7.56: burn and the offline pair were rows only — now they can sit
+        // on the horizontal tile strip too, which is where a panic button belongs
+        "burn" to Triple(R.drawable.im_burn, R.string.burn_title) { activity.burnEverything() },
+        "saveoffline" to Triple(R.drawable.im_saveoffline, R.string.menu_save_offline) { activity.saveOffline() },
+        "offline" to Triple(R.drawable.im_offline, R.string.set_offline) { activity.openPanel("offline") },
+        // v1.7.7: files app / QR scanner / site styles — pinnable like every other action
+        "files" to Triple(R.drawable.im_files, R.string.files_title) {
+            // v1.7.12: mark the launch attempt — if FilesActivity dies before its
+            // first line (class load / super.onCreate), MainActivity's resume check
+            // surfaces the crash report instead of a silent bounce back.
+            try { java.io.File(activity.filesDir, "files_launch_probe.txt")
+                .writeText(System.currentTimeMillis().toString()) } catch (_: Throwable) {}
+            activity.startActivity(android.content.Intent(activity, com.zephyr.browser.files.FilesActivity::class.java))
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(R.anim.panel_in, R.anim.hold)
+        },
+        "qr" to Triple(R.drawable.im_qr, R.string.qr_title) {
+            activity.startActivity(android.content.Intent(activity, com.zephyr.browser.ui.QrScanActivity::class.java))
+            @Suppress("DEPRECATION")
+            activity.overridePendingTransition(R.anim.panel_in, R.anim.hold)
+        },
+        "styles" to Triple(R.drawable.im_styles, R.string.menu_styles) { activity.openSiteStyles() },
+        // v1.7.8: the video sniffer entry — no more floating pill, the sheet
+        // lives here (user: «поставь в попап функцию с возможностью убрать сниффер»)
+        "video" to Triple(R.drawable.im_video, R.string.sniff_menu) { activity.showVideoSheet() },
+        // v1.7.17: floating player — shrink the CURRENT tab's live WebView
+        // into a draggable mini window and keep browsing (music/video keeps
+        // playing); the row is injected into the saved order below so it is
+        // visible by default right after the sniffer row.
+        "floating" to Triple(R.drawable.im_floating, R.string.fl_menu) { activity.floatCurrentTab() }
+        )
+        return raw.mapValues { (id, t) -> Triple(t.first, t.second) { MenuUsage.hit(id); t.third() } }
+    }
+
     fun showMainMenu(activity: MainActivity) {
+        // v1.9.23: the smart menu is a choice in Settings → Меню; this one stays the standard
+        if (Prefs.menuSmart) { SmartMenu.show(activity); return }
         // v1.4.2 FIX 2: NO outer elevation shadow at all (user request — the popup must sit
         // flat on the page). Depth is suggested by two THIN inner gradients drawn inside
         // the rounded card: a soft light line along the top (#26FFFFFF → transparent) and
         // a soft shade line along the bottom (transparent → #14000000).
-        val cornerDp = dp(activity, 20)
+        val cornerDp = dp(activity, 24)
         fun cardBg() = GradientDrawable().apply {
             // v1.7.23 (user: «попап меню во всех темах… сливается с фоном»): the ⋮ menu
             // on the main screen is THIS PopupWindow — and it used to be painted with
@@ -70,6 +160,9 @@ object MenuSheets {
             // same hue, NO outline stroke — in every theme.
             setColor(themedColor(activity, R.attr.zPopupBg))
             cornerRadius = cornerDp.toFloat()
+            // v1.9.23: a hairline edge instead of the inner light/shade gradients
+            // (user: «в выпадающем меню сверху есть дымка — убрать»)
+            setStroke(1, (themedColor(activity, R.attr.colorOnSurface) and 0x00FFFFFF) or 0x14000000)
         }
         val root = android.widget.FrameLayout(activity).apply {
             background = cardBg()
@@ -93,7 +186,7 @@ object MenuSheets {
             // 276 exactly matches the PopupWindow width below (was dp(280) inside a
             // WRAP_CONTENT popup measured WITH the scrollbar reserve → extra width).
             layoutParams = LinearLayout.LayoutParams(
-                dp(activity, 276), ViewGroup.LayoutParams.WRAP_CONTENT)
+                dp(activity, 272), ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         val col = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -104,29 +197,12 @@ object MenuSheets {
         root.addView(content, android.widget.FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        // --- v1.4.2 FIX 2: the two soft inner light/shade lines (non-interactive overlays) ---
-        root.addView(View(activity).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x26FFFFFF.toInt(), 0x00FFFFFF.toInt())
-            ).apply { cornerRadius = cornerDp.toFloat() }
-            isClickable = false
-        }, android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 26), Gravity.TOP))
-        root.addView(View(activity).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x00000000.toInt(), 0x14000000.toInt())
-            ).apply { cornerRadius = cornerDp.toFloat() }
-            isClickable = false
-        }, android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 22), Gravity.BOTTOM))
 
         val popup = android.widget.PopupWindow(activity).apply {
             contentView = root
             // v1.5.0 FIX (bug 9): EXPLICIT width (was WRAP_CONTENT — the measure pass
             // included the ScrollView's scrollbar reserve, so the card looked too wide).
-            width = dp(activity, 276)
+            width = dp(activity, 272)
             height = ViewGroup.LayoutParams.WRAP_CONTENT
             isFocusable = true
             // v1.4.2 FIX 2: elevation explicitly ZERO — no outer shadow under any theme
@@ -156,86 +232,8 @@ object MenuSheets {
         // action — the full id set of the vertical rows (+ the two tab actions +
         // DNS). ONE shared spec map with ONE entry per id; history/downloads/
         // bookmarks keep the same panel-opening action in both sections.
+        val actionSpecs = menuActions(activity)
         fun openSettingsScreenId(screen: String) = openSettingsScreen(activity, screen)
-        val actionSpecs: Map<String, Triple<Int, Int, () -> Unit>> = mapOf(
-            // tab actions (tile-born)
-            "newtab" to Triple(R.drawable.ic_add, R.string.menu_new_tab) { activity.tabs.newTab(Urls.DEFAULT_HOME, false) },
-            "private" to Triple(R.drawable.ic_private, R.string.menu_new_private) { activity.tabs.newTab(Urls.DEFAULT_HOME, true) },
-            // v1.6.0 core rows — as a tile they simply run the action
-            // ("desktop" loses its Switch and just toggles — acceptable as tile)
-            "passwords" to Triple(R.drawable.ic_key, R.string.menu_passwords) { activity.openPanel("passwords") },
-            "scripts" to Triple(R.drawable.ic_script, R.string.menu_scripts) { activity.openPanel("scripts") },
-            // v1.7.54: Дела — календарь с напоминаниями
-            "tasks" to Triple(R.drawable.ic_calendar, R.string.panel_tasks) { activity.openPanel("tasks") },
-            "workspace" to Triple(R.drawable.ic_folder_open, R.string.panel_workspace) { activity.openPanel("workspace") },
-            "workflows" to Triple(R.drawable.ic_script, R.string.panel_workflows) { activity.openPanel("workflows") },
-            "templates" to Triple(R.drawable.ic_file, R.string.panel_templates) { activity.openPanel("templates") },
-            "autofill" to Triple(R.drawable.ic_user, R.string.menu_autofill) { activity.openPanel("autofill") },
-            "payments" to Triple(R.drawable.ic_desktop, R.string.menu_payments) { activity.openPanel("payments") },
-            "desktop" to Triple(R.drawable.ic_desktop, R.string.menu_desktop) { activity.toggleDesktopMode() },
-            "find" to Triple(R.drawable.ic_search, R.string.menu_find) { activity.showFindBar() },
-            "addbookmark" to Triple(R.drawable.ic_star_add, R.string.menu_add_bookmark) { activity.addBookmark() },
-            // v1.7.3: "add to quick access" — home-screen quick tile from the site menu.
-            "addquick" to Triple(R.drawable.ic_grid, R.string.menu_add_quick) { activity.addToQuickAccess() },
-            "translate" to Triple(R.drawable.ic_translate, R.string.menu_translate) { activity.translateCurrent() },
-            "reader" to Triple(R.drawable.ic_reader, R.string.menu_reader) { activity.openReader() },
-            "addhomescreen" to Triple(R.drawable.ic_add_homescreen, R.string.menu_add_home) { activity.addToHomeScreen() },
-            "share" to Triple(R.drawable.ic_share, R.string.menu_share) { activity.shareCurrent() },
-            "copylink" to Triple(R.drawable.ic_copy, R.string.menu_copy_link) { activity.copyCurrentLink() },
-            "external" to Triple(R.drawable.ic_external, R.string.menu_open_external) { activity.openInExternalBrowser() },
-            "clearsite" to Triple(R.drawable.ic_delete, R.string.menu_clear_site) { activity.clearSiteDataCurrent() },
-            "closeall" to Triple(R.drawable.ic_close, R.string.ts_close_all) { confirmCloseAll(activity) },
-            "appearance" to Triple(R.drawable.ic_palette, R.string.menu_page_appearance) { showAppearancePicker(activity) },
-            "settings" to Triple(R.drawable.ic_settings, R.string.menu_settings) { openSettingsScreen(activity, null) },
-            // v1.6.0 extended rows
-            "vpn" to Triple(R.drawable.ic_vpn, R.string.menu_vpn) { openSettingsScreenId("proxy") },
-            "adblock" to Triple(R.drawable.ic_block, R.string.menu_adblock) { openSettingsScreenId("adblock") },
-            "privacy" to Triple(R.drawable.ic_shield, R.string.menu_privacy) { openSettingsScreenId("privacy") },
-            "site" to Triple(R.drawable.ic_website, R.string.menu_site_settings) { openSettingsScreenId("site") },
-            "history" to Triple(R.drawable.ic_history, R.string.menu_history) { activity.openPanel("history") },
-            "downloads" to Triple(R.drawable.ic_download, R.string.menu_downloads) { activity.openPanel("downloads") },
-            "bookmarks" to Triple(R.drawable.ic_bookmark, R.string.menu_bookmarks) { activity.openPanel("bookmarks") },
-            "ai" to Triple(R.drawable.ic_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) },
-            // v1.7.76: photograph something and tell the assistant what to do with it
-            "camai" to Triple(R.drawable.ic_camera, R.string.cam_title) { activity.openAiCamera() },
-            "voice" to Triple(R.drawable.ic_mic, R.string.voice_search) { activity.startVoiceSearch() },
-            "imagesearch" to Triple(R.drawable.ic_camera, R.string.image_search) { activity.openImageSearch(com.zephyr.browser.Prefs.engineId) },
-            "source" to Triple(R.drawable.ic_script, R.string.page_source) { activity.showPageSource() },
-            "screenshot" to Triple(R.drawable.ic_camera, R.string.menu_screenshot) { activity.captureScreenshot() },
-            "pdf" to Triple(R.drawable.ic_download, R.string.menu_save_pdf) { activity.saveAsPdf() },
-            // v1.7.0 new: built-in DNS settings screen (deep-linked by id, like "vpn"→proxy)
-            "dns" to Triple(R.drawable.ic_globe, R.string.menu_dns) { openSettingsScreenId("dns") },
-            // v1.7.56: burn and the offline pair were rows only — now they can sit
-            // on the horizontal tile strip too, which is where a panic button belongs
-            "burn" to Triple(R.drawable.ic_fire, R.string.burn_title) { activity.burnEverything() },
-            "saveoffline" to Triple(R.drawable.ic_download, R.string.menu_save_offline) { activity.saveOffline() },
-            "offline" to Triple(R.drawable.ic_reader, R.string.set_offline) { activity.openPanel("offline") },
-            // v1.7.7: files app / QR scanner / site styles — pinnable like every other action
-            "files" to Triple(R.drawable.ic_folder_open, R.string.files_title) {
-                // v1.7.12: mark the launch attempt — if FilesActivity dies before its
-                // first line (class load / super.onCreate), MainActivity's resume check
-                // surfaces the crash report instead of a silent bounce back.
-                try { java.io.File(activity.filesDir, "files_launch_probe.txt")
-                    .writeText(System.currentTimeMillis().toString()) } catch (_: Throwable) {}
-                activity.startActivity(android.content.Intent(activity, com.zephyr.browser.files.FilesActivity::class.java))
-                @Suppress("DEPRECATION")
-                activity.overridePendingTransition(R.anim.panel_in, R.anim.hold)
-            },
-            "qr" to Triple(R.drawable.ic_qr, R.string.qr_title) {
-                activity.startActivity(android.content.Intent(activity, com.zephyr.browser.ui.QrScanActivity::class.java))
-                @Suppress("DEPRECATION")
-                activity.overridePendingTransition(R.anim.panel_in, R.anim.hold)
-            },
-            "styles" to Triple(R.drawable.ic_palette, R.string.menu_styles) { activity.openSiteStyles() },
-            // v1.7.8: the video sniffer entry — no more floating pill, the sheet
-            // lives here (user: «поставь в попап функцию с возможностью убрать сниффер»)
-            "video" to Triple(R.drawable.ic_video, R.string.sniff_menu) { activity.showVideoSheet() },
-            // v1.7.17: floating player — shrink the CURRENT tab's live WebView
-            // into a draggable mini window and keep browsing (music/video keeps
-            // playing); the row is injected into the saved order below so it is
-            // visible by default right after the sniffer row.
-            "floating" to Triple(R.drawable.ic_float_player, R.string.fl_menu) { activity.floatCurrentTab() }
-        )
         /** 1.2.1-style quick action tile: colored circular badge + white icon + label.
          *  [fixedWidth] = true → fixed 54dp cell (scrollable >5 strip); false → equal
          *  weight cell (the classic ≤5 single row). Visual style is identical. */
@@ -245,7 +243,7 @@ object MenuSheets {
                 gravity = Gravity.CENTER
                 setPadding(dp(activity, 2), dp(activity, 8), dp(activity, 2), dp(activity, 8))
                 layoutParams = LinearLayout.LayoutParams(
-                    if (fixedWidth) dp(activity, 54) else 0,
+                    if (fixedWidth) dp(activity, 56) else 0,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     if (fixedWidth) 0f else 1f)
                 isClickable = true
@@ -255,14 +253,17 @@ object MenuSheets {
             item.addView(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
-                    setColor(if (tab?.incognito == true) 0xFF6E5A96.toInt() else themedColor(activity, R.attr.colorPrimary))
+                    // v1.9.16 redesign: calm neutral circles (mockup), purple in incognito
+                    setColor(if (tab?.incognito == true) 0xFF6E5A96.toInt()
+                        else (themedColor(activity, R.attr.colorOnSurface) and 0x00FFFFFF) or 0x14000000)
                     shape = GradientDrawable.OVAL
                 }
-                layoutParams = LinearLayout.LayoutParams(dp(activity, 44), dp(activity, 44))
+                layoutParams = LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 40))
                 addView(ImageView(activity).apply {
                     setImageResource(iconRes)
-                    layoutParams = LinearLayout.LayoutParams(dp(activity, 22), dp(activity, 22))
-                    imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+                    layoutParams = LinearLayout.LayoutParams(dp(activity, 20), dp(activity, 20))
+                    imageTintList = android.content.res.ColorStateList.valueOf(
+                        if (tab?.incognito == true) 0xFFFFFFFF.toInt() else themedColor(activity, R.attr.colorOnSurface))
                 })
             })
             item.addView(TextView(activity).apply {
@@ -323,7 +324,8 @@ object MenuSheets {
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(activity, 16), dp(activity, 12), dp(activity, 16), dp(activity, 12))
+                // same padding as every other menu row (row())
+                setPadding(dp(activity, 16), dp(activity, 11), dp(activity, 14), dp(activity, 11))
                 isClickable = true
                 foreground = ripple(activity)
                 setOnClickListener { dismiss(); activity.toggleDesktopMode() }
@@ -335,53 +337,57 @@ object MenuSheets {
             })
             row.addView(TextView(activity).apply {
                 text = activity.getString(R.string.menu_desktop)
-                textSize = 14f
+                textSize = 14.5f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginStart = dp(activity, 16)
                 }
                 setTextColor(themedColor(activity, R.attr.colorOnSurface))
             })
-            row.addView(Switch(activity).apply {
-                isChecked = tab?.desktop == true
-                isClickable = false
-                isFocusable = false
-            })
+            // v1.9.22 (user: «тумблер сделал строку в два ряда» → «обрезан»): the row is
+            // the touch target, so the state is shown by a compact pill that is exactly
+            // the size it draws — the row stays as tall as every other menu row.
+            row.addView(CompactToggle(
+                activity,
+                onColor = themedColor(activity, R.attr.colorPrimary),
+                offTrack = themedColor(activity, R.attr.colorSurfaceVariant),
+                offThumb = themedColor(activity, R.attr.colorOutline),
+            ).apply { setChecked(tab?.desktop == true) })
             return row
         }
         val rowSpecs: Map<String, () -> View> = mapOf(
-            "passwords" to { menuRow(activity, dismiss, R.drawable.ic_key, R.string.menu_passwords) { activity.openPanel("passwords") } },
-            "scripts" to { menuRow(activity, dismiss, R.drawable.ic_script, R.string.menu_scripts) { activity.openPanel("scripts") } },
-            "tasks" to { menuRow(activity, dismiss, R.drawable.ic_calendar, R.string.menu_tasks) { activity.openPanel("tasks") } },
-            "workspace" to { menuRow(activity, dismiss, R.drawable.ic_folder_open, R.string.panel_workspace) { activity.openPanel("workspace") } },
-            "workflows" to { menuRow(activity, dismiss, R.drawable.ic_script, R.string.panel_workflows) { activity.openPanel("workflows") } },
-            "templates" to { menuRow(activity, dismiss, R.drawable.ic_file, R.string.panel_templates) { activity.openPanel("templates") } },
-            "autofill" to { menuRow(activity, dismiss, R.drawable.ic_user, R.string.menu_autofill) { activity.openPanel("autofill") } },
-            "payments" to { menuRow(activity, dismiss, R.drawable.ic_desktop, R.string.menu_payments) { activity.openPanel("payments") } },
+            "passwords" to { menuRow(activity, dismiss, R.drawable.im_passwords, R.string.menu_passwords) { activity.openPanel("passwords") } },
+            "scripts" to { menuRow(activity, dismiss, R.drawable.im_scripts, R.string.menu_scripts) { activity.openPanel("scripts") } },
+            "tasks" to { menuRow(activity, dismiss, R.drawable.im_tasks, R.string.menu_tasks) { activity.openPanel("tasks") } },
+            "workspace" to { menuRow(activity, dismiss, R.drawable.im_workspace, R.string.panel_workspace) { activity.openPanel("workspace") } },
+            "workflows" to { menuRow(activity, dismiss, R.drawable.im_workflows, R.string.panel_workflows) { activity.openPanel("workflows") } },
+            "templates" to { menuRow(activity, dismiss, R.drawable.im_templates, R.string.panel_templates) { activity.openPanel("templates") } },
+            "autofill" to { menuRow(activity, dismiss, R.drawable.im_autofill, R.string.menu_autofill) { activity.openPanel("autofill") } },
+            "payments" to { menuRow(activity, dismiss, R.drawable.im_payments, R.string.menu_payments) { activity.openPanel("payments") } },
             "desktop" to { desktopSwitchRow() },
-            "find" to { menuRow(activity, dismiss, R.drawable.ic_search, R.string.menu_find) { activity.showFindBar() } },
-            "addbookmark" to { menuRow(activity, dismiss, R.drawable.ic_star_add, R.string.menu_add_bookmark) { activity.addBookmark() } },
+            "find" to { menuRow(activity, dismiss, R.drawable.im_find, R.string.menu_find) { activity.showFindBar() } },
+            "addbookmark" to { menuRow(activity, dismiss, R.drawable.im_addbookmark, R.string.menu_add_bookmark) { activity.addBookmark() } },
             // v1.7.3: "add to quick access" row (same action as the tile above).
-            "addquick" to { menuRow(activity, dismiss, R.drawable.ic_grid, R.string.menu_add_quick) { activity.addToQuickAccess() } },
-            "translate" to { menuRow(activity, dismiss, R.drawable.ic_translate, R.string.menu_translate) { activity.translateCurrent() } },
-            "reader" to { menuRow(activity, dismiss, R.drawable.ic_reader, R.string.menu_reader) { activity.openReader() } },
+            "addquick" to { menuRow(activity, dismiss, R.drawable.im_addquick, R.string.menu_add_quick) { activity.addToQuickAccess() } },
+            "translate" to { menuRow(activity, dismiss, R.drawable.im_translate, R.string.menu_translate) { activity.translateCurrent() } },
+            "reader" to { menuRow(activity, dismiss, R.drawable.im_reader, R.string.menu_reader) { activity.openReader() } },
             // v1.7.6: offline reading — save the current page as an archive, and the
             // saved-pages list as its own row (also in Settings → Данные и панели).
-            "saveoffline" to { menuRow(activity, dismiss, R.drawable.ic_download, R.string.menu_save_offline) { activity.saveOffline() } },
-            "offline" to { menuRow(activity, dismiss, R.drawable.ic_reader, R.string.set_offline) { activity.openPanel("offline") } },
-            "addhomescreen" to { menuRow(activity, dismiss, R.drawable.ic_add_homescreen, R.string.menu_add_home) { activity.addToHomeScreen() } },
-            "share" to { menuRow(activity, dismiss, R.drawable.ic_share, R.string.menu_share) { activity.shareCurrent() } },
-            "copylink" to { menuRow(activity, dismiss, R.drawable.ic_copy, R.string.menu_copy_link) { activity.copyCurrentLink() } },
-            "external" to { menuRow(activity, dismiss, R.drawable.ic_external, R.string.menu_open_external) { activity.openInExternalBrowser() } },
-            "clearsite" to { menuRow(activity, dismiss, R.drawable.ic_delete, R.string.menu_clear_site) { activity.clearSiteDataCurrent() } },
-            "closeall" to { menuRow(activity, dismiss, R.drawable.ic_close, R.string.ts_close_all) { confirmCloseAll(activity) } },
-            "appearance" to { menuRow(activity, dismiss, R.drawable.ic_palette, R.string.menu_page_appearance) { showAppearancePicker(activity) } },
+            "saveoffline" to { menuRow(activity, dismiss, R.drawable.im_saveoffline, R.string.menu_save_offline) { activity.saveOffline() } },
+            "offline" to { menuRow(activity, dismiss, R.drawable.im_offline, R.string.set_offline) { activity.openPanel("offline") } },
+            "addhomescreen" to { menuRow(activity, dismiss, R.drawable.im_addhomescreen, R.string.menu_add_home) { activity.addToHomeScreen() } },
+            "share" to { menuRow(activity, dismiss, R.drawable.im_share, R.string.menu_share) { activity.shareCurrent() } },
+            "copylink" to { menuRow(activity, dismiss, R.drawable.im_copylink, R.string.menu_copy_link) { activity.copyCurrentLink() } },
+            "external" to { menuRow(activity, dismiss, R.drawable.im_external, R.string.menu_open_external) { activity.openInExternalBrowser() } },
+            "clearsite" to { menuRow(activity, dismiss, R.drawable.im_clearsite, R.string.menu_clear_site) { activity.clearSiteDataCurrent() } },
+            "closeall" to { menuRow(activity, dismiss, R.drawable.im_closeall, R.string.ts_close_all) { confirmCloseAll(activity) } },
+            "appearance" to { menuRow(activity, dismiss, R.drawable.im_appearance, R.string.menu_page_appearance) { showAppearancePicker(activity) } },
             // v1.7.8: video-from-page row (only useful on a real page, still fine anywhere)
-            "video" to { menuRow(activity, dismiss, R.drawable.ic_video, R.string.sniff_menu) { activity.showVideoSheet() } },
-            "camai" to { menuRow(activity, dismiss, R.drawable.ic_camera, R.string.cam_title) { activity.openAiCamera() } },
+            "video" to { menuRow(activity, dismiss, R.drawable.im_video, R.string.sniff_menu) { activity.showVideoSheet() } },
+            "camai" to { menuRow(activity, dismiss, R.drawable.im_camai, R.string.cam_title) { activity.openAiCamera() } },
             // v1.7.17: floating-player row — toggle the current tab into the mini
             // window / back (see floatCurrentTab); armored there, toast if no media.
-            "floating" to { menuRow(activity, dismiss, R.drawable.ic_float_player, R.string.fl_menu) { activity.floatCurrentTab() } },
-            "settings" to { menuRow(activity, dismiss, R.drawable.ic_settings, R.string.menu_settings) {
+            "floating" to { menuRow(activity, dismiss, R.drawable.im_floating, R.string.fl_menu) { activity.floatCurrentTab() } },
+            "settings" to { menuRow(activity, dismiss, R.drawable.im_settings, R.string.menu_settings) {
                 openSettingsScreen(activity, null)
             } }
         )
@@ -391,24 +397,30 @@ object MenuSheets {
         // a menu row available in the Меню кастомизации screen.
         // (openSettingsScreenId is defined above, next to actionSpecs.)
         val extraRowSpecs: Map<String, () -> View> = mapOf(
-            "vpn" to { menuRow(activity, dismiss, R.drawable.ic_vpn, R.string.menu_vpn) { openSettingsScreenId("proxy") } },
+            "vpn" to { menuRow(activity, dismiss, R.drawable.im_vpn, R.string.menu_vpn) { openSettingsScreenId("proxy") } },
             // v1.7.0: built-in DNS settings screen as a row (may ALSO be a tile — the
             // user's choice; ids may deliberately appear in both sections)
-            "dns" to { menuRow(activity, dismiss, R.drawable.ic_globe, R.string.menu_dns) { openSettingsScreenId("dns") } },
-            "adblock" to { menuRow(activity, dismiss, R.drawable.ic_block, R.string.menu_adblock) { openSettingsScreenId("adblock") } },
-            "privacy" to { menuRow(activity, dismiss, R.drawable.ic_shield, R.string.menu_privacy) { openSettingsScreenId("privacy") } },
-            "site" to { menuRow(activity, dismiss, R.drawable.ic_website, R.string.menu_site_settings) { openSettingsScreenId("site") } },
-            "history" to { menuRow(activity, dismiss, R.drawable.ic_history, R.string.menu_history) { activity.openPanel("history") } },
-            "downloads" to { menuRow(activity, dismiss, R.drawable.ic_download, R.string.menu_downloads) { activity.openPanel("downloads") } },
-            "bookmarks" to { menuRow(activity, dismiss, R.drawable.ic_bookmark, R.string.menu_bookmarks) { activity.openPanel("bookmarks") } },
-            "ai" to { menuRow(activity, dismiss, R.drawable.ic_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) } },
-            "voice" to { menuRow(activity, dismiss, R.drawable.ic_mic, R.string.voice_search) { activity.startVoiceSearch() } },
-            "imagesearch" to { menuRow(activity, dismiss, R.drawable.ic_camera, R.string.image_search) { activity.openImageSearch(com.zephyr.browser.Prefs.engineId) } },
-            "source" to { menuRow(activity, dismiss, R.drawable.ic_script, R.string.page_source) { activity.showPageSource() } },
-            "screenshot" to { menuRow(activity, dismiss, R.drawable.ic_camera, R.string.menu_screenshot) { activity.captureScreenshot() } },
-            "pdf" to { menuRow(activity, dismiss, R.drawable.ic_download, R.string.menu_save_pdf) { activity.saveAsPdf() } },
+            "dns" to { menuRow(activity, dismiss, R.drawable.im_dns, R.string.menu_dns) { openSettingsScreenId("dns") } },
+            "adblock" to { menuRow(activity, dismiss, R.drawable.im_adblock, R.string.menu_adblock) { openSettingsScreenId("adblock") } },
+            "privacy" to { menuRow(activity, dismiss, R.drawable.im_privacy, R.string.menu_privacy) { openSettingsScreenId("privacy") } },
+            "site" to { menuRow(activity, dismiss, R.drawable.im_site, R.string.menu_site_settings) { openSettingsScreenId("site") } },
+            "history" to { menuRow(activity, dismiss, R.drawable.im_history, R.string.menu_history) { activity.openPanel("history") } },
+            "downloads" to { menuRow(activity, dismiss, R.drawable.im_downloads, R.string.menu_downloads) { activity.openPanel("downloads") } },
+            "bookmarks" to { menuRow(activity, dismiss, R.drawable.im_bookmarks, R.string.menu_bookmarks) { activity.openPanel("bookmarks") } },
+            "ai" to { menuRow(activity, dismiss, R.drawable.im_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) } },
+            "voice" to { menuRow(activity, dismiss, R.drawable.im_voice, R.string.voice_search) { activity.startVoiceSearch() } },
+            "imagesearch" to { menuRow(activity, dismiss, R.drawable.im_imagesearch, R.string.image_search) { activity.openImageSearch(com.zephyr.browser.Prefs.engineId) } },
+            "source" to { menuRow(activity, dismiss, R.drawable.im_source, R.string.page_source) { activity.showPageSource() } },
+            "screenshot" to { menuRow(activity, dismiss, R.drawable.im_screenshot, R.string.menu_screenshot) { activity.captureScreenshot() } },
+            "pdf" to { menuRow(activity, dismiss, R.drawable.im_pdf, R.string.menu_save_pdf) { activity.saveAsPdf() } },
             // v1.7.38: DuckDuckGo-style fire button
-            "burn" to { menuRow(activity, dismiss, R.drawable.ic_fire, R.string.burn_title) { activity.burnEverything() } }
+            "burn" to { menuRow(activity, dismiss, R.drawable.im_burn, R.string.burn_title) { activity.burnEverything() } },
+            // v1.9.18 (user: «галочка стоит сканировать QR, но в меню его нету»):
+            // these three were offered in Settings → Меню but had no ROW here, so a
+            // ticked row silently never appeared. Rows reuse the tile actions.
+            "qr" to { menuRow(activity, dismiss, R.drawable.im_qr, R.string.qr_title) { actionSpecs["qr"]?.third?.invoke() } },
+            "files" to { menuRow(activity, dismiss, R.drawable.im_files, R.string.files_title) { actionSpecs["files"]?.third?.invoke() } },
+            "styles" to { menuRow(activity, dismiss, R.drawable.im_styles, R.string.menu_styles) { activity.openSiteStyles() } }
         )
         val allRowSpecs = rowSpecs + extraRowSpecs
         // v1.7.17: one-time — surface the «Плавающий плеер» row for every install
@@ -450,6 +462,15 @@ object MenuSheets {
             allRowSpecs[id]?.let { col.addView(it()) }
         }
 
+        // user-defined items (link / script) go after the built-in rows
+        val customItems = com.zephyr.browser.MenuCustom.load()
+        for (c in customItems) {
+            col.addView(textRow(activity, com.zephyr.browser.MenuCustom.iconRes(activity, c.icon), c.title) {
+                dismiss(); com.zephyr.browser.MenuCustom.run(activity, c)
+            })
+        }
+        // v1.9.18: the full-screen menu style was removed (user: «очень страшная»)
+
         val anchor = activity.findViewById<View>(R.id.btnMenu)
         // v1.7.32 (user: «при вызове меню оно вниз открывается под панель
         // навигации, а должно вверх»): with the search bar moved to the BOTTOM
@@ -466,7 +487,7 @@ object MenuSheets {
             val above = loc[1]
 
             root.measure(
-                View.MeasureSpec.makeMeasureSpec(dp(activity, 276), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(dp(activity, 272), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             )
             val needed = root.measuredHeight + dp(activity, 16)
@@ -495,6 +516,9 @@ object MenuSheets {
         }
     }
 
+    /** Public entry for the home hub tools (same deep-link as the menu rows). */
+    fun openSettingsScreenId(activity: MainActivity, screen: String?) = openSettingsScreen(activity, screen)
+
     /** v1.6.0: deep-link into a Settings screen (null = root) with the slide-up transition. */
     private fun openSettingsScreen(activity: MainActivity, screen: String?) {
         activity.startActivity(android.content.Intent(activity, com.zephyr.browser.settings.SettingsActivity::class.java).apply {
@@ -507,10 +531,10 @@ object MenuSheets {
 
     /** v1.5.1: "Close all" now asks first — closing every tab in the section is a
      *  destructive action (a misclick used to wipe the whole session instantly). */
-    private fun confirmCloseAll(activity: MainActivity) {
+    fun confirmCloseAll(activity: MainActivity) {
         val inc = activity.tabs.current?.incognito == true
         val count = if (inc) activity.tabs.privateTabs().size else activity.tabs.regularTabs().size
-        MaterialAlertDialogBuilder(activity)
+        ZDialogBuilder(activity)
             .setTitle(R.string.ts_close_all)
             .setMessage(activity.getString(R.string.ts_close_all_confirm, count))
             .setPositiveButton(R.string.delete) { _, _ ->
@@ -754,7 +778,7 @@ object MenuSheets {
                         textSize = 14f
                         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     })
-                    r.addView(Switch(activity).apply {
+                    r.addView(MaterialSwitch(activity).apply {
                         isChecked = current ?: run {
                             // global default per pref
                             when (labelRes) {
@@ -1200,7 +1224,7 @@ object MenuSheets {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(activity, 14), dp(activity, 13), dp(activity, 14), dp(activity, 13))
+            setPadding(dp(activity, 16), dp(activity, 11), dp(activity, 14), dp(activity, 11))
             isClickable = true
             foreground = ripple(activity)
             setOnClickListener { onClick() }
@@ -1212,7 +1236,7 @@ object MenuSheets {
         })
         row.addView(TextView(activity).apply {
             text = activity.getString(labelRes)
-            textSize = 14f
+            textSize = 14.5f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(activity, 16)
             }
@@ -1239,7 +1263,7 @@ object MenuSheets {
 
     fun ripple(ctx: Context): android.graphics.drawable.Drawable? = roundedRipple(ctx, 14)
 
-    fun themedColor(ctx: Context, attr: Int): Int = try {
+    fun themedColor(ctx: Context, attr: Int): Int = com.zephyr.browser.ThemePalette.overrideFor(ctx, attr) ?: try {
         val ta = ctx.theme.obtainStyledAttributes(intArrayOf(attr))
         val c = ta.getColor(0, 0xFF5F6368.toInt())
         ta.recycle()
@@ -1249,4 +1273,162 @@ object MenuSheets {
     fun dp(ctx: Context, v: Int): Int = (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
 
 
+
+    /** Text-labelled variant of [row] for user-defined menu items. */
+    private fun textRow(activity: Context, iconRes: Int, label: CharSequence, onClick: () -> Unit): View {
+        val r = row(activity, iconRes, R.string.menu_more, onClick) as LinearLayout
+        (r.getChildAt(1) as TextView).text = label
+        return r
+    }
+
+    /**
+     * Full-screen menu (Settings → Меню → Вид меню → «Во весь экран»): search field, big tiles for
+     * the pinned actions and a plain list for the rest. Typing filters everything into one list.
+     */
+    private fun showFullMenu(
+        activity: MainActivity,
+        specs: Map<String, Triple<Int, Int, () -> Unit>>,
+        tiles: List<String>,
+        rows: List<String>,
+        custom: List<com.zephyr.browser.MenuCustom.Item>
+    ) {
+        val dlg = android.app.Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
+        val bg = themedColor(activity, R.attr.zBackground)
+        val fg = themedColor(activity, R.attr.colorOnSurface)
+        val sub = themedColor(activity, R.attr.colorOnSurfaceVariant)
+        val primary = themedColor(activity, R.attr.colorPrimary)
+        val surface = themedColor(activity, R.attr.colorSurfaceVariant)
+        data class Entry(val icon: Int, val label: String, val run: () -> Unit)
+        val all = LinkedHashMap<String, Entry>()
+        for ((id, s) in specs) all[id] = Entry(s.first, activity.getString(s.second), s.third)
+        custom.forEachIndexed { i, c ->
+            all["c$i"] = Entry(com.zephyr.browser.MenuCustom.iconRes(activity, c.icon), c.title) {
+                com.zephyr.browser.MenuCustom.run(activity, c)
+            }
+        }
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+            fitsSystemWindows = true
+        }
+        val head = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 16), dp(activity, 10), dp(activity, 8), dp(activity, 4))
+        }
+        head.addView(TextView(activity).apply {
+            text = activity.getString(R.string.menu_title_full)
+            textSize = 22f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(fg)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        head.addView(ImageView(activity).apply {
+            setImageResource(R.drawable.ic_close)
+            imageTintList = android.content.res.ColorStateList.valueOf(fg)
+            setPadding(dp(activity, 10), dp(activity, 10), dp(activity, 10), dp(activity, 10))
+            layoutParams = LinearLayout.LayoutParams(dp(activity, 40), dp(activity, 40))
+            isClickable = true
+            setOnClickListener { dlg.dismiss() }
+        })
+        root.addView(head)
+        val search = android.widget.EditText(activity).apply {
+            hint = activity.getString(R.string.menu_search_hint)
+            textSize = 15f
+            setSingleLine(true)
+            setTextColor(fg)
+            setHintTextColor(sub)
+            background = GradientDrawable().apply { setColor(surface); cornerRadius = dp(activity, 24).toFloat() }
+            setPadding(dp(activity, 18), dp(activity, 12), dp(activity, 18), dp(activity, 12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(activity, 16), dp(activity, 6), dp(activity, 16), dp(activity, 8)) }
+        }
+        root.addView(search)
+        val list = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(activity, 12), dp(activity, 4), dp(activity, 12), dp(activity, 24))
+        }
+        root.addView(ScrollView(activity).apply { addView(list) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        fun go(e: Entry) { dlg.dismiss(); e.run() }
+        fun listRow(e: Entry): View = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 14), dp(activity, 14), dp(activity, 14), dp(activity, 14))
+            isClickable = true
+            foreground = ripple(activity)
+            setOnClickListener { go(e) }
+            addView(ImageView(activity).apply {
+                setImageResource(e.icon)
+                imageTintList = android.content.res.ColorStateList.valueOf(sub)
+                layoutParams = LinearLayout.LayoutParams(dp(activity, 22), dp(activity, 22))
+            })
+            addView(TextView(activity).apply {
+                text = e.label; textSize = 15f; setTextColor(fg)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { marginStart = dp(activity, 16) }
+            })
+        }
+        fun render(q: String) {
+            list.removeAllViews()
+            if (q.isNotBlank()) {
+                all.values.filter { it.label.contains(q.trim(), true) }.forEach { list.addView(listRow(it)) }
+                return
+            }
+            // big tiles for pinned actions, 3 per row
+            val pinned = tiles.mapNotNull { all[it] }
+            var row: LinearLayout? = null
+            pinned.forEachIndexed { i, e ->
+                if (i % 3 == 0) { row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }; list.addView(row) }
+                row?.addView(LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(activity, 6), dp(activity, 14), dp(activity, 6), dp(activity, 12))
+                    background = GradientDrawable().apply {
+                        setColor(surface); cornerRadius = dp(activity, 18).toFloat()
+                    }
+                    isClickable = true
+                    foreground = ripple(activity)
+                    setOnClickListener { go(e) }
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        .apply { setMargins(dp(activity, 4), dp(activity, 4), dp(activity, 4), dp(activity, 4)) }
+                    addView(ImageView(activity).apply {
+                        setImageResource(e.icon)
+                        imageTintList = android.content.res.ColorStateList.valueOf(primary)
+                        layoutParams = LinearLayout.LayoutParams(dp(activity, 28), dp(activity, 28))
+                    })
+                    addView(TextView(activity).apply {
+                        text = e.label; textSize = 12f; maxLines = 2; gravity = Gravity.CENTER
+                        setTextColor(fg)
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { topMargin = dp(activity, 8) }
+                    })
+                })
+            }
+            val rest = rows.filter { it !in tiles }.mapNotNull { all[it] } +
+                custom.indices.mapNotNull { all["c$it"] }
+            if (rest.isNotEmpty()) {
+                list.addView(TextView(activity).apply {
+                    text = activity.getString(R.string.menu_grp_page).uppercase()
+                    textSize = 11.5f; letterSpacing = 0.06f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(sub)
+                    setPadding(dp(activity, 6), dp(activity, 20), 0, dp(activity, 6))
+                })
+                rest.forEach { list.addView(listRow(it)) }
+            }
+        }
+        render("")
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) { render(s?.toString() ?: "") }
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+        })
+        dlg.setContentView(root)
+        dlg.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        dlg.show()
+    }
 }

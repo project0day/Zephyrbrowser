@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_files_select">Выделение нескольких файлов</string>
+    <string name="set_files_select_sum">Долгое нажатие выделяет файл; копируйте, сжимайте, отправляйте или удаляйте сразу несколько</string>
+    <string name="fsel_count">Выбрано: %d</string>
+    <string name="fsel_all">Все</string>
+    <string name="fsel_copy">Копировать</string>
+    <string name="fsel_zip">В ZIP</string>
+    <string name="fsel_share">Отправить</string>
+    <string name="fsel_trash">В корзину</string>
+    <string name="fsel_clip">Скопировано: %d</string>
+    <string name="fsel_paste">Вставить сюда</string>
+    <string name="fsel_open_folder">Откройте папку в «Память» и нажмите «Вставить»</string>
+    <string name="fsel_pasted">Вставлено: %d</string>
+    <string name="fsel_paste_partial">Вставлено: %1$d, не удалось: %2$d</string>
+    <string name="fsel_zip_name">Имя архива</string>
+    <string name="fsel_zipping">Создаю архив…</string>
+    <string name="fsel_zip_done">Архив готов: %s</string>
+    <string name="fsel_zip_failed">Не удалось создать архив</string>
+    <string name="fsel_no_share">Папки отправить нельзя — выберите файлы</string>
+    <string name="fsel_trashed">В корзину: %d</string>
+</resources>

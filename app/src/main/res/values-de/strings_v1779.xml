@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_engine">Spracherkennung</string>
+    <string name="voice_engine_auto_fmt">Automatisch — derzeit: %1$s</string>
+    <string name="voice_engine_system">System (Google)</string>
+    <string name="voice_engine_offline">Auf dem Gerät, ohne Internet</string>
+    <string name="voice_engine_cloud">Über deinen KI-Anbieter</string>
+    <string name="voice_engine_absent">nicht installiert</string>
+    <string name="voice_engine_note">Standardmäßig wird die Spracherkennung des Systems verwendet: Sie ist bereits auf dem Telefon und kostet nichts. Wenn du deine Stimme lieber nicht an Google senden möchtest, wähle die Option auf dem Gerät und lade ein Modell herunter.</string>
+    <string name="voice_engine_note_nosys">Dieses Telefon hat keine Spracherkennung des Systems — dieser Teil kommt von Google, nicht von Android. Lade ein Modell herunter, um Sprache ohne Internet auf dem Gerät zu erkennen, oder richte unten deinen KI-Anbieter ein.</string>
+    <string name="voice_offline_models">Offline-Modelle</string>
+    <string name="voice_offline_none">Nichts heruntergeladen</string>
+    <string name="voice_model_installed_fmt">%1$d MB auf dem Gerät</string>
+    <string name="voice_model_use">Diese Sprache verwenden</string>
+    <string name="voice_model_delete">Modell löschen</string>
+    <string name="voice_dl_title_fmt">Wird heruntergeladen: %1$s</string>
+    <string name="voice_dl_starting">Verbinde…</string>
+    <string name="voice_dl_progress_fmt">%1$d%% — %2$d von %3$d MB</string>
+    <string name="voice_dl_ok_fmt">Modell „%1$s“ ist bereit</string>
+    <string name="voice_dl_fail_fmt">Download fehlgeschlagen: %1$s</string>
+    <string name="voice_no_model">Lade zuerst in den KI-Einstellungen ein Sprachmodell herunter</string>
+    <string name="ai_notify_section">Benachrichtigungen</string>
+    <string name="ai_notify_on">Benachrichtige mich, wenn eine Antwort bereit ist</string>
+    <string name="ai_notify_on_sub">Eine Benachrichtigung, wenn die Antwort eintrifft, während die App im Hintergrund ist</string>
+    <string name="ai_notify_title">Der Assistant hat geantwortet</string>
+    <string name="ai_notify_channel">Antworten des Assistents</string>
+    <string name="ai_notify_channel_sub">Kommt an, wenn eine Antwort bereit ist und die App im Hintergrund läuft</string>
+</resources>

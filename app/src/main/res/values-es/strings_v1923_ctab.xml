@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_custom_tabs">Navegador integrado para apps</string>
+    <string name="set_custom_tabs_sum">Los enlaces que una app abre «dentro» (X, Telegram…) se muestran en una ventana ligera sobre ella; ✕ o Atrás vuelve a la app, tus pestañas no cambian</string>
+    <string name="ctab_open_in_browser">Abrir en Zephyr</string>
+    <string name="ctab_open_with">Abrir en otra app</string>
+</resources>

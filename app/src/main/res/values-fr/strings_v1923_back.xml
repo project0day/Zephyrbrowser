@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_app">Retour vers l\'application</string>
+    <string name="set_back_to_app_sum">Lien ouvert depuis une autre app (X, Telegram…) : Retour parcourt ses pages, puis ferme l\'onglet et revient à l\'app</string>
+</resources>

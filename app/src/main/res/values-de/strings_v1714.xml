@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.14: reorderable Files tabs, home page variants + custom page,
+     on-demand video sniffer probe, translate confirm button. -->
+<resources>
+    <!-- Files: tab order -->
+    <string name="files_tab_order">Reihenfolge der Tabs</string>
+    <string name="files_tab_order_hint">Halte einen Tab gedrückt, um die Reihenfolge zu ändern</string>
+    <string name="files_tab_order_reset">Standard</string>
+    <string name="files_tab_move_up">Nach oben</string>
+    <string name="files_tab_move_down">Nach unten</string>
+
+    <!-- Home: page variants -->
+    <string name="home_page_variant">Startseite</string>
+    <string name="home_variant_standard">Standard</string>
+    <string name="home_variant_minimal">Minimalistisch</string>
+    <string name="home_variant_clock">Uhr</string>
+    <string name="home_variant_sites">Websites-Raster</string>
+    <string name="home_variant_custom">Eigene Seite</string>
+    <string name="home_variant_standard_desc">Suche, Schnelllinks, Zuletzt besucht und Lesezeichen</string>
+    <string name="home_variant_minimal_desc">Nur die Suche — nichts Weiteres</string>
+    <string name="home_variant_clock_desc">Große Uhr, Datum und Suche</string>
+    <string name="home_variant_sites_desc">Großes Raster mit Lieblingswebsites</string>
+    <string name="home_variant_custom_desc">Deine HTML-Datei oder URL als Startbildschirm</string>
+    <string name="home_custom_url_hint">Pfad oder URL, z. B. /storage/emulated/0/index.html</string>
+    <string name="home_custom_empty">Gib einen Dateipfad zu einer HTML-Datei oder eine URL ein</string>
+    <string name="home_custom_missing">Datei nicht gefunden — prüfe den Pfad</string>
+    <string name="home_custom_open_settings">Dateizugriff erlauben</string>
+
+    <!-- Sniffer: on-demand probe -->
+    <string name="sniff_refresh">Seite nach Videos durchsuchen</string>
+    <string name="sniff_scanning">Seite wird durchsucht…</string>
+    <string name="sniff_found_n">Gefundene Videos: %1$d</string>
+
+    <!-- Translate: confirm button -->
+    <string name="translate_do">Übersetzen</string>
+</resources>

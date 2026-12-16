@@ -9,7 +9,7 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ScrollView
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import com.zephyr.browser.db.AppDb
 import com.zephyr.browser.db.AutofillEntity
@@ -185,7 +185,7 @@ class AutofillPanelFragment : Fragment() {
             setPadding(dp(4), dp(2), dp(4), dp(4))
         })
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(if (existing == null) R.string.af_new_profile else R.string.bm_edit)
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->

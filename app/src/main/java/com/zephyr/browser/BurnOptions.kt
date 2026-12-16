@@ -2,7 +2,7 @@ package com.zephyr.browser
 
 import android.content.Context
 import android.webkit.CookieManager
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.db.AppDb
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -142,7 +142,7 @@ object BurnOptions {
             addView(listCol)
         })
 
-        val dialog = MaterialAlertDialogBuilder(ctx).setView(root).create()
+        val dialog = ZDialogBuilder(ctx).setView(root).create()
 
         fun btn(labelRes: Int, bold: Boolean, onTap: () -> Unit) =
             android.widget.TextView(ctx).apply {
@@ -220,7 +220,7 @@ object BurnOptions {
 
         io.launch {
             val db = try { AppDb.get(app) } catch (_: Throwable) { return@launch }
-            if ("history" in on) try { db.historyDao().clear() } catch (_: Throwable) {}
+            if ("history" in on) try { db.historyDao().clear(); SitePreviews.clearAll() } catch (_: Throwable) {}   // v1.9.21: snapshots are history too
             if ("sitedata" in on) try { db.siteDataDao().clear() } catch (_: Throwable) {}
             if ("cache" in on) try { app.cacheDir.listFiles()?.forEach { it.deleteRecursively() } } catch (_: Throwable) {}
             if ("downloads" in on) try {

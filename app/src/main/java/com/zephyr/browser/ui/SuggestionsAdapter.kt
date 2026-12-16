@@ -79,6 +79,7 @@ class SuggestionsAdapter(private val ctx: Context) : RecyclerView.Adapter<Sugges
         val tint = themed(R.attr.colorOnSurface)
         when (s.kind) {
             "search" -> { h.icon.setImageResource(R.drawable.ic_search); h.icon.imageTintList = cs(themed(R.attr.colorPrimary)) }
+            "suggest" -> { h.icon.setImageResource(R.drawable.ic_search); h.icon.imageTintList = cs(tint) }
             "history" -> { h.icon.setImageResource(R.drawable.ic_history); h.icon.imageTintList = cs(tint) }
             "bookmark" -> { h.icon.setImageResource(R.drawable.ic_bookmark); h.icon.imageTintList = cs(tint) }
         }

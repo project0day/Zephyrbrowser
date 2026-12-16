@@ -19,11 +19,11 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Switch
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.AdBlockManager
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
@@ -65,7 +65,7 @@ class AdBlockPrefsFragment : Fragment() {
     // hero views (created ONCE in onCreateView; refreshHero() updates them in
     // place so they survive every rebuild() below)
     private lateinit var heroCard: LinearLayout
-    private lateinit var heroSwitch: Switch
+    private lateinit var heroSwitch: MaterialSwitch
     private lateinit var heroShield: ImageView
     private lateinit var statusTitle: TextView
     private lateinit var statusSub: TextView
@@ -142,7 +142,7 @@ class AdBlockPrefsFragment : Fragment() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
 
-        heroSwitch = Switch(ctx).apply {
+        heroSwitch = MaterialSwitch(ctx).apply {
             contentDescription = getString(R.string.adblock_power_on)
             trackTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
@@ -392,7 +392,7 @@ class AdBlockPrefsFragment : Fragment() {
         }
         for (d in Prefs.adBlockWhitelist.sorted()) {
             sections.addView(SettingsUi.clickRow(ctx, R.drawable.ic_check, d, null) {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setMessage(getString(R.string.delete) + " " + d + "?")
                     .setPositiveButton(R.string.delete) { _, _ ->
                         Prefs.toggleWhitelist(d, false)
@@ -404,7 +404,7 @@ class AdBlockPrefsFragment : Fragment() {
         }
         sections.addView(SettingsUi.clickRow(ctx, R.drawable.ic_add, getString(R.string.adblock_add_whitelist)) {
             val input = PanelUi.dialogField(ctx, getString(R.string.adblock_whitelist_hint))
-            MaterialAlertDialogBuilder(ctx)
+            ZDialogBuilder(ctx)
                 .setTitle(R.string.adblock_add_whitelist)
                 .setView(PanelUi.fieldWrap(input))
                 .setPositiveButton(R.string.save) { _, _ ->
@@ -454,7 +454,7 @@ class AdBlockPrefsFragment : Fragment() {
                 (if (!fl.enabled) " · " + getString(R.string.adblock_disabled) else "")
             else null
             sections.addView(SettingsUi.clickRow(ctx, R.drawable.ic_list, fl.name, sub) {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(fl.name)
                     .setItems(arrayOf(
                         if (fl.enabled) getString(R.string.block) else getString(R.string.allow),
@@ -466,7 +466,7 @@ class AdBlockPrefsFragment : Fragment() {
                                 withContext(Dispatchers.Main) { refresh() }
                             }
                             1 -> updateList(ctx, fl)
-                            2 -> MaterialAlertDialogBuilder(ctx)
+                            2 -> ZDialogBuilder(ctx)
                                 .setMessage(R.string.adblock_delete_confirm)
                                 .setPositiveButton(R.string.delete) { _, _ ->
                                     io.launch {
@@ -505,7 +505,7 @@ class AdBlockPrefsFragment : Fragment() {
                 addView(PanelUi.fieldWrap(nameF))
                 addView(PanelUi.fieldWrap(urlF))
             }
-            MaterialAlertDialogBuilder(ctx)
+            ZDialogBuilder(ctx)
                 .setTitle(R.string.adblock_add_url)
                 .setView(box)
                 .setPositiveButton(R.string.save) { _, _ ->

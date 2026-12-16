@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wg_theme_clear25">Trasparente 25%</string>
+    <string name="wg_theme_clear50">Trasparente 50%</string>
+    <string name="wg_theme_clear75">Trasparente 75%</string>
+    <string name="wg_theme_frost">Gelo</string>
+</resources>

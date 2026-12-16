@@ -15,7 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import com.zephyr.browser.ai.AiAssistantSheet
 import com.zephyr.browser.ai.AiBusiness
@@ -89,7 +89,7 @@ class TemplatesPanelFragment : Fragment() {
             setPadding(0, dp(12), 0, dp(4))
             isClickable = true
             setOnClickListener {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(R.string.tpl_move)
                     .setItems(groups.map { AiTemplateGroups.get(it).emoji + "  " + it }.toTypedArray()) { _, w ->
                         group = groups[w]
@@ -99,7 +99,7 @@ class TemplatesPanelFragment : Fragment() {
             }
         }
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.tpl_import)
             .setMessage(if (kind == AiTemplates.KIND_DOCX) getString(R.string.tpl_import_hint_docx) else null)
             .setView(LinearLayout(ctx).apply {
@@ -429,7 +429,7 @@ class TemplatesPanelFragment : Fragment() {
             isChecked = AiBusiness.hasSignature(ctx)
             isEnabled = AiBusiness.hasSignature(ctx)
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(getString(R.string.tpl_ask_title, t.name))
             .setMessage(R.string.tpl_ask_sub)
             .setView(LinearLayout(ctx).apply {
@@ -477,7 +477,7 @@ class TemplatesPanelFragment : Fragment() {
         })
         actions.add(getString(R.string.ws_view) to { showSource(t) })
         actions.add(getString(R.string.delete) to { AiTemplates.remove(t.id); render() })
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(t.name)
             .setItems(actions.map { it.first }.toTypedArray()) { _, w -> actions[w].second() }
             .show()
@@ -486,7 +486,7 @@ class TemplatesPanelFragment : Fragment() {
     private fun rename(t: AiTemplates.Template) {
         val ctx = context ?: return
         val field = EditText(ctx).apply { setText(t.name); setSingleLine(true) }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.tpl_rename)
             .setView(LinearLayout(ctx).apply {
                 setPadding(dp(22), dp(8), dp(22), dp(8))
@@ -510,7 +510,7 @@ class TemplatesPanelFragment : Fragment() {
         val labels = groups.map { AiTemplateGroups.get(it).emoji + "  " + it }
             .toMutableList()
         labels.add(getString(R.string.tpl_group_new))
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.tpl_move)
             .setItems(labels.toTypedArray()) { _, w ->
                 val html = try { t.file.readText() } catch (_: Throwable) { return@setItems }
@@ -529,7 +529,7 @@ class TemplatesPanelFragment : Fragment() {
     private fun askNewGroup(onName: (String) -> Unit) {
         val ctx = context ?: return
         val field = EditText(ctx).apply { setHint(R.string.tpl_group_hint); setSingleLine(true) }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.tpl_group_new)
             .setView(LinearLayout(ctx).apply {
                 setPadding(dp(22), dp(8), dp(22), dp(8))
@@ -621,7 +621,7 @@ class TemplatesPanelFragment : Fragment() {
             }
         })
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(getString(R.string.tpl_group_title, folder))
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->
@@ -642,7 +642,7 @@ class TemplatesPanelFragment : Fragment() {
             setTextIsSelectable(true)
             setPadding(dp(14), dp(10), dp(14), dp(10))
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(t.name)
             .setView(ScrollView(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(
@@ -750,7 +750,7 @@ class TemplatesPanelFragment : Fragment() {
             })
         }
 
-        val dialog = MaterialAlertDialogBuilder(ctx).setView(root).create()
+        val dialog = ZDialogBuilder(ctx).setView(root).create()
 
         fun btn(labelRes: Int, bold: Boolean, onTap: () -> Unit) = TextView(ctx).apply {
             setText(labelRes)

@@ -2,7 +2,7 @@ package com.zephyr.browser.tasks
 
 import android.app.Activity
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import com.zephyr.browser.db.AppDb
 import com.zephyr.browser.db.ReminderEntity
@@ -35,7 +35,7 @@ object RemindLater {
             ctx.getString(R.string.rl_tomorrow),
             ctx.getString(R.string.rl_week)
         )
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.ctx_remind)
             .setItems(labels) { _, which ->
                 save(activity, url, pageTitle, when (which) {

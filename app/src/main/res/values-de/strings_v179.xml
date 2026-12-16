@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.9: Files rework, adblock hero, omnibox edit mode, sniffer muxing,
+     download scheduler, payments gate, home feed mode, site data manager. -->
+<resources>
+    <string name="files_open_with">Öffnen mit</string>
+    <string name="files_open_once">Einmal öffnen</string>
+    <string name="files_open_always">App wählen (nur einmal / immer)</string>
+    <string name="files_view_in_zephyr">In Zephyr anzeigen</string>
+    <string name="files_no_apps">Keine App kann diesen Dateityp öffnen</string>
+
+    <string name="files_zoom">Zoom</string>
+    <string name="files_zoom_0">Groß</string>
+    <string name="files_zoom_1">Mittel</string>
+    <string name="files_zoom_2">Kompakt</string>
+    <string name="files_zoom_3">Klein</string>
+
+    <string name="files_trash">Papierkorb</string>
+    <string name="files_trash_empty">Der Papierkorb ist leer</string>
+    <string name="files_trash_kept">Gelöschte Dateien werden 30 Tage aufbewahrt und dann endgültig gelöscht</string>
+    <string name="files_restore">Wiederherstellen</string>
+    <string name="files_restore_done">Wiederhergestellt</string>
+    <string name="files_restore_failed">Wiederherstellen nicht möglich</string>
+    <string name="files_to_trash">In den Papierkorb verschoben</string>
+    <string name="files_trash_clear">Papierkorb leeren</string>
+    <string name="files_trash_confirm">Endgültig löschen? Das kann nicht rückgängig gemacht werden.</string>
+    <string name="files_trash_purged">Papierkorb geleert</string>
+    <string name="files_trash_days_left">%d Tage übrig</string>
+    <string name="files_trash_restore_where">Die Datei kehrt in ihren ursprünglichen Ordner zurück</string>
+
+    <string name="files_search_all">Gesamten Speicher durchsuchen</string>
+    <string name="files_searching">Suche…</string>
+    <string name="files_found_fmt">Gefunden: %d</string>
+
+    <string name="dm_wifi_only">Nur WLAN</string>
+    <string name="dm_wifi_only_sum">Downloads warten auf eine WLAN-Verbindung</string>
+    <string name="dm_night_only">Nur nachts</string>
+    <string name="dm_night_only_sum">Downloads laufen zwischen 00:00 und 06:00 Uhr</string>
+    <string name="dm_wait_wifi">Warte auf WLAN…</string>
+    <string name="dm_wait_night">Warte auf das Nachtfenster…</string>
+    <string name="dm_scheduler">Download-Zeitplan</string>
+
+    <string name="adblock_hero_on">Schutz aktiv</string>
+    <string name="adblock_hero_off">Blockierung ist aus</string>
+    <string name="adblock_hero_sub_on">Werbung und Tracker werden auf jeder Website entfernt</string>
+    <string name="adblock_hero_sub_off">Aktivieren, um Werbung und Tracker zu blockieren</string>
+    <string name="adblock_stats_blocked">Werbung blockiert</string>
+    <string name="adblock_stats_trackers">Tracker gestoppt</string>
+    <string name="adblock_hint_title">So funktioniert es</string>
+    <string name="adblock_hint_body">Anfragen an Werbenetzwerke werden vor dem Laden abgefangen — Seiten öffnen schneller und ohne Banner. Filterlisten aktualisieren sich automatisch; Ausnahmen kommen in die Whitelist unten.</string>
+    <string name="adblock_power_on">Blockierung aktivieren</string>
+
+    <string name="url_search_web">Auf Google suchen</string>
+    <string name="url_more_actions">Weitere Aktionen</string>
+
+    <string name="sniff_mux_badge">mit Ton</string>
+    <string name="sniff_mux_needed">kein Ton — wird mit der Tonspur heruntergeladen</string>
+    <string name="sniff_mux_audio_only">nur Ton</string>
+    <string name="sniff_mux_progress">Video + Ton werden zusammengeführt…</string>
+    <string name="sniff_mux_failed">Tonspuren konnten nicht zusammengeführt werden</string>
+
+    <string name="pay_gate_title">Zahlungsdaten schützen</string>
+    <string name="pay_gate_sum">Beim Öffnen des Bereichs nach PIN oder Biometrie fragen</string>
+    <string name="pay_gate_locked">Zahlungsdaten sind geschützt</string>
+
+    <string name="home_feed_mode">Feed mit Zuletzt besucht &amp; Lesezeichen</string>
+    <string name="home_feed_horiz">Horizontales Scrollen</string>
+    <string name="home_feed_vert">Vertikales Raster</string>
+    <string name="home_recent_more">Alle zuletzt besuchten</string>
+
+    <string name="cache_title">Websitedaten</string>
+    <string name="cache_sub">Wie viel jede Website belegt — mit selektiver Bereinigung</string>
+    <string name="cache_cookies_fmt">%d Cookies</string>
+    <string name="cache_requests_fmt">%,d Anfragen</string>
+    <string name="cache_clear_site">Websitedaten löschen</string>
+    <string name="cache_clear_confirm">Speicher, Cookies und Cache für %s löschen?</string>
+    <string name="cache_cleared">Websitedaten gelöscht</string>
+    <string name="cache_empty">Keine gespeicherten Websitedaten</string>
+    <string name="cache_global">Gemeinsamer Browser-Cache</string>
+    <string name="cache_global_sub">HTTP-Cache und temporäre Dateien aller Websites</string>
+    <string name="cache_global_clear">Gesamten Cache leeren</string>
+    <string name="cache_global_cleared">Cache geleert</string>
+    <string name="cache_storage">Speicher</string>
+</resources>

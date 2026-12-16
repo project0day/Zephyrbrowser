@@ -56,6 +56,8 @@
     <!-- v1.7.68: the AI keep-alive service. dataSync is the sanctioned type for
          "finishing a network operation the user started". -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- v1.9.20: media notification keeps playing audio/video alive -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.BIND_VPN_SERVICE" tools:ignore="ProtectedPermissions" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -116,6 +118,14 @@
             android:name=".ai.AiKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <!-- v1.9.20: system media controls (shade / lock screen) for web media -->
+        <service
+            android:name=".MediaPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <receiver
+            android:name=".MediaActionReceiver"
+            android:exported="false" />
         <!-- v1.7.54: task reminders (Дела) -->
         <receiver
             android:name=".tasks.ReminderReceiver"
@@ -180,6 +190,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
@@ -189,13 +200,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <intent-filter android:autoVerify="false">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-            </intent-filter>
+            <!-- v1.9.23: http(s) links from outside arrive through LinkRouterActivity -->
             <!-- v1.7.7: site-style sharing — zephyr-style://import?d=domain&c=base64css -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -204,6 +209,37 @@
                 <data android:scheme="zephyr-style" />
             </intent-filter>
         </activity>
+
+        <!--
+          v1.9.23: the entry for every http(s) link from outside. Draws nothing:
+          a Custom Tab (an app's «in-app browser») goes to CustomTabActivity in
+          the caller's task, any other link to MainActivity as before. No
+          affinity, so it never pulls the browser's task to the front itself.
+        -->
+        <activity
+            android:name=".LinkRouterActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
+        <!-- v1.9.23: the in-app browser window (Custom Tabs), lives in the calling app's task -->
+        <activity
+            android:name=".ctab.CustomTabActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Zephyr" />
 
         <activity
             android:name=".settings.SettingsActivity"
@@ -281,6 +317,26 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/search_widget_info" />
         </receiver>
+
+        <!-- v1.9.22: VPN widget — one tap on / off -->
+        <receiver
+            android:name=".widget.VpnWidgetProvider"
+            android:exported="false"
+            android:label="@string/vw_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vpn_widget_info" />
+        </receiver>
+        <!-- v1.9.22: what a tap on the VPN widget does (no screen; may show Android's VPN permission dialog) -->
+        <activity
+            android:name=".widget.VpnToggleActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- v1.7.93: one task at a time, in a pill -->
         <receiver

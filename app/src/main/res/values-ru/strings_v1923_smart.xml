@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_menu_kind">Вид меню</string>
+    <string name="menu_kind_standard">Стандартное</string>
+    <string name="menu_kind_smart">Умное (снизу)</string>
+    <string name="smart_search_hint">Найти функцию</string>
+    <string name="smart_for_page">Для этой страницы</string>
+    <string name="smart_frequent">Часто используете</string>
+    <string name="smart_why_lang">Страница на языке: %s</string>
+    <string name="smart_why_article">Похоже на статью · %d мин</string>
+    <string name="smart_why_video">На странице играет видео</string>
+    <string name="smart_original">Показать оригинал</string>
+    <string name="smart_why_translated">Страница переведена</string>
+    <string name="smart_nothing">Ничего не найдено</string>
+    <string name="smart_back">Назад</string>
+</resources>

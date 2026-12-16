@@ -116,6 +116,7 @@ open class BrowserClient(
         return try {
             val url = request.url.toString()
             if (!url.startsWith("http")) return null
+            if (request.isForMainFrame) mainFrameUrl[view] = url
             val tab = activity.currentTabForThreads() ?: return null
             val pageUrl = tab.pageUrlSnapshot
             val isMain = request.isForMainFrame
@@ -146,28 +147,40 @@ open class BrowserClient(
     // ---------------- navigation ----------------
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        // server redirects of the main frame pass here, not through shouldInterceptRequest
+        if (request.isForMainFrame) mainFrameUrl[view] = request.url.toString()
         return activity.handleUrlLoading(view, request.url)
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-        activity.onPageStarted(url)
-        favicon?.let { FaviconLoader.store(activity.lastKnownPageUrl(), it) }
+        // v1.9.22: a hidden popup is judged first (an ad is closed unseen)
+        if (activity.popupGuard.onPageStarted(view, url)) return
+        activity.markDocumentLoad(view, true)
+        if (activity.isCurrentView(view)) activity.onPageStarted(url)
+        else activity.onBackgroundPageStarted(view, url)
+        // v1.9.20: the icon belongs to the page being STARTED (was stored under
+        // the previous page → wrong logos in history / recents)
+        favicon?.let { if (url.startsWith("http")) FaviconLoader.store(url, it) }
     }
 
     override fun onPageFinished(view: WebView, url: String) {
-        activity.onPageFinished(view, url)
+        activity.tabs.onPageFinished(view)   // v1.9.22: ends a cache-first restore
+        activity.markDocumentLoad(view, false)
+        // v1.9.22: page events of WebViews not on screen do not drive the UI
+        if (activity.isCurrentView(view)) activity.onPageFinished(view, url)
+        else activity.onBackgroundPageStarted(view, url)
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
-        activity.onVisitedHistory(url ?: view.url ?: "")
+        if (activity.isCurrentView(view)) activity.onVisitedHistory(url ?: view.url ?: "")
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
-        if (request.isForMainFrame) activity.onMainFrameError(request.url.toString(), error.description?.toString() ?: "", error.errorCode)
+        if (request.isForMainFrame && activity.isCurrentView(view)) activity.onMainFrameError(request.url.toString(), error.description?.toString() ?: "", error.errorCode)
     }
 
     override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-        if (request.isForMainFrame) activity.onMainFrameHttpError(request.url.toString(), errorResponse.statusCode)
+        if (request.isForMainFrame && activity.isCurrentView(view)) activity.onMainFrameHttpError(request.url.toString(), errorResponse.statusCode)
     }
 
     /**
@@ -188,11 +201,31 @@ open class BrowserClient(
             handler.proceed()
             return
         }
+        // v1.9.23 (user: kinogo — «Небезопасное соединение» on a site whose own
+        // certificate is fine). WebView reports EVERY resource here; the warning
+        // came from the page's player/ad host. Like Chrome, a resource from
+        // another origin is simply not loaded; only the page itself asks.
+        if (Prefs.sslQuietSub && !isMainFrameOrigin(view, error.url)) {
+            android.util.Log.i("ZSsl", "blocked subresource (" + error.primaryError + "): " + Urls.domainOf(error.url))
+            handler.cancel()
+            return
+        }
         activity.onSslError(handler, view.url ?: "", error.url, error.primaryError)
     }
 
+    /** Per WebView: the URL its main frame is loading — recorded before that load's TLS handshake. */
+    private val mainFrameUrl: MutableMap<WebView, String> =
+        java.util.Collections.synchronizedMap(java.util.WeakHashMap())
+
+    private fun isMainFrameOrigin(view: WebView, errorUrl: String): Boolean {
+        val origin = Urls.originOf(errorUrl)
+        if (origin.isEmpty()) return true
+        val main = mainFrameUrl[view] ?: view.url ?: return true
+        return Urls.originOf(main) == origin
+    }
+
     override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
-        return activity.onRenderGone()
+        return activity.onRenderGone(view)
     }
 
     // ---------------- external scheme handling ----------------

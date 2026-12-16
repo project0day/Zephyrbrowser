@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_files_select">Mehrfachauswahl</string>
+    <string name="set_files_select_sum">Lange drücken zum Auswählen; gemeinsam kopieren, zippen, teilen oder löschen</string>
+    <string name="fsel_count">%d ausgewählt</string>
+    <string name="fsel_all">Alle</string>
+    <string name="fsel_copy">Kopieren</string>
+    <string name="fsel_zip">ZIP</string>
+    <string name="fsel_share">Teilen</string>
+    <string name="fsel_trash">Papierkorb</string>
+    <string name="fsel_clip">Kopiert: %d</string>
+    <string name="fsel_paste">Hier einfügen</string>
+    <string name="fsel_open_folder">Öffnen Sie einen Ordner im Speicher und tippen Sie auf Einfügen</string>
+    <string name="fsel_pasted">Eingefügt: %d</string>
+    <string name="fsel_paste_partial">Eingefügt: %1$d, fehlgeschlagen: %2$d</string>
+    <string name="fsel_zip_name">Archivname</string>
+    <string name="fsel_zipping">Archiv wird erstellt…</string>
+    <string name="fsel_zip_done">Archiv fertig: %s</string>
+    <string name="fsel_zip_failed">Archiv konnte nicht erstellt werden</string>
+    <string name="fsel_no_share">Ordner können nicht gesendet werden — wählen Sie Dateien</string>
+    <string name="fsel_trashed">In den Papierkorb: %d</string>
+</resources>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.5 strings -->
+<resources>
+    <string name="translate_home_blocked">La página de inicio no se puede traducir</string>
+
+    <!-- v1.7.5: per-site page appearance -->
+    <string name="appearance_follow_settings">Como en Ajustes</string>
+    <string name="appearance_per_site_msg">Se aplica solo a %s</string>
+
+    <!-- v1.7.5: Clear Data time ranges -->
+    <string name="clear_time_title">Intervalo de tiempo</string>
+    <string name="clear_range_all">Todo el tiempo</string>
+    <string name="clear_range_1h">Última hora</string>
+    <string name="clear_range_6h">Últimas 6 horas</string>
+    <string name="clear_range_12h">Últimas 12 horas</string>
+    <string name="clear_range_24h">Últimas 24 horas</string>
+    <string name="clear_time_note">El intervalo se aplica al historial y al registro de descargas. Todo lo demás se borra por completo.</string>
+    <string name="clear_pick_hint">Qué borrar</string>
+    <string name="clear_range_label_fmt">Periodo: %s</string>
+    <string name="dl_system_queued">Enviado al gestor de descargas del sistema</string>
+
+    <!-- v1.7.5: gestures + backup -->
+    <string name="set_gestures">Gestos</string>
+    <string name="set_edge_gestures">Gestos en los bordes</string>
+    <string name="set_edge_gestures_sum">Desliza desde el borde izquierdo para ir atrás y desde el derecho para ir adelante</string>
+    <string name="set_backup">Copia de seguridad</string>
+    <string name="set_backup_export">Exportar datos</string>
+    <string name="set_backup_export_sum">Marcadores, acceso rápido, historial y ajustes, en un solo archivo</string>
+    <string name="set_backup_import">Importar datos</string>
+    <string name="set_backup_import_sum">Restaurar desde un archivo de copia (sin duplicados)</string>
+    <string name="backup_exported">Copia de seguridad guardada</string>
+    <string name="backup_imported_fmt">Marcadores importados: %d</string>
+    <string name="backup_failed">La operación ha fallado</string>
+
+    <!-- v1.7.5: scripts — add by URL (catalog removed) -->
+    <string name="scr_add_new">Nuevo script</string>
+    <string name="scr_add_file">Desde archivo (.user.js)</string>
+    <string name="scr_add_url">Mediante enlace</string>
+    <string name="scr_add_url_hint">https://example.com/script.user.js</string>
+    <string name="scr_add_url_load">Cargar</string>
+    <string name="scr_add_url_bad">Introduce un enlace (http/https)</string>
+    <string name="scr_add_url_loading">Cargando script…</string>
+    <string name="scr_add_url_failed">No se ha podido descargar el script</string>
+</resources>

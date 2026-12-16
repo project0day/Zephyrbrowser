@@ -1,7 +1,7 @@
 package com.zephyr.browser.ai
 
 import android.content.Context
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
@@ -71,7 +71,7 @@ object AiTools {
      */
     fun anyEnabled(): Boolean =
         host != null && (Prefs.aiToolsPage || Prefs.aiToolsBrowser || Prefs.aiToolsData ||
-            Prefs.aiToolsScripts || Prefs.aiToolsModels)
+            Prefs.aiToolsScripts || Prefs.aiToolsModels || Prefs.aiToolsDesign)
 
     /** Tool definitions offered to the model, honouring the user's toggles. */
     fun specs(): JSONArray {
@@ -251,6 +251,45 @@ object AiTools {
             JSONObject(), emptyList()))
         arr.put(fn("delete_workflow", "Deletes a workflow by name.",
             JSONObject().put("name", str("Workflow name")), listOf("name")))
+        // v1.9.23 (user: «скажу „собери тему в стиле Kiwi“ — он соберёт, а я
+        // применю из карточки»; «и фон тоже»). Nothing is applied here: the
+        // result is a card under the answer with «Применить» / «Отмена».
+        if (Prefs.aiToolsDesign) {
+            val hex = "Colour as #RRGGBB"
+            arr.put(fn(
+                "design_theme",
+                "Designs an app theme for the browser from the user's wish (a mood, colours, or " +
+                    "\"in the style of\" another app or brand — use that product's real colours). " +
+                    "Four colours paint the whole browser: background (pages of settings, menus, home), " +
+                    "toolbar (address bar), field (the address field inside the toolbar) and accent " +
+                    "(buttons, switches, links). Keep text readable: background and toolbar both light " +
+                    "or both dark, the field a little lighter/darker than the toolbar, the accent clearly " +
+                    "visible on the background. Optionally add a matching home-screen background " +
+                    "(one colour, or two for a gradient). The theme is saved to the theme gallery and the " +
+                    "user gets a card with a preview and Apply / Cancel — you never apply it yourself.",
+                JSONObject()
+                    .put("name", str("Short theme name, in the user's language"))
+                    .put("background", str(hex))
+                    .put("toolbar", str(hex))
+                    .put("field", str(hex))
+                    .put("accent", str(hex))
+                    .put("home_background", str("Optional home-screen colour, #RRGGBB"))
+                    .put("home_background_2", str("Optional second colour → a gradient, #RRGGBB"))
+                    .put("home_direction", int_("Gradient direction: 0 top→bottom, 1 diagonal, 2 left→right, 3 diagonal up")),
+                listOf("name", "background", "toolbar", "accent")
+            ))
+            arr.put(fn(
+                "design_home_background",
+                "Designs only the home-screen background: one colour, or two colours for a gradient. " +
+                    "The user gets a card with a preview and Apply / Cancel.",
+                JSONObject()
+                    .put("name", str("Short name, in the user's language"))
+                    .put("color", str(hex))
+                    .put("color_2", str("Optional second colour → a gradient, #RRGGBB"))
+                    .put("direction", int_("Gradient direction: 0 top→bottom, 1 diagonal, 2 left→right, 3 diagonal up")),
+                listOf("color")
+            ))
+        }
         if (Prefs.aiToolsModels) {
             arr.put(fn(
                 "list_ai_models",
@@ -652,6 +691,8 @@ object AiTools {
         return try {
             when (name) {
                 "page_text" -> { onStatus(a.getString(R.string.st_page_read)); pageText() }
+                "design_theme" -> { onStatus(a.getString(R.string.st_design)); designTheme(a, args) }
+                "design_home_background" -> { onStatus(a.getString(R.string.st_design)); designHome(a, args) }
                 "page_extract" -> {
                     onStatus(a.getString(R.string.st_page_extract))
                     pageExtract(
@@ -2952,13 +2993,47 @@ object AiTools {
         return "Active model: " + items[idx].name
     }
 
+    // ---------------- v1.9.23: themes and home backgrounds ----------------
+
+    private fun hexColor(raw: String?): Int? {
+        val h = raw?.trim()?.removePrefix("#") ?: return null
+        if (h.length != 6) return null
+        return try { android.graphics.Color.parseColor("#$h") or 0xFF000000.toInt() } catch (_: Exception) { null }
+    }
+
+    private fun designTheme(a: MainActivity, args: JSONObject): String {
+        val bg = hexColor(args.optString("background")) ?: return "Bad colour: background must be #RRGGBB."
+        val bar = hexColor(args.optString("toolbar")) ?: return "Bad colour: toolbar must be #RRGGBB."
+        val accent = hexColor(args.optString("accent")) ?: return "Bad colour: accent must be #RRGGBB."
+        // a field that was left out is a step off the toolbar, like the built-in themes
+        val field = hexColor(args.optString("field")) ?: com.zephyr.browser.ThemePalette.shade(bar, 0.08f)
+        val name = args.optString("name").trim().ifEmpty { "AI" }.take(40)
+        val home = hexColor(args.optString("home_background"))
+        val home2 = if (home != null) hexColor(args.optString("home_background_2")) else null
+        val theme = com.zephyr.browser.ThemePalette.CustomTheme(0, name, bg, bar, field, accent)
+        AiStyleProposals.create(a, name, theme, home ?: 0, home2 ?: 0, args.optInt("home_direction", 1))
+        return "Done. The theme «$name» is saved in Settings → Appearance → Themes" +
+            (if (home != null) " together with a home-screen background" else "") +
+            ". A card with a preview and Apply / Cancel buttons appears under your answer by itself — " +
+            "do not list the colour codes or tell the user to open settings; describe the look in one or two sentences."
+    }
+
+    private fun designHome(a: MainActivity, args: JSONObject): String {
+        val c1 = hexColor(args.optString("color")) ?: return "Bad colour: color must be #RRGGBB."
+        val c2 = hexColor(args.optString("color_2"))
+        val name = args.optString("name").trim().ifEmpty { a.getString(R.string.ai_style_home) }.take(40)
+        AiStyleProposals.create(a, name, null, c1, c2 ?: 0, args.optInt("direction", 1))
+        return "Done. A card with a preview and Apply / Cancel buttons appears under your answer by itself — " +
+            "do not list the colour codes; describe the look in one sentence."
+    }
+
     /** Confirmation that ignores the «trust» switch — for credentials. */
     private fun confirmAlways(a: MainActivity, title: String, body: String): Boolean {
         var ok = false
         val latch = CountDownLatch(1)
         a.runOnUiThread {
             try {
-                MaterialAlertDialogBuilder(a)
+                ZDialogBuilder(a)
                     .setTitle(title)
                     .setMessage(body)
                     .setPositiveButton(R.string.ok) { _, _ -> ok = true; latch.countDown() }
@@ -3021,7 +3096,7 @@ object AiTools {
         val latch = CountDownLatch(1)
         a.runOnUiThread {
             try {
-                MaterialAlertDialogBuilder(a)
+                ZDialogBuilder(a)
                     .setTitle(title)
                     .setMessage(body)
                     .setPositiveButton(R.string.ok) { _, _ -> ok = true; latch.countDown() }

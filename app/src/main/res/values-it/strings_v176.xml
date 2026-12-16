@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.6 strings (EN) -->
+<resources>
+    <string name="appearance_global_msg">Questo è il valore predefinito: si applica a tutti i siti. Apri un sito e usa «Aspetto» lì per impostarlo singolarmente.</string>
+
+    <string name="pwd_check_leaks">Verifica fughe</string>
+    <string name="pwd_check_leaks_all">Verifica tutte le password</string>
+    <string name="pwd_checking">Verifica…</string>
+    <string name="pwd_leak_safe">Password non trovata in fughe note ✓</string>
+    <string name="pwd_leak_found">Password trovata nelle fughe di dati!</string>
+    <string name="pwd_leak_found_fmt">Questa password compare %1$s volte in fughe di dati note. Ti consigliamo vivamente di cambiarla.</string>
+    <string name="pwd_leak_net">Impossibile contattare il servizio di verifica (HaveIBeenPwned). Controlla la connessione e riprova.</string>
+    <string name="pwd_leak_scan_title">Controllo password</string>
+    <string name="pwd_leak_scan_msg">Verificate: %1$d di %2$d</string>
+    <string name="pwd_leak_scan_done_fmt">Fatto: %1$d sicure, %2$d da cambiare</string>
+    <string name="pwd_leak_change">Cambia</string>
+    <string name="pwd_leak_privacy_note">Protocollo k-anonymity: vengono inviati solo i primi 5 caratteri dell\'hash della password; la password stessa non lascia mai questo dispositivo.</string>
+
+    <string name="grp_personal_data">Dati personali</string>
+    <string name="set_backup_screen">Backup</string>
+    <string name="set_backup_include">Cosa includere</string>
+    <string name="bk_bookmarks">Segnalibri e cartelle</string>
+    <string name="bk_quick">Riquadri di accesso rapido</string>
+    <string name="bk_history">Cronologia</string>
+    <string name="bk_settings">Impostazioni</string>
+    <string name="bk_vpn">Configurazioni VPN</string>
+    <string name="bk_auto">Backup automatico settimanale</string>
+    <string name="bk_auto_sum">Una copia viene creata automaticamente in Downloads/Zephyr + una notifica</string>
+    <string name="bk_last">Ultima copia: %s</string>
+    <string name="bk_last_never">Nessun backup ancora creato</string>
+    <string name="bk_now">Crea un backup ora</string>
+    <string name="bk_now_sum">Crea un file .json: spostalo su un altro dispositivo</string>
+    <string name="bk_auto_done">Backup automatico creato</string>
+    <string name="bk_auto_failed">Backup automatico non riuscito: prova manualmente</string>
+
+    <string name="set_pull_refresh">Trascina giù per aggiornare</string>
+    <string name="set_omnibox_swipe">Scorri verso il basso sulla barra degli indirizzi: aggiorna</string>
+    <string name="set_double_tap">Doppio tocco: inizio/fine pagina</string>
+
+    <string name="set_night_schedule">Modalità notturna programmata</string>
+    <string name="set_night_schedule_sum">Tema scuro dell\'app e delle pagine automaticamente, negli orari che imposti</string>
+    <string name="set_night_from">Inizio</string>
+    <string name="set_night_to">Fine</string>
+
+    <string name="menu_save_offline">Salva per leggere offline</string>
+    <string name="offline_saved">Pagina salvata per leggerla senza rete</string>
+    <string name="offline_failed">Impossibile salvare la pagina</string>
+    <string name="offline_empty">Nessuna pagina salvata. Apri un sito e scegli «Salva per leggere offline» nel menu</string>
+    <string name="set_offline">Pagine offline</string>
+    <string name="offline_open_online">Apri online</string>
+
+    <string name="translate_selection">Traduci</string>
+    <string name="translating">Traduzione…</string>
+    <string name="translate_failed">Impossibile tradurre. Controlla la connessione</string>
+    <string name="translate_copy">Copia traduzione</string>
+
+    <string name="tg_add">Aggiungi al gruppo</string>
+    <string name="tg_new_group">Nuovo gruppo</string>
+    <string name="tg_remove">Rimuovi dal gruppo</string>
+    <string name="tg_close_group">Chiudi gruppo</string>
+    <string name="tg_no_group">Nessun gruppo</string>
+    <string name="tg_name_hint">Nome del gruppo</string>
+    <string name="tg_saved">La scheda è nel gruppo «%s»</string>
+
+    <string name="dl_system_public">File passato al downloader di sistema: comparirà nella cartella Download</string>
+</resources>

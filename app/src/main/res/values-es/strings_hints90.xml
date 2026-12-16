@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.90: banners and empty-state text for the unified hint style. -->
+<resources>
+    <string name="ai_no_key_banner">El asistente necesita una clave de API propia. Se conecta al proveedor de IA que elijas: no es un servicio de esta app, así que sin clave no puede responder. Google Gemini, Groq y OpenRouter tienen niveles gratuitos: añade un modelo abajo y pega la clave.</string>
+
+    <!-- empty states: the title says what is missing, the hint says what to do -->
+    <string name="empty_bookmarks_title">Aún no hay marcadores</string>
+    <string name="empty_bookmarks_hint">Abre una página y toca la estrella del menú. Los marcadores se pueden ordenar en carpetas.</string>
+    <string name="empty_downloads_title">Nada descargado</string>
+    <string name="empty_downloads_hint">Los archivos que guardes de una página aparecen aquí, con su progreso y su ubicación.</string>
+    <string name="empty_passwords_title">No hay contraseñas guardadas</string>
+    <string name="empty_passwords_hint">Inicia sesión en un sitio y el navegador te ofrecerá recordarla. Las entradas guardadas se pueden proteger con tu huella digital.</string>
+    <string name="empty_payments_title">No hay tarjetas guardadas</string>
+    <string name="empty_payments_hint">Añade una tarjeta para rellenar los formularios de pago sin escribir el número cada vez. Las tarjetas se guardan cifradas en este dispositivo.</string>
+    <string name="empty_scripts_title">No hay scripts de usuario</string>
+    <string name="empty_scripts_hint">Los scripts cambian el comportamiento de un sitio. Añade uno a mano o pide al asistente que lo escriba por ti.</string>
+    <string name="empty_tasks_title">Nada previsto</string>
+    <string name="empty_tasks_hint">Añade una tarea o una reunión y te lo recordará a la hora que indiques. El asistente también puede añadirlos por ti.</string>
+    <string name="empty_templates_title">Aún no hay plantillas</string>
+    <string name="empty_templates_hint">Una plantilla es un documento que reutilizas: un presupuesto, una factura, una carta. Sube la tuya o pide al asistente que cree una.</string>
+    <string name="empty_workspace_title">Aún no hay proyectos</string>
+    <string name="empty_workspace_hint">Los archivos que el asistente crea para ti aparecen aquí: código, documentos, archivos comprimidos.</string>
+    <string name="empty_workflows_title">Aún no hay flujos de trabajo</string>
+    <string name="empty_workflows_hint">Un flujo de trabajo es una secuencia que repites, guardada con un nombre para que puedas pedirla con unas pocas palabras.</string>
+    <string name="empty_offline_title">No hay páginas guardadas</string>
+    <string name="empty_offline_hint">Guarda una página para leerla más tarde sin conexión.</string>
+    <string name="empty_autofill_title">Nada con qué rellenar</string>
+    <string name="empty_autofill_hint">Guarda una vez tu nombre, tu dirección y otros datos, y los formularios se rellenarán solos a partir de entonces.</string>
+</resources>

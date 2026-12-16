@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.7.1: settings grouped-card layout — main screen group labels -->
+    <string name="grp_personalization">Personalisierung</string>
+    <string name="grp_network_privacy">Netzwerk &amp; Datenschutz</string>
+    <string name="grp_site_content">Website &amp; Inhalte</string>
+    <string name="grp_data_panels">Daten &amp; Bereiche</string>
+    <string name="grp_app">App</string>
+</resources>

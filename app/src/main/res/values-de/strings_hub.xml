@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tools">Tools</string>
+    <string name="home_continue">Weiter</string>
+    <string name="home_variant_hub">Aurora</string>
+    <string name="home_variant_hub_desc">Begrüßung, Fortsetzen, deine Tools, Live-Download</string>
+    <string name="home_tools_title">Startseiten-Tools</string>
+    <string name="home_tools_edit">Anpassen</string>
+    <string name="home_tools_more">Verfügbare Tools</string>
+    <string name="home_dl_more">+%d weitere</string>
+    <string name="menu_title_full">Menü</string>
+    <string name="menu_search_hint">Menü durchsuchen</string>
+    <string name="menu_style">Menüstil</string>
+    <string name="menu_style_list">Kompakte Liste</string>
+    <string name="menu_style_full">Vollbild</string>
+    <string name="menu_custom_section">Meine Einträge</string>
+    <string name="menu_custom_add">Eintrag hinzufügen</string>
+    <string name="menu_custom_title_hint">Name</string>
+    <string name="menu_custom_value_hint">Adresse oder JavaScript</string>
+    <string name="menu_custom_link">Link</string>
+    <string name="menu_custom_script">Skript</string>
+    <string name="menu_custom_delete">Löschen</string>
+    <string name="home_tools_add">Hinzufügen</string>
+    <string name="home_tools_change">Bearbeiten</string>
+    <string name="home_greet_morning">Guten Morgen</string>
+    <string name="home_greet_day">Guten Tag</string>
+    <string name="home_greet_evening">Guten Abend</string>
+    <string name="home_greet_night">Gute Nacht</string>
+    <string name="home_protect_on">Schutz aktiv</string>
+    <string name="home_protect_off">Schutz aus</string>
+    <string name="home_blocked_n">%s blockiert</string>
+    <string name="set_find_hint">Einstellung suchen</string>
+    <string name="set_protect_high">Schutz: hoch</string>
+    <string name="set_protect_off">Schutz ist aus</string>
+    <string name="set_protect_sub">Werbeblocker und Tracking-Schutz</string>
+    <string name="set_protect_total">insgesamt</string>
+    <string name="set_protect_today">heute</string>
+    <string name="pw_no_user">Ohne Benutzernamen</string>
+    <string name="pw_show">Passwort anzeigen</string>
+    <string name="home_weather_query">Wetter</string>
+    <string name="home_weather_title">Wetter auf der Startseite</string>
+    <string name="home_weather_sum">Temperatur und Stadt neben der Begrüßung (wttr.in)</string>
+    <string name="aurora_style">Aurora-Hintergrund</string>
+    <string-array name="aurora_styles">
+        <item>Aurora</item>
+        <item>Sonnenuntergang</item>
+        <item>Ozean</item>
+        <item>Wald</item>
+        <item>Neon</item>
+        <item>Monochrom</item>
+        <item>Ohne Farbverlauf</item>
+    </string-array>
+    <string name="weather_city">Stadt fürs Wetter</string>
+    <string name="weather_city_auto">Automatisch</string>
+    <string name="weather_city_hint">z. B. Berlin</string>
+    <string name="weather_city_msg">Lass das Feld leer, um die Stadt automatisch zu ermitteln (über die Netzwerkadresse; ein VPN kann das Ergebnis verfälschen).</string>
+    <string name="nav_bar_style">Farbe der Navigationsleiste</string>
+    <string-array name="nav_bar_styles">
+        <item>Wie die Website</item>
+        <item>Wie die Symbolleiste</item>
+        <item>Hintergrundfarbe</item>
+    </string-array>
+    <string name="popup_ad_blocked">Pop-up-Werbung blockiert</string>
+    <string name="media_channel">Medienwiedergabe</string>
+    <string name="media_play">Abspielen</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_back10">10 Sek. zurück</string>
+    <string name="media_fwd10">10 Sek. vor</string>
+    <string name="home_previews_title">Seitenvorschauen</string>
+    <string name="home_previews_sum">Kleine Seiten-Schnappschüsse auf den Startseiten-Karten statt nur Symbole</string>
+    <!-- v1.9.22 -->
+    <string name="set_crash_restore">Nach Absturz wiederherstellen</string>
+    <string name="h_crash_restore">Bietet an, die Tabs wiederherzustellen, wenn sich der Browser wegen eines Fehlers geschlossen hat</string>
+    <string name="set_instant_back">Sofort zurück zu Seiten</string>
+    <string name="h_instant_back">Zurück und Vorwärts sowie die Rückkehr zu einem Tab zeigen die Seite so, wie sie war, statt sie neu zu laden</string>
+    <string name="set_tab_sleep">Schlafende Tabs</string>
+    <string name="h_tab_sleep">Tabs, die du eine Weile nicht benutzt hast, geben ihren Speicher frei; sie kommen mit ihrem Verlauf und ihrer Scrollposition zurück</string>
+    <string name="set_tab_sleep_after">Tabs nach folgender Zeit in den Ruhezustand versetzen</string>
+    <string name="minutes_n">%d Min.</string>
+    <string name="set_media">Medien</string>
+    <string name="set_bg_playback">Hintergrundwiedergabe</string>
+    <string name="h_bg_playback">Audio und Video laufen weiter, wenn du den Browser verlässt oder den Bildschirm sperrst</string>
+    <string name="set_auto_pip">Bild-in-Bild</string>
+    <string name="h_auto_pip">Wenn du bei laufendem Video die Startbildschirm-Taste drückst, wird das Video in ein kleines Fenster über anderen Apps verschoben</string>
+    <string name="set_cookie_banners">Cookie-Banner</string>
+    <string-array name="cookie_banner_modes">
+        <item>Anzeigen</item>
+        <item>Schließen und ablehnen</item>
+        <item>Schließen und akzeptieren</item>
+    </string-array>
+    <string name="crash_restore_title">Der Browser wurde unerwartet geschlossen</string>
+    <string name="crash_restore_msg">Offene Tabs wiederherstellen?</string>
+    <string name="crash_restore_yes">Wiederherstellen</string>
+    <string name="crash_restore_no">Nein</string>
+    <string name="theme_group_mine">Meine Designs</string>
+    <string name="theme_group_light">Hell</string>
+    <string name="theme_group_dark">Dunkel</string>
+    <string name="theme_create">Erstellen</string>
+    <string name="theme_editor_title">Neues Design</string>
+    <string name="theme_edit_title">Design bearbeiten</string>
+    <string name="theme_name_hint">Name</string>
+    <string name="theme_my_default_name">Mein Design</string>
+    <string name="theme_c_bg">Hintergrund</string>
+    <string name="theme_c_bar">Leisten</string>
+    <string name="theme_c_field">Adressfeld</string>
+    <string name="theme_c_accent">Akzent</string>
+    <string name="theme_delete">Löschen</string>
+    <string name="theme_edit_hint">Halte ein Design gedrückt, um es zu ändern oder zu löschen</string>
+    <string name="set_effects">Animationen und Effekte</string>
+    <string name="set_tab_animations">Tab-Animationen</string>
+    <string name="h_tab_animations">Eine Tab-Karte wächst beim Öffnen sanft zur Seite heran</string>
+    <string name="set_site_color">Symbolleiste in der Farbe der Website</string>
+    <string name="h_site_color">Symbolleiste und Statusleiste übernehmen die Farbe, die die Website für sich festlegt</string>
+    <string name="set_progress_glow">Animierte Ladeleiste</string>
+    <string name="h_progress_glow">Eine leuchtende Leiste in der Akzentfarbe zeigt das Laden der Seite an</string>
+    <string name="set_haptics">Vibrationsfeedback</string>
+    <string name="h_haptics">Ein leichtes Feedback bei Wischgesten, langem Drücken und beim Schließen von Tabs</string>
+</resources>

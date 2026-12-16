@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dl_active_fmt">Сейчас качается · %1$d</string>
+    <string name="dl_today">Сегодня</string>
+    <string name="dl_yesterday">Вчера</string>
+    <string name="dl_this_week">На этой неделе</string>
+    <string name="dl_earlier">Ранее</string>
+    <string name="dl_summary_fmt">Файлов: %1$d</string>
+    <string name="dl_open_in_files">Открыть в Файлах</string>
+    <string name="dl_cat_apk">APK</string>
+    <string name="dl_select">Выбрать</string>
+    <string name="dl_select_done">Готово</string>
+    <string name="dl_selected_fmt">Выбрано: %1$d</string>
+    <string name="dl_delete_selected_fmt">Удалить выбранные загрузки (%1$d) вместе с файлами?</string>
+    <string name="dl_retry">Повторить</string>
+    <string name="dl_pause">Пауза</string>
+    <string name="dl_resume">Продолжить</string>
+    <string name="dl_speed_fmt">%1$s/с</string>
+    <string name="dl_eta_fmt">осталось %1$s</string>
+    <string name="set_dl_summary">Сводка по месту</string>
+    <string name="set_dl_summary_sum">Общий размер и полоса по типам файлов вверху Загрузок</string>
+    <string name="set_dl_group">Группировать по дням</string>
+    <string name="set_dl_group_sum">Сегодня, Вчера, На этой неделе, Ранее</string>
+</resources>

@@ -28,7 +28,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.google.android.material.textfield.TextInputLayout
 import com.zephyr.browser.FaviconLoader
 import com.zephyr.browser.MainActivity
@@ -68,6 +68,17 @@ class PasswordsPanelFragment : Fragment() {
     private lateinit var search: EditText
     private lateinit var list: LinearLayout
 
+    // v1.9.23: CSV moves through the system file picker — the old export wrote into
+    // Android/data, which no file manager can open on Android 11+
+    private val exportLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) exportCsv(uri)
+    }
+    private val importLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importCsv(uri)
+    }
+
     override fun onCreateView(i: LayoutInflater, c: ViewGroup?, s: Bundle?): View {
         val ctx = requireContext()
         // a fresh panel open resets the wrong-PIN counter (5 tries per open)
@@ -97,12 +108,7 @@ class PasswordsPanelFragment : Fragment() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(6), dp(6), dp(6))
         }
-        top.addView(ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_search)
-            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) }
-            imageTintList = ColorStateList.valueOf(
-                PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
-        })
+        // v1.9.23 (user: «лупу слева можно убрать — и так понятно, что поиск»)
         search = EditText(ctx).apply {
             hint = getString(R.string.vault_search_hint)
             textSize = 14f
@@ -136,7 +142,7 @@ class PasswordsPanelFragment : Fragment() {
         // v1.7.6 (user: «я кое что даже не вижу — проверка на утечки!»): one tap checks
         // EVERY stored password against HaveIBeenPwned (k-anonymity).
         top.addView(ib(R.drawable.ic_shield, R.string.pwd_check_leaks_all) { scanAllPasswords() })
-        top.addView(ib(R.drawable.ic_upload, R.string.pwd_export_csv) { exportCsv() })
+        top.addView(ib(R.drawable.ic_swap_vert, R.string.pwd_transfer) { transferMenu() })
         content.addView(top)
 
         val scroll = ScrollView(ctx)
@@ -194,7 +200,7 @@ class PasswordsPanelFragment : Fragment() {
             showContent()
             return
         }
-        MaterialAlertDialogBuilder(act)
+        ZDialogBuilder(act)
             .setTitle(R.string.vault_offer_title)
             .setMessage(R.string.vault_offer_message)
             .setPositiveButton(R.string.vault_offer_set) { _, _ ->
@@ -496,7 +502,7 @@ class PasswordsPanelFragment : Fragment() {
             addView(infoRow(R.drawable.ic_globe, getString(R.string.vault_field_site), siteValue))
         }
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(host)
             .setView(box)
             .setPositiveButton(R.string.close, null)
@@ -544,7 +550,7 @@ class PasswordsPanelFragment : Fragment() {
             addView(generateChip)
         }
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.vault_add_title)
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->
@@ -613,7 +619,7 @@ class PasswordsPanelFragment : Fragment() {
             addView(generateChip)
         }
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.vault_edit_title)
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->
@@ -646,7 +652,7 @@ class PasswordsPanelFragment : Fragment() {
 
     private fun confirmDelete(p: PasswordEntity) {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setMessage(R.string.pwd_delete_confirm)
             .setPositiveButton(R.string.delete) { _, _ ->
                 io.launch {
@@ -759,7 +765,7 @@ class PasswordsPanelFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             addView(body); addView(note)
         }
-        val dlg = MaterialAlertDialogBuilder(ctx)
+        val dlg = ZDialogBuilder(ctx)
             .setTitle(hostOf(p.origin))
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.close, null)
@@ -783,7 +789,7 @@ class PasswordsPanelFragment : Fragment() {
         val all = items
         if (all.isEmpty()) return
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
-        val dlg = MaterialAlertDialogBuilder(ctx)
+        val dlg = ZDialogBuilder(ctx)
             .setTitle(R.string.pwd_leak_scan_title)
             .setMessage(getString(R.string.pwd_leak_scan_msg, 0, all.size))
             .setPositiveButton(R.string.cancel) { _, _ -> cancelled.set(true) }
@@ -852,7 +858,7 @@ class PasswordsPanelFragment : Fragment() {
                 setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
             })
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.pwd_leak_scan_title)
             .setView(ScrollView(ctx).apply { addView(col) })
             .setPositiveButton(R.string.close, null)
@@ -909,7 +915,7 @@ class PasswordsPanelFragment : Fragment() {
             addView(check(getString(R.string.pwd_gen_digits), digits) { digits = it })
             addView(check(getString(R.string.pwd_gen_special), special) { special = it })
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.pwd_generate)
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.pwd_copy_password) { _, _ ->
@@ -941,7 +947,7 @@ class PasswordsPanelFragment : Fragment() {
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; addView(body); addView(note)
         }
-        val dlg = MaterialAlertDialogBuilder(ctx)
+        val dlg = ZDialogBuilder(ctx)
             .setTitle(R.string.pwd_check_leaks)
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.close, null)
@@ -959,31 +965,101 @@ class PasswordsPanelFragment : Fragment() {
         }
     }
 
-    private fun exportCsv() {
-        val ctx = context ?: return
-        fun csv(s: String): String = "\"" + s.replace("\"", "\"\"") + "\""
+    // ------------------------------------------------------------------
+    // v1.9.23: import / export (Chromium CSV — Kiwi, Chrome, Edge, Brave …)
+    // ------------------------------------------------------------------
 
-        io.launch {
-            val all = try { AppDb.get(ctx.applicationContext).passwordDao().allOnce() } catch (_: Exception) { emptyList() }
-            val sb = StringBuilder("origin,username,password\n")
-            for (p in all) {
-                val pass = try { VaultCrypto.decrypt(p.passwordEnc) ?: "" } catch (_: Exception) { "" }
-                sb.append(csv(p.origin)).append(',').append(csv(p.username)).append(',').append(csv(pass)).append('\n')
+    private fun transferMenu() {
+        val ctx = context ?: return
+        ZDialogBuilder(ctx)
+            .setTitle(R.string.pwd_transfer)
+            .setItems(arrayOf(getString(R.string.pwd_import_csv), getString(R.string.pwd_export_csv))) { _, which ->
+                if (which == 0) importHelp() else exportWarn()
             }
-            val dir = File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: ctx.filesDir, "export").apply { mkdirs() }
-            val f = File(dir, "zephyr-passwords.csv")
-            try {
-                f.writeText(sb.toString())
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(ctx, getString(R.string.saved) + ": " + f.name, Toast.LENGTH_LONG).show()
+            .show()
+    }
+
+    private fun importHelp() {
+        val ctx = context ?: return
+        ZDialogBuilder(ctx)
+            .setTitle(R.string.pwd_import_csv)
+            .setMessage(R.string.pwd_import_help)
+            .setPositiveButton(R.string.pwd_choose_file) { _, _ ->
+                try { importLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/octet-stream", "*/*")) }
+                catch (_: Exception) {}
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun exportWarn() {
+        val ctx = context ?: return
+        ZDialogBuilder(ctx)
+            .setTitle(R.string.pwd_export_csv)
+            .setMessage(R.string.pwd_export_warn)
+            .setPositiveButton(R.string.pwd_export_go) { _, _ ->
+                try { exportLauncher.launch("Zephyr Passwords.csv") } catch (_: Exception) {}
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun exportCsv(uri: Uri) {
+        val ctx = context?.applicationContext ?: return
+        io.launch {
+            val ok = try {
+                val all = AppDb.get(ctx).passwordDao().allOnce().mapNotNull { p ->
+                    val pass = try { VaultCrypto.decrypt(p.passwordEnc) } catch (_: Exception) { null }
+                    pass?.let { com.zephyr.browser.PasswordCsv.Entry(p.origin, p.username, it) }
                 }
-            } catch (_: Exception) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(ctx, R.string.vault_export_error, Toast.LENGTH_SHORT).show()
-                }
+                ctx.contentResolver.openOutputStream(uri, "wt")?.use {
+                    it.write(com.zephyr.browser.PasswordCsv.write(all).toByteArray(Charsets.UTF_8))
+                } ?: error("no stream")
+                all.size
+            } catch (_: Exception) { -1 }
+            withContext(Dispatchers.Main) {
+                if (ok < 0) Toast.makeText(ctx, R.string.vault_export_error, Toast.LENGTH_SHORT).show()
+                else Toast.makeText(ctx, getString(R.string.pwd_exported_fmt, ok), Toast.LENGTH_LONG).show()
             }
         }
     }
+
+    private fun importCsv(uri: Uri) {
+        val ctx = context?.applicationContext ?: return
+        io.launch {
+            val msg = try {
+                val text = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                    ?: error("no stream")
+                val parsed = com.zephyr.browser.PasswordCsv.parse(text)
+                val dao = AppDb.get(ctx).passwordDao()
+                val existing = dao.allOnce()
+                var added = 0; var updated = 0; var same = 0
+                for (e in parsed.entries) {
+                    val match = existing.firstOrNull { it.origin == e.origin && it.username == e.username }
+                    if (match != null) {
+                        val old = try { VaultCrypto.decrypt(match.passwordEnc) } catch (_: Exception) { null }
+                        if (old == e.password) { same++; continue }
+                        dao.update(match.copy(passwordEnc = VaultCrypto.encrypt(e.password)))
+                        updated++
+                    } else {
+                        dao.insert(PasswordEntity(origin = e.origin, username = e.username,
+                            passwordEnc = VaultCrypto.encrypt(e.password)))
+                        added++
+                    }
+                }
+                getString(R.string.pwd_imported_fmt, added, updated, same + parsed.skipped)
+            } catch (_: com.zephyr.browser.PasswordCsv.NotPasswordCsv) {
+                getString(R.string.pwd_import_bad_file)
+            } catch (_: Exception) {
+                getString(R.string.vault_encrypt_error)
+            }
+            withContext(Dispatchers.Main) {
+                Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                if (isAdded) reload()
+            }
+        }
+    }
+
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 }

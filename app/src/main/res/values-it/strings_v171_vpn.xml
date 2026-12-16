@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.7.1 VPN/DNS fixes: tolerant WireGuard parsing, auth-dialog rework,
+         remote fallback, dead-tunnel watchdog, connection log, DNS provider test -->
+
+    <!-- WireGuard tolerant parser -->
+    <string name="vpn_wg_badline">Riga %1$d: %2$s</string>
+    <string name="vpn_wg_nokey">In [Interface] manca PrivateKey</string>
+    <string name="vpn_wg_nopeer">Nessun [Peer] con PublicKey nella configurazione</string>
+    <string name="vpn_wg_noendpoint">[Peer] non ha un Endpoint: è richiesto l\'indirizzo del server</string>
+    <string name="vpn_wg_badiface">Errore in [Interface]: %1$s</string>
+    <string name="vpn_wg_badpeer">Errore in [Peer]: %1$s</string>
+    <string name="vpn_wg_dns">Impossibile risolvere l\'indirizzo del server (DNS)</string>
+    <string name="vpn_wg_no_handshake">Il server WireGuard non risponde: nessun handshake in 40 s — tunnel chiuso, connessione a Internet ripristinata</string>
+    <string name="vpn_wg_amnezia_note">AmneziaWG: i parametri di offuscamento vengono applicati dal motore nativo di Amnezia</string>
+    <string name="vpn_wg_skipped_fmt">righe sconosciute saltate: %1$d</string>
+    <string name="vpn_wg_notwg">Il file non sembra una configurazione WireGuard (nessun [Interface]/[Peer])</string>
+
+    <!-- OpenVPN engine errors / watchdogs -->
+    <string name="vpn_err_dead_tunnel">Il tunnel è attivo ma non passano dati: VPN arrestata, connessione a Internet ripristinata</string>
+    <string name="vpn_err_stalled">Il server non risponde più: VPN arrestata, connessione a Internet ripristinata</string>
+    <string name="vpn_err_no_answer">Nessuno dei %1$d server ha risposto: controlla la rete o prova un\'altra configurazione</string>
+    <string name="vpn_err_perm">Autorizzazione VPN negata</string>
+    <string name="vpn_err_start">Impossibile avviare il servizio VPN</string>
+
+    <!-- auth dialog rework -->
+    <string name="vpn_auth_optional">Nessuna password</string>
+
+    <!-- connection log -->
+    <string name="vpn_log_title">Registro connessioni</string>
+    <string name="vpn_log_empty">Ancora nessuna connessione</string>
+    <string name="vpn_log_hint">tocca per il registro</string>
+
+    <!-- DNS provider health check -->
+    <string name="dns_test">Testa connessione</string>
+    <string name="dns_test_idle">Test del provider</string>
+    <string name="dns_testing">Test in corso…</string>
+    <string name="dns_test_ok_fmt">Funziona · %1$d ms</string>
+    <string name="dns_test_fail">Nessuna risposta</string>
+    <string name="dns_test_try_plain">Il provider non ha risposto: prova il tipo In chiaro (UDP) o un altro provider</string>
+    <string name="dns_upstream_dead">Il provider DNS non risponde: protezione arrestata, connessione a Internet ripristinata</string>
+</resources>

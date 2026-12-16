@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.6 strings (EN) -->
+<resources>
+    <string name="appearance_global_msg">Este es el valor predeterminado: se aplica a todos los sitios. Abre un sitio y usa «Apariencia» allí para configurarlo individualmente.</string>
+
+    <string name="pwd_check_leaks">Comprobar filtraciones</string>
+    <string name="pwd_check_leaks_all">Comprobar todas las contraseñas</string>
+    <string name="pwd_checking">Comprobando…</string>
+    <string name="pwd_leak_safe">Contraseña no encontrada en filtraciones conocidas ✓</string>
+    <string name="pwd_leak_found">¡Contraseña encontrada en filtraciones!</string>
+    <string name="pwd_leak_found_fmt">Esta contraseña aparece %1$s veces en filtraciones de datos conocidas. Te recomendamos encarecidamente cambiarla.</string>
+    <string name="pwd_leak_net">No se ha podido contactar con el servicio de comprobación (HaveIBeenPwned). Comprueba tu conexión y vuelve a intentarlo.</string>
+    <string name="pwd_leak_scan_title">Comprobación de contraseñas</string>
+    <string name="pwd_leak_scan_msg">Comprobadas: %1$d de %2$d</string>
+    <string name="pwd_leak_scan_done_fmt">Terminado: %1$d seguras, %2$d hay que cambiarlas</string>
+    <string name="pwd_leak_change">Cambiar</string>
+    <string name="pwd_leak_privacy_note">Protocolo de k-anonymity: solo se envían los primeros 5 caracteres del hash de la contraseña; la contraseña en sí nunca sale de este dispositivo.</string>
+
+    <string name="grp_personal_data">Datos personales</string>
+    <string name="set_backup_screen">Copia de seguridad</string>
+    <string name="set_backup_include">Qué incluir</string>
+    <string name="bk_bookmarks">Marcadores y carpetas</string>
+    <string name="bk_quick">Mosaicos de acceso rápido</string>
+    <string name="bk_history">Historial</string>
+    <string name="bk_settings">Ajustes</string>
+    <string name="bk_vpn">Configuraciones VPN</string>
+    <string name="bk_auto">Copia automática semanal</string>
+    <string name="bk_auto_sum">Se crea una copia automáticamente en Downloads/Zephyr + una notificación</string>
+    <string name="bk_last">Última copia: %s</string>
+    <string name="bk_last_never">Aún no se ha creado ninguna copia</string>
+    <string name="bk_now">Crear una copia ahora</string>
+    <string name="bk_now_sum">Crea un archivo .json; muévelo a otro dispositivo</string>
+    <string name="bk_auto_done">Copia automática creada</string>
+    <string name="bk_auto_failed">Error en la copia automática: prueba a hacerla manualmente</string>
+
+    <string name="set_pull_refresh">Deslizar hacia abajo para actualizar</string>
+    <string name="set_omnibox_swipe">Deslizar hacia abajo en la barra de direcciones: actualizar</string>
+    <string name="set_double_tap">Doble toque: arriba/abajo de la página</string>
+
+    <string name="set_night_schedule">Modo nocturno programado</string>
+    <string name="set_night_schedule_sum">Tema oscuro de la app y de las páginas automáticamente, a las horas que indiques</string>
+    <string name="set_night_from">Comienza</string>
+    <string name="set_night_to">Termina</string>
+
+    <string name="menu_save_offline">Guardar para leer sin conexión</string>
+    <string name="offline_saved">Página guardada para leerla sin red</string>
+    <string name="offline_failed">No se ha podido guardar la página</string>
+    <string name="offline_empty">No hay páginas guardadas. Abre un sitio y elige «Guardar para leer sin conexión» en el menú</string>
+    <string name="set_offline">Páginas sin conexión</string>
+    <string name="offline_open_online">Abrir en línea</string>
+
+    <string name="translate_selection">Traducir</string>
+    <string name="translating">Traduciendo…</string>
+    <string name="translate_failed">No se ha podido traducir. Comprueba tu conexión</string>
+    <string name="translate_copy">Copiar traducción</string>
+
+    <string name="tg_add">Añadir al grupo</string>
+    <string name="tg_new_group">Nuevo grupo</string>
+    <string name="tg_remove">Quitar del grupo</string>
+    <string name="tg_close_group">Cerrar grupo</string>
+    <string name="tg_no_group">Sin grupo</string>
+    <string name="tg_name_hint">Nombre del grupo</string>
+    <string name="tg_saved">La pestaña está en el grupo «%s»</string>
+
+    <string name="dl_system_public">Archivo entregado al gestor de descargas del sistema: aparecerá en la carpeta Descargas</string>
+</resources>

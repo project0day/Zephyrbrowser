@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open">Öffnen</string>
+    <string name="share">Teilen</string>
+    <string name="qr_title">QR-Code scannen</string>
+    <string name="qr_hint">Richte die Kamera auf einen QR-Code — Link, WLAN oder Text</string>
+    <string name="qr_torch">Taschenlampe</string>
+    <string name="qr_no_camera">Kamera nicht verfügbar</string>
+    <string name="qr_result">Scan-Ergebnis</string>
+    <string name="qr_wifi_net">WLAN-Netzwerk aus dem QR-Code:</string>
+    <string name="qr_wifi_ssid">Netzwerk</string>
+    <string name="qr_wifi_pass">Passwort</string>
+    <string name="qr_scan_again">Erneut scannen</string>
+    <string name="qr_open_settings">WLAN-Einstellungen öffnen</string>
+
+    <string name="files_title">Dateien</string>
+    <string name="files_tab_downloads">Downloads</string>
+    <string name="files_tab_media">Medien</string>
+    <string name="files_tab_storage">Speicher</string>
+    <string name="files_search_hint">Dateien durchsuchen…</string>
+    <string name="files_gate_title">Zugriff auf alle Dateien</string>
+    <string name="files_gate_text">Um alle Ordner auf dem Telefon zu durchsuchen und eigene anzulegen, erlaube Zephyr in den Systemeinstellungen den Zugriff auf alle Dateien (sicher — der Browser lädt deine Dateien niemals hoch).</string>
+    <string name="files_grant">Zugriff erlauben</string>
+    <string name="files_perm_title">Medienzugriff erforderlich</string>
+    <string name="files_perm_text">Erlaube den Zugriff auf Fotos und Videos, um die Dateien in diesem Tab zu sehen.</string>
+    <string name="files_empty">Hier ist noch nichts</string>
+    <string name="files_folder">Ordner</string>
+    <string name="files_root">Gerätespeicher</string>
+    <string name="files_edit">Bearbeiten</string>
+    <string name="files_rename">Umbenennen</string>
+    <string name="files_show_in_folder">In Ordner anzeigen</string>
+    <string name="files_delete_confirm">Diese Datei löschen? Das kann nicht rückgängig gemacht werden.</string>
+    <string name="files_delete_failed">Löschen nicht möglich</string>
+    <string name="files_create">Erstellen</string>
+    <string name="files_new_note">Neue Notiz (txt)</string>
+    <string name="files_new_folder">Neuer Ordner</string>
+    <string name="files_new_file">Neue Datei</string>
+    <string name="files_create_failed">Erstellen nicht möglich</string>
+    <string name="files_editor">Editor</string>
+    <string name="files_save_failed">Speichern nicht möglich</string>
+    <string name="files_no_app">Keine App kann diese Datei öffnen</string>
+
+    <string name="url_bar_title">AKTUELLER LINK</string>
+    <string name="url_edit">Adresse bearbeiten</string>
+
+    <string name="menu_styles">Website-Stile</string>
+    <string name="styles_title">CSS für %s</string>
+    <string name="styles_hint">Dein CSS gilt für jede Seite dieser Website. Beispiel: body { font-size: 17px !important; }</string>
+    <string name="styles_share">Teilen</string>
+    <string name="save_apply">Speichern &amp; anwenden</string>
+    <string name="styles_need_site">Öffne eine Website, um sie zu gestalten</string>
+
+    <string name="appearance_scope_site">Nur %s</string>
+    <string name="appearance_scope_all">Alle Websites</string>
+    <string name="appearance_reset_site">Zurücksetzen — Einstellungen folgen</string>
+
+    <string name="sniff_video">Video herunterladen</string>
+    <string name="sniff_video_hls">Video herunterladen (HLS)</string>
+    <string name="sniff_none">Kein Video auf dieser Seite gefunden</string>
+    <string name="sniff_title">Erkannte Videos</string>
+    <string name="dl_hls_progress">Segmente: %1$d/%2$d</string>
+
+    <string name="translated_done">Seite übersetzt</string>
+
+    <string name="reader_lib_title">Artikelbibliothek</string>
+    <string name="reader_save_lib">In der Bibliothek speichern</string>
+    <string name="reader_lib_saved">Artikel in der Bibliothek gespeichert</string>
+    <string name="reader_lib_updated">Artikel in der Bibliothek aktualisiert</string>
+    <string name="reader_lib_fail">Artikel konnte nicht gespeichert werden</string>
+    <string name="reader_minutes">Min.</string>
+    <string name="reader_open_online">Online öffnen</string>
+
+    <string name="ts_search_tabs">Tabs durchsuchen</string>
+    <string name="ts_search_hint">Titel oder Adresse…</string>
+    <string name="ts_pinned">Angeheftet</string>
+    <string name="ts_all_tabs">Tabs</string>
+    <string name="ts_pin">Tab anheften</string>
+    <string name="ts_unpin">Tab lösen</string>
+    <string name="tg_create">Gruppe erstellen</string>
+    <string name="tg_exists">Eine Gruppe mit diesem Namen existiert bereits</string>
+    <string name="tg_rename">Gruppe umbenennen</string>
+    <string name="tg_empty_group">Gruppe leeren</string>
+    <string name="tg_close_confirm">Alle %d Tabs der Gruppe schließen?</string>
+    <string name="tg_menu">Gruppenmenü</string>
+    <string name="tg_add_to">ZUR GRUPPE HINZUFÜGEN</string>
+    <string name="tg_close_tab">Tab schließen</string>
+    <string name="ts_close_ungrouped">Normale Tabs (%d)</string>
+    <string name="ts_close_group_fmt">Gruppe „%s“ (%d)</string>
+    <string name="ts_close_pinned">Angeheftete Tabs (%d)</string>
+    <string name="ts_closed_n">Geschlossene Tabs: %d</string>
+
+    <string name="bk_passwords">Passwörter, Karten &amp; automatisches Ausfüllen</string>
+    <string name="bk_file_password">Dateipasswort</string>
+    <string name="bk_file_password_hint">Passwort (optional)</string>
+    <string name="bk_password_included">Die Kopie enthält Passwörter — lege ein Dateipasswort fest, um sie zu verschlüsseln (AES-256).</string>
+    <string name="bk_wrong_password">Falsches Dateipasswort</string>
+
+    <string-array name="translate_langs">
+        <item>English</item>
+        <item>Русский</item>
+        <item>Français</item>
+        <item>Deutsch</item>
+        <item>Español</item>
+        <item>Italiano</item>
+        <item>Polski</item>
+        <item>Українська</item>
+        <item>Türkçe</item>
+        <item>العربية</item>
+        <item>中文</item>
+        <item>日本語</item>
+    </string-array>
+    <string-array name="translate_lang_codes">
+        <item>en</item>
+        <item>ru</item>
+        <item>fr</item>
+        <item>de</item>
+        <item>es</item>
+        <item>it</item>
+        <item>pl</item>
+        <item>uk</item>
+        <item>tr</item>
+        <item>ar</item>
+        <item>zh</item>
+        <item>ja</item>
+    </string-array>
+</resources>

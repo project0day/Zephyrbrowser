@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sb_section">SponsorBlock — salta i segmenti nel video</string>
+    <string name="sb_sponsor">Salta i segmenti sponsorizzati</string>
+    <string name="sb_sponsor_sum">«Questo video è sponsorizzato da…»: salto automatico</string>
+    <string name="sb_selfpromo">Salta l\'autopromozione</string>
+    <string name="sb_selfpromo_sum">Merch del canale / elementi a pagamento</string>
+    <string name="sb_interaction">Salta le richieste di interazione</string>
+    <string name="sb_interaction_sum">Promemoria del tipo «Iscriviti, metti mi piace, unisciti…»</string>
+    <string name="sb_intro">Salta le intro</string>
+    <string name="sb_intro_sum">Animazioni introduttive all\'inizio del video</string>
+
+    <string name="vpn_kill_switch">Kill-switch · riconnessione automatica</string>
+    <string name="vpn_kill_switch_sum">Se la VPN si interrompe, si riconnette da sola (fino a 5 tentativi)</string>
+    <string name="vpn_split_apps">App fuori dalla VPN</string>
+    <string name="vpn_split_apps_sum">Le app selezionate aggirano il tunnel</string>
+    <string name="vpn_split_title">App fuori dalla VPN</string>
+    <string name="vpn_split_empty">Nessuna app installata</string>
+    <string name="vpn_split_hint">Seleziona le app il cui traffico deve aggirare la VPN (modalità tunnel completo)</string>
+
+    <string name="us_catalog">Catalogo di script</string>
+    <string name="us_catalog_hint">Script pronti: installazione con un tocco</string>
+    <string name="us_catalog_installed">Script «%s» installato</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_tools_design">Themes and backgrounds</string>
+    <string name="ai_tools_design_sub">The assistant designs an app theme or a home-screen background on request («a theme in the style of…»); you apply it from a card</string>
+    <string name="st_design">Designing…</string>
+    <string name="ai_style_theme">App theme</string>
+    <string name="ai_style_home">Home background</string>
+    <string name="ai_style_applied">Applied</string>
+    <string name="ai_style_dismissed">Cancelled</string>
+    <string name="ai_style_apply">Apply</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tabs_open_current">Apri le schede su quella attuale</string>
+    <string name="h_tabs_open_current">L\'elenco delle schede si apre sulla scheda attuale (le più recenti in basso), come Chrome</string>
+</resources>

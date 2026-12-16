@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_custom_tabs">Browser integrato per le app</string>
+    <string name="set_custom_tabs_sum">I link che un\'app apre «al suo interno» (X, Telegram…) si aprono in una finestra leggera sopra di essa; ✕ o Indietro torna all\'app, le tue schede restano intatte</string>
+    <string name="ctab_open_in_browser">Apri in Zephyr</string>
+    <string name="ctab_open_with">Apri in un\'altra app</string>
+</resources>

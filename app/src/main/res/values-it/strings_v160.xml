@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_vpn">VPN e proxy</string>
+    <string name="menu_adblock">Blocco annunci</string>
+    <string name="menu_privacy">Privacy</string>
+    <string name="menu_site_settings">Impostazioni siti</string>
+    <string name="menu_screenshot">Screenshot della pagina</string>
+    <string name="menu_save_pdf">Salva come PDF</string>
+    <string name="copy">Copia</string>
+    <string name="shot_need_page">Apri prima una pagina</string>
+    <string name="shot_saved">Screenshot salvato nella galleria</string>
+    <string name="shot_failed">Impossibile acquisire lo screenshot</string>
+    <string name="pdf_failed">Impossibile creare il PDF</string>
+    <string name="menu_customize_sum_v16">Riordina e attiva o disattiva i pulsanti: tutto viene salvato subito. Sono disponibili VPN, bloccatori, screenshot, PDF e altro.</string>
+    <string name="menu_preview">Anteprima del menu</string>
+    <string name="menu_actions_section">Azioni</string>
+    <string name="menu_reset_done">Ordine predefinito ripristinato</string>
+    <string name="menu_empty_preview">Tutte le righe nascoste</string>
+    <string name="menu_more_items">+ %1$d altri…</string>
+</resources>

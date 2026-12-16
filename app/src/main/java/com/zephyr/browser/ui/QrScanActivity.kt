@@ -24,7 +24,6 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -211,7 +210,7 @@ class QrScanActivity : AppCompatActivity() {
     private fun showResult(text: String) {
         val isUrl = text.startsWith("http://", true) || text.startsWith("https://", true)
         val isWifi = text.startsWith("WIFI:", true)
-        val builder = MaterialAlertDialogBuilder(this)
+        val builder = ZDialogBuilder(this)
             .setTitle(R.string.qr_result)
 
         if (isWifi) {

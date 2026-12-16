@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_ai_flat">Antworten ohne Blasen</string>
+    <string name="set_ai_flat_sum">Die Antwort ist normaler Text in voller Breite; nur Ihre Nachrichten bleiben in Blasen</string>
+    <string name="set_ai_typewriter">Flüssige Antwortanzeige</string>
+    <string name="set_ai_typewriter_sum">Die Antwort erscheint gleichmäßig statt in ruckartigen Blöcken</string>
+</resources>

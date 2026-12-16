@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_files_select">Selezione multipla</string>
+    <string name="set_files_select_sum">Tieni premuto per selezionare; copia, comprimi, condividi o elimina insieme</string>
+    <string name="fsel_count">%d selezionati</string>
+    <string name="fsel_all">Tutti</string>
+    <string name="fsel_copy">Copia</string>
+    <string name="fsel_zip">ZIP</string>
+    <string name="fsel_share">Condividi</string>
+    <string name="fsel_trash">Cestino</string>
+    <string name="fsel_clip">Copiati: %d</string>
+    <string name="fsel_paste">Incolla qui</string>
+    <string name="fsel_open_folder">Apri una cartella in Memoria e tocca Incolla</string>
+    <string name="fsel_pasted">Incollati: %d</string>
+    <string name="fsel_paste_partial">Incollati: %1$d, non riusciti: %2$d</string>
+    <string name="fsel_zip_name">Nome dell\'archivio</string>
+    <string name="fsel_zipping">Creazione dell\'archivio…</string>
+    <string name="fsel_zip_done">Archivio pronto: %s</string>
+    <string name="fsel_zip_failed">Impossibile creare l\'archivio</string>
+    <string name="fsel_no_share">Le cartelle non si possono inviare: scegli dei file</string>
+    <string name="fsel_trashed">Spostati nel cestino: %d</string>
+</resources>

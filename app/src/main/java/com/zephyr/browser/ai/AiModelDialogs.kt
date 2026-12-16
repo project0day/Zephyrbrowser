@@ -5,7 +5,7 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 
 /**
@@ -78,7 +78,7 @@ object AiModelDialogs {
             setTextColor(0xFF6366F1.toInt())
             setOnClickListener {
                 val names = AiModels.PRESETS.map { it.first }.toTypedArray()
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(R.string.set_ai_provider)
                     .setItems(names) { _, which ->
                         val (label, ep, model) = AiModels.PRESETS[which]
@@ -105,7 +105,7 @@ object AiModelDialogs {
 
         val scroll = android.widget.ScrollView(ctx).apply { addView(box) }
 
-        val b = MaterialAlertDialogBuilder(ctx)
+        val b = ZDialogBuilder(ctx)
             .setTitle(if (existing == null) R.string.ai_add_model else R.string.ai_edit_model)
             .setView(scroll)
             .setPositiveButton(R.string.save) { _, _ ->
@@ -174,7 +174,7 @@ object AiModelDialogs {
                 "\n\n" + ctx.getString(R.string.think_known, model)
             else -> "\n\n" + ctx.getString(R.string.think_unknown, model)
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             // v1.7.98: same fix as pickNumber — a message would have replaced
             // the list of depths entirely.
             .setCustomTitle(com.zephyr.browser.settings.SettingsUi.dialogTitle(

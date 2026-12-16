@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.2: userscript engine (agent 4-c) — Scripts panel rewrite strings. -->
+<resources>
+    <string name="scr_add">Aggiungi script</string>
+    <string name="scr_import_us">Importa .user.js</string>
+    <string name="scr_more">Altro</string>
+    <string name="scr_import_failed">Impossibile leggere il file</string>
+    <string name="scr_example_btn">Inserisci esempio</string>
+    <string name="scr_runat_start">all\'avvio</string>
+    <string name="scr_runat_end">alla fine</string>
+    <string name="scr_runat_idle">a riposo</string>
+    <string name="scr_hint">Gli script in formato Tampermonkey (.user.js) vengono eseguiti automaticamente nelle pagine corrispondenti. Le regole stanno nell\'intestazione: @match indica dove eseguirli, @exclude dove non eseguirli e @run-at quando (document-start, document-end, document-idle).</string>
+</resources>

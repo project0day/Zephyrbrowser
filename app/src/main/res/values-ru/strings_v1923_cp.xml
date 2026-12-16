@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cp_was">Было</string>
+    <string name="cp_palette">Палитра</string>
+    <string name="cp_spectrum">Спектр</string>
+    <string name="cp_recent">Недавние</string>
+    <string name="cp_default">По умолчанию</string>
+    <string name="cp_hex">HEX-код</string>
+    <string name="cp_hex_bad">Введите 6 символов, например 1A73E8</string>
+    <string name="cp_apply">Применить</string>
+    <string name="set_color_sheet">Новый выбор цвета</string>
+    <string name="set_color_sheet_sum">Палитра, спектр и HEX-код в одном окне — тапните цвет или впишите код</string>
+    <string name="set_adblock_v2">Новый экран блокировки</string>
+    <string name="set_adblock_v2_sum">Обновлённая страница «Блокировка рекламы» со статистикой и быстрыми настройками</string>
+    <string name="ab2_today">заблокировано сегодня</string>
+    <string name="ab2_total">всего</string>
+    <string name="ab2_trackers">трекеров</string>
+    <string name="ab2_rules">правил</string>
+    <string name="ab2_chip_on">Активна</string>
+    <string name="ab2_chip_off">Выключена</string>
+    <string name="ab2_power_off">Выключить блокировку</string>
+    <string name="ab2_protection">Защита</string>
+    <string name="ab2_youtube_sum">Пропускает видеорекламу и скрывает баннеры в плеере</string>
+    <string name="ab2_add_site">Добавить сайт</string>
+    <string name="ab2_site_removed">%s убран из исключений</string>
+    <string name="ab2_undo">Отменить</string>
+    <string name="ab2_site_bad">Введите домен, например example.com</string>
+    <string name="ab2_lists_summary">%1$d из %2$d включено · %3$s правил</string>
+    <string name="ab2_update_all">Обновить все</string>
+    <string name="ab2_cat_privacy">Трекеры</string>
+    <string name="ab2_cat_ads">Реклама</string>
+    <string name="ab2_loading">Загрузка…</string>
+    <string name="ab2_not_loaded">не загружен</string>
+    <string name="ab2_from_url">По ссылке</string>
+    <string name="ab2_from_file">Из файла</string>
+    <string name="ab2_updated_all">Обновлено списков: %1$d · правил: %2$d</string>
+    <string name="ab2_url_bad">Ссылка должна начинаться с http</string>
+</resources>

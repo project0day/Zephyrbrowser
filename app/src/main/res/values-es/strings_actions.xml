@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.85: names of the assistant's tools, as shown in "What the assistant
+     did". These were Russian string literals in a Kotlin map, so the log read
+     in Russian whatever language the app was set to. -->
+<resources>
+    <string name="act_web_search">Buscó en la web</string>
+    <string name="act_open_page">Leyó una página</string>
+    <string name="act_page_text">Leyó la página abierta</string>
+    <string name="act_page_extract">Recopiló datos de la página</string>
+    <string name="act_page_click">Tocó en la página</string>
+    <string name="act_page_fill">Rellenó un campo</string>
+    <string name="act_page_scroll">Se desplazó</string>
+    <string name="act_page_forms">Examinó un formulario</string>
+    <string name="act_page_screenshot">Capturó la página</string>
+    <string name="act_remember_fact">Recordó un dato</string>
+    <string name="act_list_memory">Revisó su memoria</string>
+    <string name="act_forget_fact">Olvidó un dato</string>
+    <string name="act_open_tab">Abrió una pestaña</string>
+    <string name="act_browser_search">Buscó en el navegador</string>
+    <string name="act_list_tabs">Enumeró las pestañas</string>
+    <string name="act_close_tab">Cerró una pestaña</string>
+    <string name="act_search_history">Buscó en el historial</string>
+    <string name="act_search_bookmarks">Buscó en los marcadores</string>
+    <string name="act_add_bookmark">Añadió un marcador</string>
+    <string name="act_list_downloads">Enumeró las descargas</string>
+    <string name="act_find_file">Buscó un archivo</string>
+    <string name="act_read_file">Leyó un archivo</string>
+    <string name="act_list_ai_models">Revisó los modelos</string>
+    <string name="act_add_ai_model">Añadió un modelo</string>
+    <string name="act_use_ai_model">Cambió de modelo</string>
+    <string name="act_write_file">Escribió un archivo</string>
+    <string name="act_make_dir">Creó una carpeta</string>
+    <string name="act_list_dir">Revisó una carpeta</string>
+    <string name="act_delete_path">Eliminó un archivo</string>
+    <string name="act_zip_project">Creó un archivo comprimido</string>
+    <string name="act_copy_path">Copió</string>
+    <string name="act_move_path">Movió</string>
+    <string name="act_add_reminder">Nuevo recordatorio</string>
+    <string name="act_list_reminders">Revisó la lista de tareas</string>
+    <string name="act_complete_reminder">Marcó una tarea como completada</string>
+    <string name="act_delete_reminder">Eliminó una tarea</string>
+    <string name="act_run_js">Ejecutó un script en la página</string>
+    <string name="act_add_userscript">Nuevo script de usuario</string>
+    <string name="act_list_userscripts">Enumeró los scripts</string>
+    <string name="act_toggle_userscript">Activó o desactivó un script</string>
+    <string name="act_delete_userscript">Eliminó un script</string>
+    <string name="act_pdf_read">Leyó un PDF</string>
+    <string name="act_pdf_fields">Campos de formulario PDF</string>
+    <string name="act_pdf_fill">Rellenó un PDF</string>
+    <string name="act_pdf_stamp">Firmó un PDF</string>
+    <string name="act_save_workflow">Nuevo flujo de trabajo</string>
+    <string name="act_list_workflows">Enumeró los flujos de trabajo</string>
+    <string name="act_delete_workflow">Eliminó un flujo de trabajo</string>
+    <string name="act_find_everything">Buscó en todas partes</string>
+    <string name="act_office_read">Leyó un documento</string>
+    <string name="act_office_fill">Rellenó un documento</string>
+    <string name="act_office_create">Creó un documento</string>
+    <string name="act_make_document">Currículum o documento</string>
+    <string name="act_pdf_layout">Diseño de página</string>
+    <string name="act_pdf_view">Vio una página PDF</string>
+    <string name="act_pdf_autofill">Rellenó un formulario</string>
+    <string name="act_pdf_form_scan">Buscó campos de formulario</string>
+    <string name="act_cv_template">Plantilla de currículum</string>
+    <string name="act_tailor_cv">Adaptó un currículum</string>
+    <string name="act_render_html">Maquetó un documento</string>
+    <string name="act_make_cv">Compuso un currículum</string>
+    <string name="act_save_template">Nueva plantilla</string>
+    <string name="act_list_templates">Enumeró las plantillas</string>
+    <string name="act_use_template">Documento a partir de una plantilla</string>
+    <string name="act_delete_template">Eliminó una plantilla</string>
+    <string name="act_business_profile">Mis datos comerciales</string>
+</resources>

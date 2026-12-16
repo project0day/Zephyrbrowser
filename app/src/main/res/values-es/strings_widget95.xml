@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wg_theme_indigo">Índigo</string>
+    <string name="wg_theme_steel">Acero</string>
+    <string name="wg_theme_slate">Pizarra</string>
+    <string name="wg_theme_forest">Bosque</string>
+    <string name="wg_theme_moss">Musgo</string>
+    <string name="wg_theme_crimson">Carmesí</string>
+    <string name="wg_theme_wine">Vino</string>
+    <string name="wg_theme_copper">Cobre</string>
+    <string name="wg_theme_mint">Menta</string>
+    <string name="wg_theme_blush">Rosa pálido</string>
+</resources>

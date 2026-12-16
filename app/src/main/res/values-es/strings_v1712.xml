@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.12: Files launch-probe dialog (MainActivity shows it when the
+     Files screen died before its own code could run) -->
+<resources>
+    <string name="files_probe_title">No se ha podido abrir Archivos</string>
+    <string name="files_probe_body">La pantalla Archivos se ha cerrado por un fallo al iniciarse. Se ha guardado un informe de error: envíalo para poder identificar la causa exacta.</string>
+</resources>

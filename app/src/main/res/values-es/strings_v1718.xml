@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.18 (en): floating player rework, player menu/info, drag-close target. -->
+<resources>
+    <string name="pl_menu">Más</string>
+    <string name="pl_duration">Duración: %1$s</string>
+    <string name="pl_audio_track">Pista de audio</string>
+    <string name="fl_close_hint">Arrastra hasta aquí para cerrar</string>
+</resources>

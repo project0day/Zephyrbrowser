@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.86: swarm status/errors and the file-review diff labels, moved out of
+     Kotlin literals so they follow the app language. -->
+<resources>
+    <string name="swarm_err_empty">Nessun membro dello sciame è disponibile.</string>
+    <string name="swarm_err_none">Nessuno nello sciame ha risposto.</string>
+    <string name="swarm_st_next">Non ha funzionato: provo con %1$s…</string>
+    <string name="swarm_st_asking">Chiedo a %1$s (%2$d/%3$d)…</string>
+    <string name="swarm_no_answer">non ha risposto</string>
+    <string name="swarm_council_via">Consiglio dello sciame</string>
+
+    <string name="diff_more_lines">Altre %1$d righe</string>
+    <string name="diff_lines_above">… %1$d righe sopra</string>
+    <string name="diff_lines_below">… %1$d righe sotto</string>
+    <string name="diff_more_removed">Altre %1$d righe rimosse</string>
+    <string name="diff_more_added">Altre %1$d righe aggiunte</string>
+</resources>

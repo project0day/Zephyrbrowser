@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_app">Atrás vuelve a la app</string>
+    <string name="set_back_to_app_sum">Enlace abierto desde otra app (X, Telegram…): Atrás recorre sus páginas, luego cierra la pestaña y vuelve a la app</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.11: total Files crash-armor + crash-report sharing + fullscreen black status bar -->
+<resources>
+    <string name="files_load_failed">No se han podido cargar los archivos; informe de fallo guardado</string>
+    <string name="crash_share_report">Compartir informe de fallo</string>
+    <string name="crash_report_row">Enviar informe de error</string>
+    <string name="crash_report_none">No hay informes de fallo</string>
+</resources>

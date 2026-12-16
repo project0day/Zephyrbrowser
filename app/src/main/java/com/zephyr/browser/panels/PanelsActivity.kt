@@ -17,7 +17,7 @@ import com.zephyr.browser.R
 import com.zephyr.browser.ui.Anim
 
 /** Container for list panels: bookmarks / history / downloads / passwords / scripts / autofill / payments. */
-class PanelsActivity : AppCompatActivity() {
+class PanelsActivity : AppCompatActivity(), PanelHost {
 
     companion object {
         const val EXTRA_PANEL = "panel"
@@ -77,6 +77,7 @@ class PanelsActivity : AppCompatActivity() {
         }
         bar.addView(back)
         bar.addView(title)
+        bar.addView(actionSlot)
         root.addView(bar)
 
         val fragment: Fragment = when (panel) {
@@ -127,10 +128,11 @@ class PanelsActivity : AppCompatActivity() {
             // v1.6.0: match the THEME's nav-bar icon appearance (the base theme now
             // declares windowLightNavigationBar; this keeps activities consistent
             // even if the theme was resolved before the attr existed).
-            val ta = obtainStyledAttributes(Prefs.themeStyle(), intArrayOf(android.R.attr.windowLightStatusBar))
-            val light = ta.getBoolean(0, false)
-            ta.recycle()
-            setLightNavIcons(light)
+            // v1.9.22: one color for the page and both system bars (the user
+            // theme's too) — icons follow that color
+            val c = com.zephyr.browser.ThemePalette.color(this, android.R.attr.colorBackground, 0xFFFFFFFF.toInt())
+            root.setBackgroundColor(c)
+            com.zephyr.browser.ThemePalette.applyWindow(this, c)
         }
 
         // v1.5.0 FIX 7: the panel slides up over the browser
@@ -138,6 +140,14 @@ class PanelsActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction().replace(containerId, fragment).commit()
+        }
+    }
+
+    /** v1.9.23: the panel's own toolbar actions sit level with the back button. */
+    override val actionSlot: LinearLayout by lazy {
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
     }
 

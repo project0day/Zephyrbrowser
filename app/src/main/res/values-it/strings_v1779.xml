@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_engine">Riconoscimento vocale</string>
+    <string name="voice_engine_auto_fmt">Automatico — al momento: %1$s</string>
+    <string name="voice_engine_system">Sistema (Google)</string>
+    <string name="voice_engine_offline">Sul dispositivo, senza Internet</string>
+    <string name="voice_engine_cloud">Tramite il tuo provider IA</string>
+    <string name="voice_engine_absent">non installato</string>
+    <string name="voice_engine_note">Il riconoscitore di sistema viene usato per impostazione predefinita: è già sul telefono e non costa nulla. Se preferisci non inviare la tua voce a Google, scegli l\'opzione sul dispositivo e scarica un modello.</string>
+    <string name="voice_engine_note_nosys">Questo telefono non ha un riconoscitore di sistema: quella parte viene da Google, non da Android. Scarica un modello per riconoscere la voce sul dispositivo senza Internet, oppure configura il tuo provider IA qui sotto.</string>
+    <string name="voice_offline_models">Modelli offline</string>
+    <string name="voice_offline_none">Nessun download</string>
+    <string name="voice_model_installed_fmt">%1$d MB sul dispositivo</string>
+    <string name="voice_model_use">Usa questa lingua</string>
+    <string name="voice_model_delete">Elimina modello</string>
+    <string name="voice_dl_title_fmt">Download: %1$s</string>
+    <string name="voice_dl_starting">Connessione…</string>
+    <string name="voice_dl_progress_fmt">%1$d%% — %2$d di %3$d MB</string>
+    <string name="voice_dl_ok_fmt">Modello «%1$s» pronto</string>
+    <string name="voice_dl_fail_fmt">Download non riuscito: %1$s</string>
+    <string name="voice_no_model">Scarica prima un modello linguistico nelle impostazioni IA</string>
+    <string name="ai_notify_section">Notifiche</string>
+    <string name="ai_notify_on">Avvisami quando una risposta è pronta</string>
+    <string name="ai_notify_on_sub">Una notifica quando arriva la risposta e l\'app è in background</string>
+    <string name="ai_notify_title">L\'assistente ha risposto</string>
+    <string name="ai_notify_channel">Risposte dell\'assistente</string>
+    <string name="ai_notify_channel_sub">Arriva quando una risposta è pronta e l\'app è in background</string>
+</resources>

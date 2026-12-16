@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tools_columns">Werkzeuge pro Zeile</string>
+    <string name="set_tools_shape">Form der Werkzeugsymbole</string>
+    <string name="tools_shape_round">Kreis</string>
+    <string name="tools_shape_square">Abgerundetes Quadrat</string>
+    <string name="set_tools_plate">Werkzeug-Hintergrund</string>
+    <string name="home_cards_big">Große Seitenvorschau</string>
+    <string name="home_cards_big_sum">Karten für Verlauf und Lesezeichen zeigen die Seite groß</string>
+    <string name="set_incognito_wallpaper">Mein Hintergrund im Privatmodus</string>
+    <string name="set_incognito_wallpaper_sum">Das Startseitenfoto bleibt in privaten Tabs statt Lila</string>
+</resources>

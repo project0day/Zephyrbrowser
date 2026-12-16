@@ -6,7 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import com.zephyr.browser.db.AppDb
 import com.zephyr.browser.db.DomainSettingsEntity
@@ -48,7 +48,7 @@ class SitePrefsFragment : Fragment() {
         col.removeAllViews()
         col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_add, getString(R.string.site_add_domain)) {
             val input = PanelUi.dialogField(ctx, getString(R.string.site_domain_hint))
-            MaterialAlertDialogBuilder(ctx)
+            ZDialogBuilder(ctx)
                 .setTitle(R.string.site_add_domain)
                 .setView(PanelUi.fieldWrap(input))
                 .setPositiveButton(R.string.save) { _, _ ->
@@ -87,7 +87,7 @@ class SitePrefsFragment : Fragment() {
                 false -> getString(R.string.site_block)
             }
         }.toTypedArray()
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(d.domain)
             .setItems(values) { _, which ->
                 val next = when (states[which]) {

@@ -1,0 +1,29 @@
+# v1.9.22 Baseline Profile: code compiled ahead of time (cold start, first frames,
+# tab switching, menus). AGP rewrites these rules through the R8 mapping.
+HSPLcom/zephyr/browser/**->**(**)**
+Lcom/zephyr/browser/**;
+HSPLkotlinx/coroutines/**->**(**)**
+Lkotlinx/coroutines/**;
+HSPLkotlin/**->**(**)**
+Lkotlin/**;
+HSPLandroidx/core/**->**(**)**
+Landroidx/core/**;
+HSPLandroidx/appcompat/**->**(**)**
+Landroidx/appcompat/**;
+HSPLandroidx/activity/**->**(**)**
+Landroidx/activity/**;
+HSPLandroidx/lifecycle/**->**(**)**
+Landroidx/lifecycle/**;
+HSPLandroidx/datastore/**->**(**)**
+Landroidx/datastore/**;
+HSPLandroidx/webkit/**->**(**)**
+Landroidx/webkit/**;
+HSPLandroidx/recyclerview/**->**(**)**
+Landroidx/recyclerview/**;
+HSPLcom/google/android/material/button/**->**(**)**
+HSPLcom/google/android/material/materialswitch/**->**(**)**
+HSPLcom/google/android/material/textfield/**->**(**)**
+HSPLcom/google/android/material/bottomsheet/**->**(**)**
+HSPLcom/google/android/material/dialog/**->**(**)**
+HSPLcom/google/android/material/color/**->**(**)**
+HSPLcom/google/android/material/shape/**->**(**)**

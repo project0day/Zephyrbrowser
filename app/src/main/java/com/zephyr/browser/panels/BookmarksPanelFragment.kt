@@ -22,7 +22,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.FaviconLoader
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.Prefs
@@ -446,7 +446,7 @@ class BookmarksPanelFragment : Fragment() {
 
     private fun folderMenu(f: BookmarkFolderEntity) {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(f.name)
             .setItems(arrayOf(getString(R.string.bm_rename), getString(R.string.delete))) { _, which ->
                 if (which == 0) renameFolderDialog(f)
@@ -472,7 +472,7 @@ class BookmarksPanelFragment : Fragment() {
             addView(PanelUi.fieldWrap(titleEdit))
             addView(PanelUi.fieldWrap(urlEdit))
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.bm_edit)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->
@@ -496,7 +496,7 @@ class BookmarksPanelFragment : Fragment() {
         val names = mutableListOf(getString(R.string.bm_folder_root))
         val ids = mutableListOf(0L)
         for (f in folders) { names.add(f.name); ids.add(f.id) }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.bm_move_to)
             .setItems(names.toTypedArray()) { _, which ->
                 io.launch {
@@ -514,7 +514,7 @@ class BookmarksPanelFragment : Fragment() {
     private fun newFolderDialog() {
         val ctx = context ?: return
         val nameEdit = PanelUi.dialogField(ctx, getString(R.string.bm_folder_name))
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.bm_new_folder)
             .setView(PanelUi.fieldWrap(nameEdit))
             .setPositiveButton(R.string.save) { _, _ ->
@@ -531,7 +531,7 @@ class BookmarksPanelFragment : Fragment() {
     private fun renameFolderDialog(f: BookmarkFolderEntity) {
         val ctx = context ?: return
         val nameEdit = PanelUi.dialogField(ctx, getString(R.string.bm_folder_name), f.name)
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.bm_rename)
             .setView(PanelUi.fieldWrap(nameEdit))
             .setPositiveButton(R.string.save) { _, _ ->

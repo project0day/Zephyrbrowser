@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.8 EN -->
+<resources>
+    <string name="adblock_master">Bloqueo de anuncios</string>
+    <string name="adblock_master_sum">Activado o desactivado. Filtros EasyList y AdGuard, listas personalizadas y lista blanca de sitios</string>
+    <string name="adblock_how_title">Cómo funciona</string>
+    <string name="adblock_how_body">El bloqueador intercepta las solicitudes de red de la página y oculta los elementos publicitarios con filtros EasyList / AdGuard, como hacen los navegadores ligeros. Los scripts de usuario (estilo Tampermonkey) se ejecutan EN PARALELO e independientemente: el bloqueador corta los anuncios a nivel de red y los scripts añaden sus propias funciones encima. Nunca entran en conflicto. Si un sitio falla, añádelo a la lista blanca o desactiva el bloqueo.</string>
+    <string name="adblock_whitelist_empty">Los sitios de la lista blanca se abren sin bloqueo</string>
+    <string name="adblock_disabled">desactivado</string>
+    <string name="adblock_catalog_hint">Se pueden activar varias listas; las reglas se actualizan automáticamente cada 3 días</string>
+
+    <string name="files_view_toggle">Cuadrícula / lista</string>
+    <string name="files_sort">Ordenar por</string>
+    <string name="files_sort_name">Nombre</string>
+    <string name="files_sort_new">Más reciente primero</string>
+    <string name="files_sort_old">Más antiguo primero</string>
+    <string name="files_sort_size">Tamaño</string>
+    <string name="files_sort_type">Tipo</string>
+    <string name="files_folder_missing">Carpeta no encontrada</string>
+    <string name="files_pictures">Imágenes</string>
+    <string name="files_movies">Películas</string>
+    <string name="files_music">Música</string>
+    <string name="files_image">Foto</string>
+    <string name="files_video">Vídeo</string>
+
+    <string name="files_dm_hint_title">Gestor de descargas</string>
+    <string name="files_dm_hint_body">Todas las descargas del navegador aparecen aquí: pausar y reanudar, cancelar, reintentar tras errores y prioridad en la cola. Toca una descarga terminada para abrir el archivo.</string>
+    <string name="files_dm_folder">Carpeta de descargas</string>
+    <string name="files_dm_change">Cambiar</string>
+    <string name="files_dm_default_folder">Predeterminado: Gallery/Zephyr y Descargas</string>
+    <string name="files_dm_custom_folder">Seleccionada: %s</string>
+    <string name="files_dm_empty">Aún no hay descargas</string>
+    <string name="dm_download">Descargar</string>
+    <string name="dm_progress">%s de %s</string>
+    <string name="dm_running">Descargando…</string>
+    <string name="dm_queued">En cola</string>
+    <string name="dm_paused">En pausa · %d%%</string>
+    <string name="dm_done">%s · %s</string>
+    <string name="dm_failed">Fallida: toca ⟳ para reintentar</string>
+    <string name="dm_cancelled">Cancelada</string>
+    <string name="dm_pause">Pausar</string>
+    <string name="dm_cancel">Cancelar</string>
+    <string name="dm_resume">Reanudar</string>
+    <string name="dm_retry">Reintentar</string>
+    <string name="dm_bump">Más prioridad</string>
+    <string name="dm_bumped">Subida en la cola</string>
+
+    <string name="sniff_menu">Vídeo en la página</string>
+    <string name="sniff_sheet_sub">Vídeos y emisiones encontrados en la página</string>
+    <string name="sniff_sheet_sub_site">Vídeo encontrado en %s</string>
+    <string name="sniff_disabled_note">El sniffer de vídeo está desactivado: activa el interruptor de abajo para detectar vídeos y emisiones HLS en las páginas</string>
+    <string name="sniff_none_hint">Aún no se ha encontrado nada. Abre una página con un vídeo y espera un par de segundos: los enlaces directos y las emisiones aparecen aquí</string>
+    <string name="sniff_size">Tamaño ≈ %s</string>
+    <string name="sniff_open_player">Abrir en reproductor externo</string>
+    <string name="sniff_toggle">Sniffer de vídeo</string>
+
+    <string name="tg_icon">Icono del grupo</string>
+    <string name="tg_color">Color del grupo</string>
+
+    <string name="scr_hint_title">Qué son los scripts</string>
+    <string name="scr_hint_body">Los scripts de usuario son pequeñas extensiones estilo Tampermonkey: cambian el estilo de los sitios, añaden botones, limpian interfaces. Se ejecutan en paralelo con el bloqueador de anuncios y nunca entran en conflicto con él. Añade tus propios .user.js mediante archivo o enlace.</string>
+    <string name="reader_hint_title">Qué es la biblioteca de artículos</string>
+    <string name="reader_hint_body">Aquí viven los artículos guardados desde el modo de lectura. Abre un artículo → Menú → «Modo de lectura» → «Guardar»: aparecerá aquí con una tipografía limpia y disponible sin conexión.</string>
+    <string name="reader_empty_title">La biblioteca está vacía</string>
+    <string name="reader_empty_body">Abre cualquier artículo, activa el modo de lectura (Menú → «Modo de lectura») y toca «Guardar»: el artículo se queda aquí incluso sin conexión.</string>
+    <string name="offline_hint_title">Qué son las páginas sin conexión</string>
+    <string name="offline_hint_body">Copias completas de las páginas para leerlas sin Internet. En cualquier página: Menú → «Guardar sin conexión».</string>
+    <string name="downloads_hint_title">Descargas del navegador</string>
+    <string name="downloads_hint_body">Todos los archivos descargados y el registro de enlaces. El gestor completo con pausa, reanudación y prioridades: Archivos → Descargas.</string>
+</resources>

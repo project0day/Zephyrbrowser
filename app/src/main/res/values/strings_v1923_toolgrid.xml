@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tools_columns">Tools per row</string>
+    <string name="set_tools_shape">Tool icon shape</string>
+    <string name="tools_shape_round">Circle</string>
+    <string name="tools_shape_square">Rounded square</string>
+    <string name="set_tools_plate">Tool backdrop</string>
+    <string name="home_cards_big">Big site previews</string>
+    <string name="home_cards_big_sum">Recent and bookmark cards show the page large</string>
+    <string name="set_incognito_wallpaper">My background in private mode</string>
+    <string name="set_incognito_wallpaper_sum">The home photo stays on private tabs instead of the purple</string>
+</resources>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.9.1: the assistant status line. These are read by the USER, not
+     by the model, so they are resources — see the note in AiTools.run. -->
+<resources>
+    <string name="st_page_read">Lese die Seite…</string>
+    <string name="st_page_extract">Sammle Daten von der Seite…</string>
+    <string name="st_page_click">Tippe auf der Seite…</string>
+    <string name="st_page_fill">Fülle das Feld aus…</string>
+    <string name="st_page_scroll">Scrolle…</string>
+    <string name="st_page_forms">Untersuche das Formular…</string>
+    <string name="st_page_shot">Erfasse die Seite…</string>
+    <string name="st_run_js">Führe das Skript auf der Seite aus…</string>
+    <string name="st_script_new">Erstelle das Skript…</string>
+    <string name="st_find_all">Suche überall…</string>
+    <string name="st_find_file">Suche die Datei…</string>
+    <string name="st_read_file">Lese die Datei…</string>
+    <string name="st_see_history">Sehe mir den Verlauf an…</string>
+    <string name="st_see_bookmarks">Sehe mir die Lesezeichen an…</string>
+    <string name="st_see_downloads">Sehe mir die Downloads an…</string>
+    <string name="st_see_dir">Sehe im Ordner nach…</string>
+    <string name="st_write_file">Schreibe die Datei…</string>
+    <string name="st_mkdir">Erstelle den Ordner…</string>
+    <string name="st_delete">Lösche…</string>
+    <string name="st_copy">Kopiere…</string>
+    <string name="st_move">Verschiebe…</string>
+    <string name="st_zip">Packe das Archiv…</string>
+    <string name="st_tpl_save">Speichere die Vorlage…</string>
+    <string name="st_tpl_fill">Fülle die Vorlage aus…</string>
+    <string name="st_cv_build">Stelle den Lebenslauf zusammen…</string>
+    <string name="st_cv_data">Bereite die Lebenslaufdaten vor…</string>
+    <string name="st_render">Setze das Dokument…</string>
+    <string name="st_doc_build">Stelle das Dokument zusammen…</string>
+    <string name="st_doc_read">Lese das Dokument…</string>
+    <string name="st_doc_fill">Fülle das Dokument aus…</string>
+    <string name="st_doc_new">Erstelle das Dokument…</string>
+    <string name="st_pdf_read">Lese das PDF…</string>
+    <string name="st_pdf_fields">Prüfe die PDF-Felder…</string>
+    <string name="st_pdf_fill">Fülle das PDF aus…</string>
+    <string name="st_pdf_stamp">Setze den Stempel ins PDF…</string>
+    <string name="st_pdf_layout">Prüfe das Seitenlayout…</string>
+    <string name="st_pdf_render">Rendere die Seite…</string>
+    <string name="st_form_scan">Suche die Formularfelder…</string>
+    <string name="st_form_fill">Fülle das Formular aus…</string>
+    <string name="st_task_new">Lege die Erinnerung an…</string>
+    <string name="st_task_list">Prüfe die Aufgaben…</string>
+    <string name="st_task_done">Markiere als erledigt…</string>
+    <string name="st_task_del">Lösche die Aufgabe…</string>
+    <string name="st_open_fmt">Öffne %1$s…</string>
+    <string name="st_search_fmt">Suche im Browser: %1$s…</string>
+</resources>

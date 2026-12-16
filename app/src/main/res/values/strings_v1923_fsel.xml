@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_files_select">Select several files</string>
+    <string name="set_files_select_sum">Long-press a file to select; copy, zip, share or trash them together</string>
+    <string name="fsel_count">%d selected</string>
+    <string name="fsel_all">All</string>
+    <string name="fsel_copy">Copy</string>
+    <string name="fsel_zip">Zip</string>
+    <string name="fsel_share">Share</string>
+    <string name="fsel_trash">To trash</string>
+    <string name="fsel_clip">Copied: %d</string>
+    <string name="fsel_paste">Paste here</string>
+    <string name="fsel_open_folder">Open a folder in Storage, then tap Paste</string>
+    <string name="fsel_pasted">Pasted: %d</string>
+    <string name="fsel_paste_partial">Pasted: %1$d, failed: %2$d</string>
+    <string name="fsel_zip_name">Archive name</string>
+    <string name="fsel_zipping">Creating the archive…</string>
+    <string name="fsel_zip_done">Archive ready: %s</string>
+    <string name="fsel_zip_failed">Could not create the archive</string>
+    <string name="fsel_no_share">Folders can\'t be sent — select files</string>
+    <string name="fsel_trashed">Moved to trash: %d</string>
+</resources>

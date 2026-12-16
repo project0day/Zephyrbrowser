@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tools_columns">Herramientas por fila</string>
+    <string name="set_tools_shape">Forma de los iconos</string>
+    <string name="tools_shape_round">Círculo</string>
+    <string name="tools_shape_square">Cuadrado redondeado</string>
+    <string name="set_tools_plate">Fondo de herramientas</string>
+    <string name="home_cards_big">Vista previa grande</string>
+    <string name="home_cards_big_sum">Las tarjetas de recientes y marcadores muestran la página en grande</string>
+    <string name="set_incognito_wallpaper">Mi fondo en modo privado</string>
+    <string name="set_incognito_wallpaper_sum">La foto de inicio se mantiene en pestañas privadas</string>
+</resources>

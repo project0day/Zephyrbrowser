@@ -37,9 +37,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.DownloadEngine
 import com.zephyr.browser.MimeType
+import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.Urls
 import com.zephyr.browser.db.AppDb
@@ -102,7 +103,10 @@ class DownloadsPanelFragment : Fragment() {
     private class Live(val downloaded: Long, val total: Long)
 
     /** Mutable per-row views kept around so the refresh tick can update them in place. */
-    private class RowRefs(val entry: DownloadEntry, val bar: Bar?, val pct: TextView?, val sub: TextView)
+    private class ActiveRefs(val entry: DownloadEntry, val bar: Bar, val meta: TextView, val done: TextView, val eta: TextView)
+
+    /** Last byte count per transfer, for the speed shown on its card. */
+    private class Sample(val bytes: Long, val at: Long, val speed: Double)
 
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val main = Handler(Looper.getMainLooper())
@@ -110,7 +114,13 @@ class DownloadsPanelFragment : Fragment() {
     private lateinit var list: LinearLayout
     private var filter = Filter.ALL
     private val chipViews = HashMap<Filter, TextView>()
-    private val rowsById = HashMap<Long, RowRefs>()
+    private val activeById = HashMap<Long, ActiveRefs>()
+    private val samples = HashMap<Long, Sample>()
+    private var selecting = false
+    private val picked = LinkedHashSet<Long>()
+    private lateinit var selectBtn: TextView
+    private lateinit var selBar: LinearLayout
+    private lateinit var selCount: TextView
     private var lastSig = ""
     private var resumed = false
     private var reloadGen = 0
@@ -155,52 +165,73 @@ class DownloadsPanelFragment : Fragment() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
         }
 
-        // top action bar: clear finished + delete all (text buttons, right aligned)
-        root.addView(LinearLayout(ctx).apply {
+        // v1.9.23 top bar: «Выбрать» + overflow (clear finished / delete all / open in Files)
+        selectBtn = TextView(ctx).apply {
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(14), 0, dp(14), 0)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34))
+            isClickable = true
+            clipToOutline = true
+            foreground = PanelUi.ripple(ctx)
+            setOnClickListener { setSelecting(!selecting) }
+        }
+        val actions = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(10), 0)
-            addView(actionButton(ctx, R.string.dl_clear_finished, PanelUi.accent(ctx)) { confirmClearFinished() })
-            addView(actionButton(ctx, R.string.dl_delete_all,
-                PanelUi.themedColor(ctx, R.attr.colorError, 0xFFD93025.toInt())) { confirmDeleteAll() })
-        })
+            addView(selectBtn)
+            addView(ImageButton(ctx).apply {
+                setImageResource(R.drawable.ic_more_vert)
+                background = PanelUi.ripple(ctx)
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+                imageTintList = ColorStateList.valueOf(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
+                contentDescription = getString(R.string.menu)
+                setOnClickListener { v -> overflowMenu(v) }
+            })
+        }
+        // level with the back button when hosted by the panels screen; own row otherwise
+        val host = activity as? PanelHost
+        if (host != null) {
+            host.actionSlot.removeAllViews()
+            host.actionSlot.addView(actions)
+        } else {
+            root.addView(actions.apply { setPadding(dp(8), dp(6), dp(4), 0) })
+        }
+        styleSelectBtn()
 
         // v1.7.8: dismissable explanation banner (user: «нет пояснений во многих опциях»)
         PanelUi.hintBanner(ctx, "downloads_hint", R.drawable.ic_download,
             ctx.getString(R.string.downloads_hint_title), ctx.getString(R.string.downloads_hint_body))
             ?.let { root.addView(it) }
 
-        // filter chips, horizontally scrollable
-        val chipsRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(14), dp(8), dp(14), dp(4))
-        }
-        for (f in Filter.values()) {
-            val chip = chip(ctx, f)
-            chipViews[f] = chip
-            chipsRow.addView(chip)
-        }
-        root.addView(HorizontalScrollView(ctx).apply {
-            isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            addView(chipsRow, ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        })
-        restyleChips()
-
-        // the list itself; the scroll paints the tinted backdrop so surface cards pop
+        // the list itself (summary, active transfers, chips and day groups all live in it)
+        // v1.9.23: no backdrop of its own — the page keeps the window color, which
+        // the status and navigation bars share (PanelsActivity.applyWindow)
         val scroll = ScrollView(ctx)
-        if (!incognito) scroll.setBackgroundColor(backdrop(ctx))
         list = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(8), dp(14), dp(28))
+            setPadding(dp(14), dp(6), dp(14), dp(28))
         }
         scroll.addView(list, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(scroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        return root
+
+        val outer = android.widget.FrameLayout(ctx)
+        outer.addView(root, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        selBar = selectionBar(ctx)
+        outer.addView(selBar, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(16)) })
+        return outer
+    }
+
+    override fun onDestroyView() {
+        (activity as? PanelHost)?.actionSlot?.removeAllViews()
+        super.onDestroyView()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -211,7 +242,7 @@ class DownloadsPanelFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         resumed = true
-        for (r in rowsById.values) r.bar?.resumeAnim()
+        for (r in activeById.values) r.bar.resumeAnim()
         reload()
     }
 
@@ -219,7 +250,7 @@ class DownloadsPanelFragment : Fragment() {
         super.onPause()
         resumed = false
         main.removeCallbacks(tick)
-        for (r in rowsById.values) r.bar?.pauseAnim()
+        for (r in activeById.values) r.bar.pauseAnim()
     }
 
     // =====================================================================
@@ -268,7 +299,7 @@ class DownloadsPanelFragment : Fragment() {
      *  name (the engine rewrites it with the repaired extension at completion) and the
      *  row reads status/size/path — so a legacy mime repair triggers a rebuild too. */
     private fun signature(): String =
-        "f${filter.ordinal}|" + items.joinToString("|") { "${it.id}:${it.status}:${it.size}:${it.mime}:${it.fileName}:${it.path}" }
+        "f${filter.ordinal}|s${Prefs.dlSummary}${Prefs.dlGroupDays}|" + items.joinToString("|") { "${it.id}:${it.status}:${it.size}:${it.mime}:${it.fileName}:${it.path}" }
 
     /**
      * Bytes written so far for a running download.
@@ -605,36 +636,300 @@ class DownloadsPanelFragment : Fragment() {
     // list building
     // =====================================================================
 
+    /**
+     * v1.9.23 layout (user approved the mock-up «Загрузки — новый экран»):
+     * space summary → transfers in progress, as big cards → filter chips with
+     * counts → finished files grouped by day inside rounded group cards.
+     * The summary and the day grouping each have a switch in Settings → Downloads.
+     */
     private fun rebuild() {
         val ctx = context ?: return
         list.removeAllViews()
-        rowsById.clear()
-        val visible = items.filter { matches(it, filter) }
+        activeById.clear()
+
+        if (Prefs.dlSummary) summaryCard(ctx)?.let { list.addView(it) }
+
+        val active = items.filter { it.status == 0 || it.status == 3 }
+        if (active.isNotEmpty()) {
+            list.addView(groupTitle(ctx, getString(R.string.dl_active_fmt, active.size)))
+            for (d in active) list.addView(activeCard(ctx, d))
+        }
+
+        val done = items.filter { it.status != 0 && it.status != 3 }
+        if (done.isNotEmpty()) list.addView(chipsRow(ctx, done))
+
+        val visible = done.filter { matches(it, filter) }
         if (visible.isEmpty()) {
-            list.addView(emptyView(ctx))
+            if (active.isEmpty()) list.addView(emptyView(ctx))
             return
         }
-        for (d in visible) {
-            val card = buildRow(d)
-            val wrap = PanelUi.swipeable(ctx, card) { deleteEntry(d, true) }
-            // THE spacing fix: the swipe wrapper REPLACES the card's layout params
-            // when it re-parents it, so the 10dp gap must live on the wrapper itself.
-            wrap.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                bottomMargin = dp(10)
+        val groups: List<Pair<String?, List<DownloadEntry>>> =
+            if (Prefs.dlGroupDays) visible.groupBy { dayBucket(it.addedAt) }.toSortedMap()
+                .map { (b, rows) -> getString(DAY_TITLES[b]) to rows }
+            else listOf(null to visible)
+        for ((title, rows) in groups) {
+            if (title != null) list.addView(groupTitle(ctx, title))
+            val card = groupCard(ctx)
+            for (d in rows) {
+                val row = buildRow(d)
+                card.addView(if (selecting) row else PanelUi.swipeable(ctx, row) { deleteEntry(d, true) })
             }
-            list.addView(wrap)
+            list.addView(card)
         }
     }
 
+    /** 0 today, 1 yesterday, 2 the last seven days, 3 older. */
+    private fun dayBucket(t: Long): Int {
+        val c = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val today = c.timeInMillis
+        val day = 24L * 3600 * 1000
+        return when {
+            t >= today -> 0
+            t >= today - day -> 1
+            t >= today - 6 * day -> 2
+            else -> 3
+        }
+    }
+
+    private fun groupTitle(ctx: Context, text: String): TextView = TextView(ctx).apply {
+        this.text = text.uppercase()
+        textSize = 12.5f
+        typeface = Typeface.DEFAULT_BOLD
+        letterSpacing = 0.08f
+        setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
+        setPadding(dp(6), dp(16), dp(6), dp(8))
+    }
+
+    private fun groupCard(ctx: Context): LinearLayout = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(22).toFloat()
+            setColor(PanelUi.themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt()))
+        }
+        clipToOutline = true
+    }
+
+    // ---------------- summary ----------------
+
+    private class Cat(val label: Int, val color: Int, var bytes: Long = 0)
+
+    private fun summaryCard(ctx: Context): View? {
+        val done = items.filter { it.status == 1 }
+        if (done.isEmpty()) return null
+        val cats = listOf(
+            Cat(R.string.dl_filter_video, PanelUi.accent(ctx)), Cat(R.string.dl_filter_images, C_PHOTO),
+            Cat(R.string.dl_filter_audio, C_AUDIO), Cat(R.string.dl_cat_apk, C_APK), Cat(R.string.dl_filter_files, C_DOC))
+        for (d in done) {
+            val n = d.size.coerceAtLeast(0)
+            when {
+                isVideo(d) -> cats[0].bytes += n
+                isImage(d) -> cats[1].bytes += n
+                isAudio(d) -> cats[2].bytes += n
+                isApk(d) -> cats[3].bytes += n
+                else -> cats[4].bytes += n
+            }
+        }
+        val total = cats.sumOf { it.bytes }
+        val onSurface = PanelUi.themedColor(ctx, R.attr.colorOnSurface)
+        val onVar = PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant)
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(16), dp(16))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(PanelUi.themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt()))
+            }
+        }
+        card.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(TextView(ctx).apply {
+                    text = Formatter.formatShortFileSize(ctx, total)
+                    textSize = 22f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(onSurface)
+                })
+                addView(TextView(ctx).apply {
+                    text = getString(R.string.dl_summary_fmt, done.size)
+                    textSize = 13f
+                    setTextColor(onVar)
+                })
+            })
+            addView(pill(ctx, getString(R.string.dl_open_in_files)) { openInFiles() })
+        })
+        if (total > 0) {
+            card.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(10)).apply { topMargin = dp(14) }
+                background = GradientDrawable().apply { cornerRadius = dp(5).toFloat() }
+                clipToOutline = true
+                val shown = cats.filter { it.bytes > 0 }
+                shown.forEachIndexed { i, c ->
+                    addView(View(ctx).apply { setBackgroundColor(c.color) },
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT,
+                            c.bytes.toFloat()).apply { if (i > 0) marginStart = dp(2) })
+                }
+            })
+            // legend, two per line
+            val shown = cats.filter { it.bytes > 0 }
+            for (pair in shown.chunked(2)) {
+                card.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dp(8), 0, 0)
+                    for (c in pair) addView(LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        addView(View(ctx).apply {
+                            background = GradientDrawable().apply { cornerRadius = dp(2).toFloat(); setColor(c.color) }
+                        }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(6) })
+                        addView(TextView(ctx).apply {
+                            text = getString(c.label) + " " + Formatter.formatShortFileSize(ctx, c.bytes)
+                            textSize = 12f
+                            maxLines = 1
+                            setTextColor(onVar)
+                        })
+                    })
+                    if (pair.size == 1) addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+                })
+            }
+        }
+        return card
+    }
+
+    private fun pill(ctx: Context, label: String, onClick: () -> Unit): TextView = TextView(ctx).apply {
+        text = label
+        textSize = 12.5f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        maxLines = 1
+        setPadding(dp(14), 0, dp(14), 0)
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36))
+        val a = PanelUi.accent(ctx)
+        setTextColor(a)
+        background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor((a and 0x00FFFFFF) or 0x24000000) }
+        isClickable = true
+        foreground = PanelUi.ripple(ctx)
+        clipToOutline = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun openInFiles() {
+        val ctx = context ?: return
+        try {
+            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            startActivity(Intent(ctx, com.zephyr.browser.files.FilesActivity::class.java)
+                .putExtra(com.zephyr.browser.files.FilesActivity.EXTRA_PATH, dir.absolutePath))
+        } catch (_: Exception) {}
+    }
+
+    // ---------------- active transfers ----------------
+
+    private fun activeCard(ctx: Context, d: DownloadEntry): View {
+        val paused = d.status == 3 || DownloadEngine.progressOf(d.id)?.paused == true
+        val onVar = PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant)
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(8), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(PanelUi.themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt()))
+            }
+            setOnLongClickListener { v -> entryMenu(d, v); true }
+        }
+        val frame = PanelUi.thumbFrame(ctx, sizeDp = 44, radiusDp = 14)
+        val iv = ImageView(ctx).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
+        }
+        frame.addView(iv)
+        stylePlaceholder(ctx, iv, d)
+        val meta = TextView(ctx).apply {
+            textSize = 12.5f
+            maxLines = 1
+            setTextColor(onVar)
+            text = if (paused) getString(R.string.dl_chip_paused) else getString(R.string.dl_in_progress)
+        }
+        fun roundBtn(icon: Int, desc: Int, filled: Boolean, onClick: () -> Unit) = ImageButton(ctx).apply {
+            setImageResource(icon)
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(2) }
+            imageTintList = ColorStateList.valueOf(
+                if (filled) PanelUi.themedColor(ctx, R.attr.colorOnSurface) else onVar)
+            background = if (filled) GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(PanelUi.themedColor(ctx, R.attr.colorSurfaceVariant, 0x14000000))
+            } else PanelUi.ripple(ctx)
+            foreground = if (filled) PanelUi.ripple(ctx) else null
+            clipToOutline = true
+            contentDescription = getString(desc)
+            setOnClickListener { onClick() }
+        }
+        card.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(frame)
+            addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), 0, dp(6), 0)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                addView(TextView(ctx).apply {
+                    text = d.fileName
+                    textSize = 14.5f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                    setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurface))
+                })
+                addView(meta)
+            })
+            addView(roundBtn(if (paused) R.drawable.ic_player_play else R.drawable.ic_player_pause,
+                if (paused) R.string.dl_resume else R.string.dl_pause, true) {
+                if (paused) DownloadEngine.resume(d.id) else DownloadEngine.pause(d.id)
+                main.postDelayed({ if (isAdded) reload() }, 300)
+            })
+            addView(roundBtn(R.drawable.ic_close, R.string.cancel, false) { cancelEntry(d) })
+        })
+        val bar = Bar(ctx)
+        card.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)).apply {
+            topMargin = dp(10); marginEnd = dp(6)
+        })
+        val doneTv = TextView(ctx).apply { textSize = 12f; setTextColor(onVar) }
+        val etaTv = TextView(ctx).apply { textSize = 12f; setTextColor(onVar); gravity = Gravity.END }
+        card.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), dp(6), 0)
+            addView(doneTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(etaTv)
+        })
+        if (paused) bar.setProgress(progressFraction(d.id) ?: 0f, false) else bar.setProgress(null, false)
+        activeById[d.id] = ActiveRefs(d, bar, meta, doneTv, etaTv)
+        return card
+    }
+
+    private fun progressFraction(id: Long): Float? {
+        val l = DownloadEngine.progressOf(id) ?: return null
+        return if (l.total > 0) (l.downloaded.toFloat() / l.total).coerceIn(0f, 1f) else null
+    }
+
+    // ---------------- finished rows ----------------
+
     private fun buildRow(d: DownloadEntry): LinearLayout {
         val ctx = requireContext()
-        val running = d.status == 0
         val failed = d.status == 2
+        val isPicked = picked.contains(d.id)
 
-        // leading thumbnail: 60dp rounded 12dp frame with a typed placeholder,
-        // swapped for the real preview as soon as the async decode lands
-        val frame = PanelUi.thumbFrame(ctx, sizeDp = 60, radiusDp = 12)
+        val frame = PanelUi.thumbFrame(ctx, sizeDp = 46, radiusDp = 12)
         val iv = ImageView(ctx).apply {
             layoutParams = android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
@@ -647,136 +942,220 @@ class DownloadsPanelFragment : Fragment() {
         if (!isApk(d) && !isImage(d) && !isVideo(d) && !isAudio(d) && ext != null) {
             frame.addView(TextView(ctx).apply {
                 text = ext.uppercase()
-                textSize = 9f
+                textSize = 8.5f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(0xFFFFFFFF.toInt())
-                setPadding(dp(5), dp(1), dp(5), dp(1))
+                setPadding(dp(4), dp(1), dp(4), dp(1))
                 layoutParams = android.widget.FrameLayout.LayoutParams(
                     android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                     android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(4) }
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(6).toFloat()
-                    setColor(0xB3000000.toInt())
-                }
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(3) }
+                background = GradientDrawable().apply { cornerRadius = dp(5).toFloat(); setColor(0xB3000000.toInt()) }
             })
         }
-        if (!running) requestThumb(ctx, d, iv)
+        requestThumb(ctx, d, iv)
 
-        // text column: title + status chip, subtitle, live progress for running rows
-        val sub = TextView(ctx).apply {
-            textSize = 12f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(0, dp(2), 0, 0)
-            setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
-        }
-        sub.text = subtitleText(ctx, d, null)
-
-        val titleRow = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        titleRow.addView(TextView(ctx).apply {
-            text = d.fileName
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            textSize = 15f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurface))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        if (failed) {
-            titleRow.addView(statusChip(ctx, R.string.dl_chip_failed,
-                PanelUi.themedColor(ctx, R.attr.colorError, 0xFFD93025.toInt())))
-        }
-
+        val errorColor = PanelUi.themedColor(ctx, R.attr.colorError, 0xFFD93025.toInt())
         val textCol = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(6), 0)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        textCol.addView(titleRow)
-        textCol.addView(sub)
-
-        var bar: Bar? = null
-        var pct: TextView? = null
-        if (running) {
-            val b = Bar(ctx)
-            val p = TextView(ctx).apply {
-                textSize = 11.5f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(PanelUi.accent(ctx))
-            }
-            bar = b
-            pct = p
-            textCol.addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(7), dp(10), 0)
-                addView(b, LinearLayout.LayoutParams(0, dp(5), 1f))
-                addView(p, LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+            addView(TextView(ctx).apply {
+                text = d.fileName
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                textSize = 14.5f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurface))
             })
-            b.setProgress(null, false)      // sweep until real numbers arrive
+            addView(TextView(ctx).apply {
+                textSize = 12f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(2), 0, 0)
+                text = subtitleText(ctx, d, null)
+                setTextColor(if (failed) errorColor else PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
+            })
         }
 
-        val moreBtn = ImageButton(ctx).apply {
-            setImageResource(R.drawable.ic_more_vert)
-            background = PanelUi.ripple(ctx)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
-            imageTintList = ColorStateList.valueOf(
-                PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
-            contentDescription = getString(R.string.menu)
-            setOnClickListener { v -> entryMenu(d, v) }
-        }
-
-        val isMedia = isPlayableMedia(d)
-        val card = LinearLayout(ctx).apply {
+        val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(12), dp(6), dp(12))
+            setPadding(dp(10), dp(9), dp(4), dp(9))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            background = cardBg(ctx, running, failed)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                // the swipe wrapper paints red behind; an opaque row hides it until dragged
+                setColor(if (isPicked) blend(PanelUi.themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt()),
+                    PanelUi.accent(ctx), 0.16f) else PanelUi.themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt()))
+            }
             isClickable = true
             isFocusable = true
             clipToOutline = true
             foreground = PanelUi.ripple(ctx)
-            if (running) alpha = 0.92f
             setOnClickListener {
-                if (d.status == 1) {
-                    if (isMedia) playEntry(d) else openEntry(d)
-                } else {
-                    Toast.makeText(ctx, R.string.dl_open_failed, Toast.LENGTH_SHORT).show()
+                when {
+                    selecting -> togglePick(d)
+                    d.status == 1 -> if (isPlayableMedia(d)) playEntry(d) else openEntry(d)
+                    else -> Toast.makeText(ctx, R.string.dl_open_failed, Toast.LENGTH_SHORT).show()
                 }
             }
-            setOnLongClickListener { v -> entryMenu(d, v); true }
+            setOnLongClickListener {
+                if (!selecting) { picked.add(d.id); setSelecting(true) } else togglePick(d)
+                true
+            }
         }
-        card.addView(frame)
-        card.addView(textCol)
-        // v1.8.3 (user: «почему в загрузках ты не добавил функцию отмены? там
-        // её нету»). Quite right — the notification got one and this screen did
-        // not, so the only way to stop a transfer here was to delete the row
-        // and hope. Its own button, next to the menu, on running rows only.
-        if (running) {
-            card.addView(ImageButton(ctx).apply {
-                setImageResource(R.drawable.ic_close)
+        row.addView(frame)
+        row.addView(textCol)
+        when {
+            selecting -> row.addView(View(ctx).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (isPicked) setColor(PanelUi.accent(ctx))
+                    else setStroke(dp(2), PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
+                }
+            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(12) })
+            failed || d.status == 4 -> row.addView(TextView(ctx).apply {
+                text = getString(R.string.dl_retry)
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(PanelUi.accent(ctx))
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44))
                 background = PanelUi.ripple(ctx)
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-                layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
-                imageTintList = ColorStateList.valueOf(
-                    PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
-                contentDescription = getString(R.string.cancel)
                 setOnClickListener {
-                            cancelEntry(d)
+                    DownloadEngine.retry(d.id)
+                    main.postDelayed({ if (isAdded) reload() }, 400)
                 }
             })
+            else -> row.addView(ImageButton(ctx).apply {
+                setImageResource(R.drawable.ic_more_vert)
+                background = PanelUi.ripple(ctx)
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+                imageTintList = ColorStateList.valueOf(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
+                contentDescription = getString(R.string.menu)
+                setOnClickListener { v -> entryMenu(d, v) }
+            })
         }
-        card.addView(moreBtn)
-        rowsById[d.id] = RowRefs(d, bar, pct, sub)
-        return card
+        return row
+    }
+
+    // ---------------- selection ----------------
+
+    private fun togglePick(d: DownloadEntry) {
+        if (!picked.remove(d.id)) picked.add(d.id)
+        if (picked.isEmpty()) setSelecting(false) else { refreshSelBar(); rebuild() }
+    }
+
+    private fun setSelecting(on: Boolean) {
+        selecting = on
+        if (!on) picked.clear()
+        styleSelectBtn()
+        refreshSelBar()
+        list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(if (on) 96 else 28))
+        rebuild()
+    }
+
+    private fun styleSelectBtn() {
+        val ctx = context ?: return
+        val a = PanelUi.accent(ctx)
+        selectBtn.text = getString(if (selecting) R.string.dl_select_done else R.string.dl_select)
+        selectBtn.setTextColor(if (selecting) 0xFFFFFFFF.toInt() else PanelUi.themedColor(ctx, R.attr.colorOnSurface))
+        selectBtn.background = GradientDrawable().apply {
+            cornerRadius = dp(17).toFloat()
+            if (selecting) setColor(a) else setStroke(dp(1), PanelUi.themedColor(ctx, R.attr.colorOutline))
+        }
+    }
+
+    private fun selectionBar(ctx: Context): LinearLayout {
+        val onSurface = PanelUi.themedColor(ctx, R.attr.colorOnSurface)
+        fun action(label: Int, color: Int, onClick: () -> Unit) = TextView(ctx).apply {
+            setText(label)
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(color)
+            setPadding(dp(12), 0, dp(12), 0)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(44))
+            background = PanelUi.ripple(ctx)
+            setOnClickListener { onClick() }
+        }
+        selCount = TextView(ctx).apply {
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(onSurface)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(6), dp(6), dp(6))
+            elevation = dp(8).toFloat()
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(PanelUi.themedColor(ctx, R.attr.colorSurfaceVariant, 0xFFE8EAED.toInt()))
+            }
+            visibility = View.GONE
+            addView(selCount)
+            addView(action(R.string.dl_share, onSurface) { sharePicked() })
+            addView(action(R.string.delete, PanelUi.themedColor(ctx, R.attr.colorError, 0xFFD93025.toInt())) { confirmDeletePicked() })
+        }
+    }
+
+    private fun refreshSelBar() {
+        selBar.visibility = if (selecting) View.VISIBLE else View.GONE
+        selCount.text = getString(R.string.dl_selected_fmt, picked.size)
+    }
+
+    private fun pickedEntries(): List<DownloadEntry> = items.filter { picked.contains(it.id) }
+
+    private fun sharePicked() {
+        val ctx = context ?: return
+        val rows = pickedEntries().filter { it.status == 1 }
+        if (rows.isEmpty()) return
+        try {
+            val uris = ArrayList<Uri>(rows.map { fileUri(it) })
+            val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+                       else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            send.type = rows.map { it.mime }.distinct().singleOrNull()?.ifEmpty { null } ?: "*/*"
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(send, ctx.getString(R.string.dl_share)))
+        } catch (_: Exception) {}
+    }
+
+    private fun confirmDeletePicked() {
+        val ctx = context ?: return
+        val rows = pickedEntries()
+        if (rows.isEmpty()) return
+        ZDialogBuilder(ctx)
+            .setMessage(getString(R.string.dl_delete_selected_fmt, rows.size))
+            .setPositiveButton(R.string.delete) { _, _ ->
+                for (d in rows) deleteEntry(d, false)
+                Toast.makeText(ctx, R.string.dl_deleted, Toast.LENGTH_SHORT).show()
+                setSelecting(false)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun overflowMenu(anchor: View) {
+        val ctx = context ?: return
+        val menu = android.widget.PopupMenu(ctx, anchor, Gravity.END)
+        menu.menu.add(0, 1, 0, getString(R.string.dl_open_in_files))
+        menu.menu.add(0, 2, 0, getString(R.string.dl_clear_finished))
+        menu.menu.add(0, 3, 0, getString(R.string.dl_delete_all))
+        menu.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> openInFiles()
+                2 -> confirmClearFinished()
+                3 -> confirmDeleteAll()
+            }
+            true
+        }
+        menu.show()
     }
 
     /** Typed tile shown while the preview decodes (and whenever decoding is impossible). */
@@ -837,38 +1216,68 @@ class DownloadsPanelFragment : Fragment() {
         else -> R.drawable.ic_download
     }
 
-    /** In-place progress update for running rows (no rebuild → swipe gestures survive). */
+    /** In-place update of the transfer cards: bar, "X of Y", speed and time left. */
     private fun applyLive(live: Map<Long, Live>) {
         val ctx = context ?: return
-        for (refs in rowsById.values) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        for (refs in activeById.values) {
             val d = refs.entry
-            if (d.status != 0) continue
             val l = live[d.id]
+            val engine = DownloadEngine.progressOf(d.id)
+            val paused = d.status == 3 || engine?.paused == true
             if (l != null && l.total > 0) {
-                val fr = if (l.downloaded <= 0) 0f
-                else (l.downloaded.toFloat() / l.total.toFloat()).coerceIn(0f, 1f)
-                refs.bar?.setProgress(fr, true)
-                refs.pct?.text = "${(fr * 100).toInt()}%"
-            } else {
-                refs.bar?.setProgress(null, false)
-                refs.pct?.text = ""
+                val fr = if (l.downloaded <= 0) 0f else (l.downloaded.toFloat() / l.total).coerceIn(0f, 1f)
+                refs.bar.setProgress(fr, true)
+            } else if (!paused) refs.bar.setProgress(null, false)
+
+            // speed: smoothed bytes/second between ticks
+            var speed = 0.0
+            if (l != null && !paused) {
+                val prev = samples[d.id]
+                if (prev != null && now - prev.at >= 500) {
+                    val inst = (l.downloaded - prev.bytes).coerceAtLeast(0) * 1000.0 / (now - prev.at)
+                    speed = if (prev.speed > 0) prev.speed * 0.6 + inst * 0.4 else inst
+                    samples[d.id] = Sample(l.downloaded, now, speed)
+                } else if (prev == null) {
+                    samples[d.id] = Sample(l.downloaded, now, 0.0)
+                } else speed = prev.speed
             }
-            refs.sub.text = subtitleText(ctx, d, l)
+            refs.meta.text = when {
+                paused -> getString(R.string.dl_chip_paused)
+                engine?.waiting == true -> engine.reason.ifEmpty { getString(R.string.dl_in_progress) }
+                l != null && l.total > 0 && speed > 0 ->
+                    getString(R.string.dl_speed_fmt, Formatter.formatShortFileSize(ctx, speed.toLong())) +
+                        " · " + (l.downloaded * 100 / l.total).toInt().coerceIn(0, 100) + "%"
+                speed > 0 -> getString(R.string.dl_speed_fmt, Formatter.formatShortFileSize(ctx, speed.toLong()))
+                else -> getString(R.string.dl_in_progress)
+            }
+            refs.done.text = if (l != null && l.downloaded > 0) {
+                val down = Formatter.formatShortFileSize(ctx, l.downloaded)
+                if (l.total > 0) getString(R.string.dl_progress_of, down, Formatter.formatShortFileSize(ctx, l.total)) else down
+            } else ""
+            refs.eta.text = if (!paused && l != null && l.total > 0 && speed > 1) {
+                val left = ((l.total - l.downloaded).coerceAtLeast(0) / speed).toLong()
+                getString(R.string.dl_eta_fmt, android.text.format.DateUtils.formatElapsedTime(left))
+            } else ""
         }
     }
 
     private fun subtitleText(ctx: Context, d: DownloadEntry, live: Live?): String {
-        val date = DateFormat.getDateFormat(ctx).format(java.util.Date(d.addedAt))
+        // v1.9.23: the day is already the group's title — today and yesterday show the time
+        val at = java.util.Date(d.addedAt)
+        val date = if (Prefs.dlGroupDays && dayBucket(d.addedAt) <= 1) DateFormat.getTimeFormat(ctx).format(at)
+                   else DateFormat.getDateFormat(ctx).format(at)
         val host = Urls.domainOf(d.url)
         val parts = ArrayList<String>(3)
         when {
             d.status == 0 -> parts.add(runningSizeLabel(ctx, live))
-            d.status == 2 -> {}   // failed rows: the error chip carries the state, size unknown
+            d.status == 2 -> parts.add(getString(R.string.dl_chip_failed))
+            d.status == 4 -> parts.add(getString(R.string.dl_cancelled))
             d.size > 0 -> parts.add(Formatter.formatFileSize(ctx, d.size))
             else -> parts.add(getString(R.string.dl_unknown_size))
         }
-        parts.add(date)
         if (host.isNotBlank()) parts.add(host)
+        parts.add(date)
         return parts.joinToString(" · ")
     }
 
@@ -997,6 +1406,27 @@ class DownloadsPanelFragment : Fragment() {
     // chips, actions, dialogs
     // =====================================================================
 
+    private fun chipsRow(ctx: Context, done: List<DownloadEntry>): View {
+        chipViews.clear()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(14), 0, 0)
+        }
+        for (f in Filter.values()) {
+            val n = done.count { matches(it, f) }
+            if (f != Filter.ALL && n == 0 && f != filter) continue
+            val c = chip(ctx, f)
+            c.text = getString(f.label) + "  " + n
+            chipViews[f] = c
+            row.addView(c)
+        }
+        restyleChips()
+        return HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
     private fun chip(ctx: Context, f: Filter): TextView = TextView(ctx).apply {
         setText(f.label)
         textSize = 13f
@@ -1071,7 +1501,7 @@ class DownloadsPanelFragment : Fragment() {
 
     private fun confirmClearFinished() {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.dl_clear_finished)
             .setMessage(R.string.dl_clear_finished_confirm)
             .setPositiveButton(R.string.delete) { _, _ ->
@@ -1089,7 +1519,7 @@ class DownloadsPanelFragment : Fragment() {
     private fun confirmDeleteAll() {
         val ctx = context ?: return
         if (items.isEmpty()) return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.dl_delete_all)
             .setMessage(R.string.dl_delete_all_confirm)
             .setPositiveButton(R.string.delete) { _, _ ->
@@ -1113,7 +1543,7 @@ class DownloadsPanelFragment : Fragment() {
 
     private fun confirmDelete(d: DownloadEntry) {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.delete)
             .setMessage(R.string.dl_delete_confirm)
             .setPositiveButton(R.string.delete) { _, _ -> deleteEntry(d, true) }
@@ -1201,6 +1631,7 @@ class DownloadsPanelFragment : Fragment() {
 
     private fun entryMenu(d: DownloadEntry, anchor: View) {
         val ctx = context ?: return
+        if (Prefs.actionSheets) { entrySheet(ctx, d); return }
         // anchored to the dot-dot-dot button itself, right-aligned (v1.7.1 fix kept)
         val menu = android.widget.PopupMenu(ctx, anchor, Gravity.END)
         menu.menu.add(0, 1, 0, getString(R.string.dl_open))
@@ -1225,6 +1656,37 @@ class DownloadsPanelFragment : Fragment() {
             true
         }
         menu.show()
+    }
+
+    /** v1.9.23: the row's ⋮ / long-press as the shared [ActionSheet]. */
+    private fun entrySheet(ctx: Context, d: DownloadEntry) {
+        val s = com.zephyr.browser.ui.ActionSheet(ctx)
+        s.header(d.fileName, subtitleText(ctx, d, null)) { iv ->
+            stylePlaceholder(ctx, iv, d)
+            requestThumb(ctx, d, iv)
+        }
+        when (d.status) {
+            1 -> {
+                s.quick(R.drawable.ic_open_new, getString(R.string.as_open)) { openEntry(d) }
+                if (isPlayableMedia(d)) s.quick(R.drawable.ic_player_play, getString(R.string.dl_play)) { playEntry(d) }
+                s.quick(R.drawable.im_share, getString(R.string.ctx_q_share)) { shareEntry(d) }
+                s.quick(R.drawable.ic_folder_open, getString(R.string.as_open_folder)) { openInFiles() }
+            }
+            0, 3 -> {
+                val paused = d.status == 3 || DownloadEngine.progressOf(d.id)?.paused == true
+                if (paused) s.quick(R.drawable.ic_play, getString(R.string.dl_resume)) { DownloadEngine.resume(d.id); rebuild() }
+                else s.quick(R.drawable.ic_pause, getString(R.string.dl_pause)) { DownloadEngine.pause(d.id); rebuild() }
+                s.quick(R.drawable.ic_close, getString(R.string.dl_cancel)) { cancelEntry(d) }
+            }
+            else -> if (d.url.startsWith("http"))
+                s.quick(R.drawable.ic_replay, getString(R.string.dl_retry)) { DownloadEngine.retry(d.id) }
+        }
+        s.group()
+        if (d.url.startsWith("http")) s.item(R.drawable.im_copylink, getString(R.string.as_copy_source),
+            Urls.domainOf(d.url).ifEmpty { null }) { copyLink(d) }
+        s.group()
+        s.item(R.drawable.ic_delete, getString(R.string.delete), danger = true) { confirmDelete(d) }
+        s.show()
     }
 
     private fun playEntry(d: DownloadEntry) {
@@ -1346,24 +1808,19 @@ class DownloadsPanelFragment : Fragment() {
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(16).toFloat()
-            setColor(PanelUi.themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt()))
-            setStroke(dp(1).coerceAtLeast(1), when {
-                running -> (PanelUi.accent(ctx) and 0x00FFFFFF) or (0x99 shl 24)
-                failed -> (PanelUi.themedColor(ctx, R.attr.colorError, 0xFFD93025.toInt())
-                    and 0x00FFFFFF) or (0x99 shl 24)
-                else -> softOutline(ctx)
-            })
+            // v1.9.16: no outlines — state is a soft tint over the tonal card
+            val base = PanelUi.tonal(ctx)
+            val tint = when {
+                running -> PanelUi.accent(ctx)
+                failed -> PanelUi.themedColor(ctx, R.attr.colorError, 0xFFD93025.toInt())
+                else -> 0
+            }
+            setColor(if (tint == 0) base else androidx.core.graphics.ColorUtils.blendARGB(base, tint or (0xFF shl 24), 0.12f))
         }
 
     /** Theme outline at ~35% alpha — soft stroke that adapts to every theme. */
     private fun softOutline(ctx: Context): Int =
         (PanelUi.themedColor(ctx, R.attr.colorOutline, 0xFF9AA0A6.toInt()) and 0x00FFFFFF) or (0x59 shl 24)
-
-    /** List backdrop: background and surfaceVariant blended 50/50 (settings look). */
-    private fun backdrop(ctx: Context): Int = blend(
-        PanelUi.themedColor(ctx, android.R.attr.colorBackground, 0xFFFFFFFF.toInt()),
-        PanelUi.themedColor(ctx, R.attr.colorSurfaceVariant, 0xFFF1F3F4.toInt()),
-        0.5f)
 
     private fun blend(a: Int, b: Int, ratio: Float): Int {
         val ar = a shr 16 and 0xFF
@@ -1393,6 +1850,11 @@ class DownloadsPanelFragment : Fragment() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
     companion object {
+        private val DAY_TITLES = intArrayOf(R.string.dl_today, R.string.dl_yesterday, R.string.dl_this_week, R.string.dl_earlier)
+        private const val C_PHOTO = 0xFF2BC8A4.toInt()
+        private const val C_AUDIO = 0xFFF3A93B.toInt()
+        private const val C_APK = 0xFFF0789A.toInt()
+        private const val C_DOC = 0xFF5B9DFF.toInt()
         private val IMAGE_EXTS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "jfif")
         private val VIDEO_EXTS = setOf("mp4", "m4v", "webm", "mkv", "avi", "mov", "3gp", "3gpp", "mpg", "mpeg", "ts", "flv")
         private val AUDIO_EXTS = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav", "wma", "amr", "mid", "midi", "aiff")

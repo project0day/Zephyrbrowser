@@ -203,7 +203,7 @@
     <string name="menu_find">Найти на странице</string>
     <string name="menu_reader">Режим чтения</string>
     <string name="menu_translate">Перевести страницу</string>
-    <string name="menu_desktop">Сайт для ПК</string>
+    <string name="menu_desktop">Версия для ПК</string>
     <string name="menu_settings">Настройки</string>
     <string name="menu_adblock_shield">Блокировщик рекламы</string>
     <string name="menu_blocked_today">Заблокировано сегодня</string>
@@ -821,4 +821,5 @@
     <string name="think_high">Высокая</string>
     <string name="think_known">Модель «%1$s» почти наверняка поддерживает эту настройку.</string>
     <string name="think_unknown">Про «%1$s» заранее неизвестно. Если провайдер откажет, Zephyr один раз повторит запрос без этой настройки и больше не будет её отправлять этой модели.</string>
+    <string name="autofill_bio_subtitle">%1$s · %2$s</string>
 </resources>

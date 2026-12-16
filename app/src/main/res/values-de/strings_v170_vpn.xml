@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_hero_hint">Tippe auf die Schaltfläche, um das VPN zu verbinden</string>
+    <string name="vpn_hero_connecting">Sicherer Tunnel wird aufgebaut…</string>
+    <string name="vpn_cancelled">Verbindung abgebrochen</string>
+    <string name="vpn_pick_profile">Welches Profil soll sich verbinden?</string>
+    <string name="vpn_profiles_all">VPN-Profile</string>
+    <string name="vpn_row_sub">%1$s · %2$s · %3$s</string>
+    <string name="vpn_import_wg">WireGuard .conf</string>
+    <string name="vpn_wg_invalid">Ungültige WireGuard-Konfiguration: %s</string>
+    <string name="vpn_selected_fmt">Ausgewählt: %d</string>
+    <string name="vpn_select_all">Alle auswählen</string>
+    <string name="vpn_delete_selected">Ausgewählte löschen</string>
+    <string name="vpn_delete_selected_msg">Ausgewählte Profile löschen (%d)?</string>
+    <string name="vpn_deleted">Profile gelöscht</string>
+    <string name="set_dns">Integriertes DNS</string>
+    <string name="proxy_browser_section">Browser-Proxy</string>
+</resources>

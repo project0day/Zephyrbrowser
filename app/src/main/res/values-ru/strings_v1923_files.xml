@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_tab_overview">Обзор</string>
+    <string name="fo_search">Поиск по всей памяти</string>
+    <string name="fo_storage_title">Память телефона</string>
+    <string name="fo_storage_used_fmt">Занято %1$s из %2$s</string>
+    <string name="fo_storage_free_fmt">Свободно %1$s</string>
+    <string name="fo_categories">Категории</string>
+    <string name="fo_recent">Недавние</string>
+    <string name="fo_all">Все</string>
+    <string name="fo_count_fmt">%1$d · %2$s</string>
+    <string name="fo_trash_sub_fmt">Файлов: %1$d · хранятся 30 дней</string>
+    <string name="fo_sched">Планировщик загрузок</string>
+    <string name="fo_sched_sub">Только Wi‑Fi, ночное время</string>
+    <string name="fo_cat_downloads">Загрузки</string>
+    <string name="fo_cat_photos">Фото</string>
+    <string name="fo_cat_videos">Видео</string>
+    <string name="fo_cat_music">Музыка</string>
+    <string name="fo_cat_docs">Документы</string>
+    <string name="fo_cat_apk">APK</string>
+    <string name="set_files_overview">Вкладка «Обзор» в Файлах</string>
+    <string name="set_files_overview_sum">Память, категории и недавние файлы на первом экране</string>
+</resources>

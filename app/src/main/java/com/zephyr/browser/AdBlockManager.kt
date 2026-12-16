@@ -279,6 +279,10 @@ object AdBlockManager {
     }
 
     // ---------------- builtin conservative list ----------------
+    // v1.9.23 (user: x.com opened as a bare unstyled page): a site's own CDN or API
+    // never belongs here — abs.twimg.com serves all of X's scripts, graph.facebook.com
+    // is Facebook's API (and every "Log in with Facebook"), platform-lookaside.fbsbx.com
+    // its profile pictures. Trackers on their own hosts stay listed.
 
     private val BUILTIN_RULES = """
 ||doubleclick.net^
@@ -486,17 +490,14 @@ object AdBlockManager {
 ||crashlytics.com^
 ||cloudflareinsights.com^
 ||cloudflare.com/cdn-cgi/trace^
-||abs.twimg.com^
 ||analytics.twitter.com^
 ||ads.twitter.com^
 ||static.ads-twitter.com^
 ||ads.facebook.com^
 ||connect.facebook.net^
 ||facebook.net^
-||graph.facebook.com^
 ||pixel.facebook.com^
 ||an.facebook.com^
-||platform-lookaside.fbsbx.com^
 ||ads.instagram.com^
 ||business.instagram.com^
 ||ads.tiktok.com^

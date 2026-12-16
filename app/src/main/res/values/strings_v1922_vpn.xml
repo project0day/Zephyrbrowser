@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_section_protection">Protection</string>
+    <string name="vpn_scope_phone">Whole phone</string>
+    <string name="vpn_scope_browser">Browser only</string>
+    <string name="vpn_applied_reconnect">Reconnecting to apply the change</string>
+    <string name="vpn_no_profile_hint">Import a .conf profile to connect</string>
+    <string name="vpn_retry">Retry</string>
+    <string name="vpn_you">You</string>
+    <string name="vpn_map_toggle">Connection map</string>
+    <string name="vpn_map_toggle_sum">Shows the route on a world map. Places are looked up by IP via ipwho.is</string>
+    <string name="vpn_check_ip">Check IP and DNS leaks</string>
+    <string name="vpn_check_ip_sum">Opens ipleak.net in a new tab</string>
+    <string name="vpn_split_count_fmt">%1$d apps bypass the VPN</string>
+    <string name="proxy_apply_short">Apply</string>
+    <string name="vw_title_on">VPN on</string>
+    <string name="vw_title_off">VPN off</string>
+    <string name="vw_tap_to_connect">Tap to connect</string>
+    <string name="vw_tap_to_retry">Tap to try again</string>
+    <string name="vw_no_profile">No profile — tap to import</string>
+    <string name="vw_widget_label">Zephyr VPN</string>
+    <string name="vw_widget_desc">Turn the VPN on and off with one tap</string>
+</resources>

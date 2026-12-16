@@ -19,11 +19,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ScrollView
-import android.widget.Switch
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import com.zephyr.browser.db.AppDb
 import com.zephyr.browser.db.ScriptEntity
@@ -155,7 +155,7 @@ class ScriptsPanelFragment : Fragment() {
             { pickImport() },
             { addByUrlDialog() })
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val dialog = MaterialAlertDialogBuilder(ctx)
+        val dialog = ZDialogBuilder(ctx)
             .setTitle(R.string.scr_add)
             .setView(col)
             .setNegativeButton(R.string.cancel, null)
@@ -193,7 +193,7 @@ class ScriptsPanelFragment : Fragment() {
         val input = PanelUi.dialogField(ctx, getString(R.string.scr_add_url_hint), "https://").apply {
             setSingleLine(true)
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.scr_add_url)
             .setView(PanelUi.fieldWrap(input))
             .setPositiveButton(R.string.scr_add_url_load) { _, _ ->
@@ -306,7 +306,7 @@ class ScriptsPanelFragment : Fragment() {
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = dp(8) }
         })
-        box.addView(Switch(ctx).apply {
+        box.addView(MaterialSwitch(ctx).apply {
             isChecked = s.enabled
             // the row itself opens the editor, so the switch must handle its own taps
             isClickable = true
@@ -364,7 +364,7 @@ class ScriptsPanelFragment : Fragment() {
 
     private fun deleteScript(s: ScriptEntity) {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setMessage(R.string.scr_delete_confirm)
             .setPositiveButton(R.string.delete) { _, _ ->
                 val appCtx = ctx.applicationContext
@@ -452,7 +452,7 @@ class ScriptsPanelFragment : Fragment() {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(10) })
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(if (existing == null) R.string.scr_new else R.string.bm_edit)
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->

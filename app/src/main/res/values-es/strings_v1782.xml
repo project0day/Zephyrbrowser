@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wg_theme_pick">Color del widget</string>
+    <string name="wg_theme_dark">Oscuro</string>
+    <string name="wg_theme_light">Claro</string>
+    <string name="wg_theme_black">Negro</string>
+    <string name="wg_theme_blue">Azul</string>
+    <string name="wg_theme_violet">Violeta</string>
+    <string name="wg_theme_glass">Transparente</string>
+    <string name="wg_done">Hecho</string>
+</resources>

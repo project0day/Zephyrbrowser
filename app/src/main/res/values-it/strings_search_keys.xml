@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.88: extra words that should find a settings entry. The titles already
+     came from resources; these keywords did not, so searching Settings by
+     keyword only ever worked in Russian. -->
+<resources>
+    <string name="ss_k01">motore di ricerca avvio lingua home pagina iniziale</string>
+    <string name="ss_k02">tema colore scuro chiaro carattere accento</string>
+    <string name="ss_k03">schermata home sfondo feed recenti segnalibri</string>
+    <string name="ss_k04">menu pulsanti ordine riquadri</string>
+    <string name="ss_k05">ia assistente modello chiave api neurale</string>
+    <string name="ss_k06">strumenti accesso permessi interruttori</string>
+    <string name="ss_k07">memoria fatti ricorda</string>
+    <string name="ss_k08">voce microfono riconoscimento parlato dettatura</string>
+    <string name="ss_k09">area di lavoro cartella file progetti</string>
+    <string name="ss_k10">script javascript</string>
+    <string name="ss_k11">agente abbinamento connessione ponte</string>
+    <string name="ss_k12">sciame più modelli squadra</string>
+    <string name="ss_k13">privacy privato cookie javascript</string>
+    <string name="ss_k14">brucia cancella tutto fuoco panico</string>
+    <string name="ss_k15">sicurezza impronta password blocco</string>
+    <string name="ss_k16">annunci blocco filtri banner</string>
+    <string name="ss_k17">siti permessi fotocamera microfono posizione</string>
+    <string name="ss_k18">vpn proxy tunnel wireguard</string>
+    <string name="ss_k19">dns cifratura resolver</string>
+    <string name="ss_k20">cache dati dei siti archiviazione spazio</string>
+    <string name="ss_k21">cancella cronologia cookie elimina</string>
+    <string name="ss_k22">backup copia esporta importa</string>
+    <string name="ss_k23">segnalibri preferiti</string>
+    <string name="ss_k24">cronologia visite</string>
+    <string name="ss_k25">download scaricati</string>
+    <string name="ss_k26">password accessi</string>
+    <string name="ss_k27">carte pagamento pagamenti</string>
+    <string name="ss_k28">compilazione automatica modulo indirizzo nome</string>
+    <string name="ss_k29">script script utente</string>
+    <string name="ss_k30">attività promemoria sveglia calendario appuntamenti</string>
+    <string name="ss_k31">modelli documenti fattura preventivo</string>
+    <string name="ss_k32">progetti assistente file codice zip</string>
+    <string name="ss_k33">flussi di lavoro comandi automazione</string>
+    <string name="ss_k34">file gestore archiviazione</string>
+    <string name="ss_k35">offline pagine salvate</string>
+    <string name="ss_k36">libreria articoli lettura</string>
+    <string name="ss_k37">informazioni versione aggiornamento</string>
+</resources>

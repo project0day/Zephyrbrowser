@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.4: tabs back button, WARP removal cleanup, premium script catalog,
+     data:/blob: downloads, defensive clear-data. -->
+<resources>
+    <!-- Downloads (data:/blob: support) -->
+    <string name="dl_started">Download avviato…</string>
+
+    <!-- Script catalog (premium v2) -->
+    <string name="us_cat_install">Installa</string>
+    <string name="us_cat_installed">Installato</string>
+    <string name="us_cat_remove">Rimuovi</string>
+    <string name="us_cat_search">Cerca nel catalogo…</string>
+    <string name="us_cat_count_fmt">%d script</string>
+    <string name="us_cat_empty">Nessun risultato</string>
+    <string name="us_cat_updated">Fatto</string>
+    <string name="us_cat_dup">Questo script è già installato</string>
+</resources>

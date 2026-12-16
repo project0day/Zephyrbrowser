@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bg_gradient">Degradado</string>
+    <string name="bg_gradient_second">Segundo color</string>
+    <string name="bg_gradient_off">Sin definir — color liso</string>
+    <string name="bg_gradient_dir">Dirección</string>
+    <string name="bg_dir_down">De arriba abajo</string>
+    <string name="bg_dir_diag">En diagonal</string>
+    <string name="bg_dir_right">De izquierda a derecha</string>
+    <string name="bg_dir_diag_up">En diagonal hacia arriba</string>
+    <string name="bg_gradient_clear">Quitar degradado</string>
+</resources>

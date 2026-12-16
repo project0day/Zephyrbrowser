@@ -15,7 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import com.zephyr.browser.ai.AiWorkspace
 import com.zephyr.browser.ai.AiWriteReview
@@ -195,7 +195,7 @@ class WorkspacePanelFragment : Fragment() {
             isClickable = true
             foreground = PanelUi.ripple(ctx)
             setOnClickListener {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(R.string.ws_undo)
                     .setMessage(getString(R.string.ws_undo_msg_fmt, changes.size))
                     .setPositiveButton(R.string.ok) { _, _ ->
@@ -284,7 +284,7 @@ class WorkspacePanelFragment : Fragment() {
         actions.add(getString(R.string.ws_share) to { share(f) })
         actions.add(getString(R.string.ws_rename) to { rename(f) })
         actions.add(getString(R.string.delete) to { confirmDelete(f) })
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(f.name)
             .setItems(actions.map { it.first }.toTypedArray()) { _, w -> actions[w].second() }
             .show()
@@ -358,7 +358,7 @@ class WorkspacePanelFragment : Fragment() {
                 addView(HorizontalScrollView(ctx).apply { addView(body) })
             })
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setView(root)
             .setPositiveButton(R.string.ok, null)
             .show()
@@ -435,7 +435,7 @@ class WorkspacePanelFragment : Fragment() {
             setText(f.name)
             setSingleLine(true)
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.ws_rename)
             .setView(LinearLayout(ctx).apply {
                 setPadding(dp(22), dp(8), dp(22), dp(8))
@@ -455,7 +455,7 @@ class WorkspacePanelFragment : Fragment() {
 
     private fun confirmDelete(f: File) {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.delete)
             .setMessage(f.absolutePath)
             .setPositiveButton(R.string.delete) { _, _ ->

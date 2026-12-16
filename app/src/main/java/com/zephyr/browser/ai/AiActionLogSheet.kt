@@ -1,5 +1,7 @@
 package com.zephyr.browser.ai
 
+import com.zephyr.browser.ui.ZDialogBuilder
+
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -133,7 +135,7 @@ object AiActionLogSheet {
                 layoutParams = LinearLayout.LayoutParams(d(40), d(40)).apply { marginEnd = d(12) }
                 // v1.7.60: the log is persistent now — only this button empties it
                 setOnClickListener {
-                    com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                    ZDialogBuilder(ctx)
                         .setTitle(R.string.ai_actions)
                         .setMessage(R.string.log_clear_confirm)
                         .setPositiveButton(R.string.delete) { _, _ -> AiActionLog.clear(); dialog.dismiss() }

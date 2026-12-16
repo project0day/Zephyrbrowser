@@ -12,7 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import com.zephyr.browser.ai.AiBusiness
 
@@ -112,7 +112,7 @@ object SignaturePad {
             addView(pad)
         }
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.sig_title)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->

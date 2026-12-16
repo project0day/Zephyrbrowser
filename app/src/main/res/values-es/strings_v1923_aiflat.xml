@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_ai_flat">Respuestas sin burbujas</string>
+    <string name="set_ai_flat_sum">La respuesta es texto a todo el ancho; solo tus mensajes quedan en burbujas</string>
+    <string name="set_ai_typewriter">Escritura suave de la respuesta</string>
+    <string name="set_ai_typewriter_sum">La respuesta aparece poco a poco, a ritmo uniforme, sin saltos</string>
+</resources>

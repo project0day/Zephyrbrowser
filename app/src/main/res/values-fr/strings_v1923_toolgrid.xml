@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tools_columns">Outils par ligne</string>
+    <string name="set_tools_shape">Forme des icônes d\'outils</string>
+    <string name="tools_shape_round">Cercle</string>
+    <string name="tools_shape_square">Carré arrondi</string>
+    <string name="set_tools_plate">Fond des outils</string>
+    <string name="home_cards_big">Grands aperçus des sites</string>
+    <string name="home_cards_big_sum">Les cartes récentes et favoris montrent la page en grand</string>
+    <string name="set_incognito_wallpaper">Mon fond en mode privé</string>
+    <string name="set_incognito_wallpaper_sum">La photo d\'accueil reste dans les onglets privés</string>
+</resources>

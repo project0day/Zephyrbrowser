@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.7.54: tasks (calendar + reminders) -->
+    <string name="panel_tasks">Tareas</string>
+    <string name="menu_tasks">Tareas y recordatorios</string>
+    <string name="tk_add">Nueva tarea</string>
+    <string name="tk_edit">Editar tarea</string>
+    <string name="tk_title_hint">Qué hay que hacer</string>
+    <string name="tk_notes_hint">Detalles (opcional)</string>
+    <string name="tk_when">Cuándo</string>
+    <string name="tk_repeat">Repetir</string>
+    <string name="tk_alarm">Alarma sonora</string>
+    <string name="tk_alarm_sub">Sonido y vibración. Desactívalo para recibir una notificación silenciosa.</string>
+    <string name="tk_quiet">silenciosa</string>
+    <string name="tk_need_title">Indica de qué quieres que te recuerde</string>
+    <string name="tk_done">Hecho</string>
+    <string name="tk_snooze">En 10 min</string>
+
+    <string name="tk_rep_once">Una vez</string>
+    <string name="tk_rep_daily">Cada día</string>
+    <string name="tk_rep_weekdays">Días laborables</string>
+    <string name="tk_rep_weekly">Cada semana</string>
+    <string name="tk_rep_monthly">Cada mes</string>
+
+    <string name="tk_today">Hoy</string>
+    <string name="tk_tomorrow">Mañana</string>
+    <string name="tk_yesterday">Ayer</string>
+
+    <string name="tk_upcoming">Próximas</string>
+    <string name="tk_mode_all">Todas</string>
+    <string name="tk_mode_day">Por día</string>
+    <string name="tk_empty_day">Nada para este día</string>
+    <string name="tk_empty_all">Nada pendiente</string>
+
+    <string name="tk_channel_alarm">Recordatorios de tareas</string>
+    <string name="tk_channel_alarm_sub">Recordatorios con sonido</string>
+    <string name="tk_channel_quiet">Recordatorios silenciosos</string>
+    <string name="tk_channel_quiet_sub">Recordatorios sin sonido</string>
+
+    <string name="tk_notif_warn">Las notificaciones de Zephyr están desactivadas: los recordatorios no llegarán. Toca para activarlas.</string>
+    <string name="tk_notif_title">Activar notificaciones</string>
+    <string name="tk_notif_msg">La tarea se ha guardado, pero las notificaciones de Zephyr están desactivadas: el recordatorio no aparecerá. ¿Abrir los ajustes de notificaciones?</string>
+    <string name="tk_exact_warn">El sistema bloquea las alarmas exactas: los recordatorios pueden llegar con retraso. Toca para permitirlo.</string>
+    <string name="tk_exact_title">Permitir horario exacto</string>
+    <string name="tk_exact_msg">Android no permite que una app despierte el teléfono en un minuto exacto hasta que esto se active a mano. Ahora mismo un recordatorio puede llegar con hasta cinco minutos de retraso. ¿Abrir el ajuste?</string>
+
+    <!-- v1.7.54: assistant workspace -->
+    <string name="ai_tools_write">Crear archivos y código</string>
+    <string name="ai_tools_write_sub">El asistente puede escribir scripts y notas, crear carpetas y empaquetar un proyecto en un zip, dentro de su propio espacio de trabajo</string>
+    <string name="ai_write_anywhere">Escribir fuera del espacio de trabajo</string>
+    <string name="ai_write_anywhere_sub">Permite escribir archivos en cualquier lugar del teléfono. Cada uno de esos archivos se confirma por separado.</string>
+    <string name="ai_write_anywhere_warn">El asistente podrá sobrescribir cualquiera de tus archivos, no solo los suyos. Siempre preguntará antes, pero una ruta equivocada cuesta más. Actívalo solo si sabes por qué.</string>
+    <string name="ai_tools_tasks">Tareas y recordatorios</string>
+    <string name="ai_tools_tasks_sub">El asistente puede crear recordatorios, enumerar tus tareas y cerrarlas</string>
+    <string name="ai_workspace">Espacio de trabajo del asistente</string>
+    <string name="ai_workspace_note">Todo lo que crea el asistente vive aquí. Los scripts se guardan como texto: Android no ejecuta código que haya escrito una app.</string>
+
+    <string name="ai_act_write">El asistente quiere crear un archivo</string>
+    <string name="ai_act_overwrite">El asistente quiere SOBRESCRIBIR un archivo</string>
+    <string name="ai_act_append">El asistente quiere añadir contenido a un archivo</string>
+    <string name="ai_act_delete">El asistente quiere eliminar algo</string>
+    <string name="ai_act_del_task">El asistente quiere eliminar una tarea</string>
+    <string name="tk_span_fmt">%1$d meses</string>
+    <string name="rv_new">archivo nuevo</string>
+    <string name="rv_overwrite">sobrescribir</string>
+    <string name="rv_append">añadir al final</string>
+    <string name="rv_apply">Aplicar</string>
+    <string name="rv_reject">Rechazar</string>
+    <string name="rv_apply_all">Aplicar todo</string>
+    <string name="rv_reject_all">Rechazar todo</string>
+
+    <!-- v1.7.55: burn button configuration -->
+    <string name="burn_go">Quemar</string>
+    <string name="burn_confirm_fmt">Se borrará: %1$s.\n\nNo se puede deshacer.</string>
+    <string name="burn_settings">Configurar el botón de quemado</string>
+    <string name="burn_pick_title">Qué borra el botón</string>
+    <string name="burn_pick_hint">Todo lo marcado se borra a la vez y para siempre. Los elementos con ⚠ eliminan cosas que guardaste tú.</string>
+    <string name="burn_pick_all">Marcar todo</string>
+    <string name="burn_none">nada seleccionado</string>
+    <string name="burn_everything">absolutamente todo</string>
+    <string name="burn_more_fmt">… y %1$d más</string>
+    <string name="burn_ask">Preguntar antes de quemar</string>
+    <string name="burn_ask_sub">Desactívalo para tener un botón de pánico instantáneo: actuará de inmediato, sin preguntar</string>
+    <string name="burn_t_tabs">Pestañas</string>
+    <string name="burn_t_cookies">Cookies</string>
+    <string name="burn_t_storage">Almacenamiento de sitios</string>
+    <string name="burn_t_cache">Caché</string>
+    <string name="burn_t_history">Historial</string>
+    <string name="burn_t_sitedata">Datos de sitios</string>
+    <string name="burn_t_formdata">Datos de formularios</string>
+    <string name="burn_t_downloads">Lista de descargas</string>
+    <string name="burn_t_offline">Páginas sin conexión</string>
+    <string name="burn_t_reader">Biblioteca de lectura</string>
+    <string name="burn_t_trash">Papelera</string>
+    <string name="burn_t_bookmarks">Marcadores</string>
+    <string name="burn_t_autofill">Autocompletado</string>
+    <string name="burn_t_passwords">Contraseñas</string>
+    <string name="burn_t_payments">Tarjetas de pago</string>
+    <string name="burn_t_tasks">Tareas y recordatorios</string>
+
+    <!-- v1.7.55: voice input without Google -->
+    <string name="voice_listening">Escuchando…</string>
+    <string name="voice_stop">Listo</string>
+    <string name="voice_sending">Transcribiendo…</string>
+    <string name="voice_rec_fail">No se ha podido iniciar el micrófono</string>
+    <string name="voice_too_short">Demasiado corto: no se ha grabado nada</string>
+    <string name="voice_empty">No se ha reconocido nada</string>
+    <string name="voice_fail_fmt">La transcripción ha fallado: %1$s</string>
+    <string name="voice_setup_msg">Este teléfono no tiene reconocimiento de voz del sistema, que viene de la app de Google y no está instalada.\n\nZephyr puede funcionar sin él: graba el audio y lo envía a tu propio proveedor de IA para transcribirlo. Para Groq y OpenAI no hay que configurar nada: basta con un perfil activo con clave. Para cualquier otro, ajusta la dirección y el modelo en los ajustes de IA.\n\n¿Abrir los ajustes?</string>
+    <string name="voice_stt">Entrada de voz (reconocimiento de voz)</string>
+    <string name="voice_stt_endpoint">Endpoint de transcripción</string>
+    <string name="voice_stt_model">Modelo de transcripción</string>
+    <string name="voice_stt_key">Clave de transcripción</string>
+    <string name="voice_stt_auto">Se toma del perfil activo</string>
+    <string name="voice_stt_note">Cuando no hay reconocedor del sistema, la grabación va aquí. Déjalo en blanco para reutilizar el perfil de IA activo (funciona con Groq y OpenAI).</string>
+
+    <!-- v1.7.57: assistant memory -->
+    <string name="mem_title">Memoria del asistente</string>
+    <string name="mem_on">Recordar entre chats</string>
+    <string name="mem_on_sub">El asistente conserva datos duraderos sobre ti y los tiene en cuenta cada vez</string>
+    <string name="mem_view">Qué se recuerda</string>
+    <string name="mem_count_fmt">Datos: %1$d</string>
+    <string name="mem_empty">Aún no se recuerda nada</string>
+    <string name="mem_edit">Editar dato</string>
+    <string name="mem_add">Añadir</string>
+    <string name="mem_clear">Borrar</string>
+    <string name="mem_hint">Por ejemplo: escribo Kotlin, mi teléfono usa microG</string>
+    <string name="mem_note">Estos datos se adjuntan a cada solicitud, así que mantenlos breves. El asistente los guarda por sí solo, pero puedes corregir o eliminar cualquiera de ellos.</string>
+
+    <!-- v1.7.57: remind me about this link later -->
+    <string name="ctx_remind">Recordármelo más tarde</string>
+    <string name="rl_1h">En una hora</string>
+    <string name="rl_evening">Esta noche</string>
+    <string name="rl_tomorrow">Mañana por la mañana</string>
+    <string name="rl_week">En una semana</string>
+    <string name="rl_saved_fmt">Recordatorio establecido: %1$s</string>
+    <string name="rl_failed">No se ha podido establecer el recordatorio</string>
+    <string name="tk_open_link">Abrir la página</string>
+    <string name="tk_attach_page">Adjuntar la página abierta</string>
+    <string name="tk_export_ics">Exportar al calendario (.ics)</string>
+    <string name="tk_export_done_fmt">Guardado: %1$s</string>
+    <string name="tk_export_empty">Nada que exportar</string>
+
+    <!-- v1.7.57: assistant workspace -->
+    <string name="panel_workspace">Proyectos del asistente</string>
+    <string name="ws_empty">Aún no hay nada aquí. Pide al asistente que cree un archivo o un proyecto.</string>
+    <string name="ws_items_fmt">Elementos: %1$d</string>
+    <string name="ws_view">Abrir</string>
+    <string name="ws_zip">Empaquetar en zip</string>
+    <string name="ws_share">Compartir</string>
+    <string name="ws_rename">Cambiar de nombre</string>
+    <string name="ws_zipped_fmt">Archivo %1$s listo, %2$d archivos dentro</string>
+    <string name="ws_share_dir">Una carpeta solo se puede enviar como archivo comprimido: empaquétala primero en un zip</string>
+    <string name="ws_share_fail">No se ha podido compartir el archivo</string>
+    <string name="ws_too_big">El archivo es demasiado grande para verlo</string>
+    <string name="ws_binary">Este no es un archivo de texto</string>
+    <string name="ws_last_fmt">Última respuesta: %1$d archivos</string>
+    <string name="ws_undo">Deshacer</string>
+    <string name="ws_undo_msg_fmt">¿Restaurar %1$d archivos tal como estaban antes de la última respuesta del asistente?</string>
+    <string name="ws_undo_done_fmt">Archivos restaurados: %1$d</string>
+
+    <!-- v1.7.57: scheduled agent jobs -->
+    <string name="job_channel">Tareas del asistente</string>
+    <string name="job_channel_sub">Respuestas de las tareas ejecutadas según un horario</string>
+    <string name="job_chat_fmt">Tarea: %1$s</string>
+    <string name="job_no_model">No hay ningún modelo activo: la tarea no se ha ejecutado</string>
+    <string name="job_timeout">El modelo no respondió a tiempo</string>
+    <string name="job_empty">El modelo devolvió una respuesta vacía</string>
+    <string name="tk_kind">Tipo</string>
+    <string name="tk_kind_task">Recordatorio</string>
+    <string name="tk_kind_job">Tarea para el asistente</string>
+    <string name="tk_prompt">Qué pedirle al asistente</string>
+    <string name="tk_prompt_hint">Por ejemplo: recoge los titulares del día y elige los tres más importantes</string>
+    <string name="tk_job_note">Se ejecuta según un horario: el asistente realiza la solicitud por sí solo y envía la respuesta como notificación. Las herramientas de página no están disponibles entonces; el navegador puede estar cerrado.</string>
+    <string name="tk_job_badge">tarea</string>
+
+    <!-- v1.7.58: proper autofill fields -->
+    <string name="af_f_name">Nombre completo</string>
+    <string name="af_f_first">Nombre</string>
+    <string name="af_f_last">Apellidos</string>
+    <string name="af_f_email">Correo electrónico</string>
+    <string name="af_f_phone">Teléfono</string>
+    <string name="af_f_address">Dirección</string>
+    <string name="af_f_address2">Dirección, línea 2</string>
+    <string name="af_f_city">Ciudad</string>
+    <string name="af_f_postal">Código postal</string>
+    <string name="af_f_state">Provincia / región</string>
+    <string name="af_f_country">País</string>
+    <string name="af_f_company">Empresa</string>
+    <string name="af_f_birthday">Fecha de nacimiento</string>
+    <string name="af_f_username">Nombre de usuario</string>
+    <string name="af_f_website">Sitio web</string>
+    <string name="af_f_extra">Campos personalizados</string>
+    <string name="af_extra_hint">Uno por línea, con el formato clave=valor. Para cualquier cosa no incluida arriba.</string>
+
+    <!-- v1.7.60: assistant-written scripts and undo -->
+    <string name="ai_tools_scripts">Crear scripts</string>
+    <string name="ai_tools_scripts_sub">El asistente puede ejecutar JavaScript en una página y crear scripts de usuario permanentes</string>
+    <string name="ai_act_script">El asistente quiere crear un script permanente</string>
+    <string name="ai_act_script_del">El asistente quiere eliminar un script</string>
+    <string name="log_undo">Deshacer</string>
+    <string name="log_undone">deshecho</string>
+    <string name="log_clear_confirm">¿Borrar el registro de acciones del asistente? Con él se pierde la posibilidad de deshacer esas acciones.</string>
+
+    <!-- v1.7.61: scripts go through the same review window -->
+    <string name="rv_script_new">script nuevo</string>
+    <string name="rv_script_del">eliminación de un script</string>
+    <string name="rv_script_on">Se ejecutará en: %1$s</string>
+
+    <!-- v1.7.61: PDF -->
+    <string name="ai_act_pdf_fill">El asistente quiere rellenar un PDF</string>
+    <string name="ai_act_pdf_stamp">El asistente quiere estampar texto en un PDF</string>
+
+    <!-- v1.7.61: scenarios -->
+    <string name="panel_workflows">Escenarios</string>
+    <string name="wf_hint">Un escenario es un comando guardado. Al tocar uno, se ejecuta: el asistente recibe tu instrucción y decide por sí solo qué herramientas usar.</string>
+    <string name="wf_add">Nuevo escenario</string>
+    <string name="wf_edit">Editar escenario</string>
+    <string name="wf_empty">Aún no hay escenarios. Crea uno o dile al asistente: «crea un comando que…»</string>
+    <string name="wf_run">Ejecutar</string>
+    <string name="wf_schedule">Programar</string>
+    <string name="wf_name_hint">Nombre corto, p. ej. «facturas»</string>
+    <string name="wf_prompt_hint">Qué debe ocurrir al ejecutarse</string>
+    <string name="wf_prompt_note">Escríbelo como una solicitud normal al asistente: qué hacer, con qué archivos o sitios y cómo presentar el resultado.</string>
+    <string name="wf_need_both">Hace falta tanto un nombre como una instrucción</string>
+    <string name="wf_no_browser">Abre el navegador para ejecutar un escenario</string>
+    <string name="wf_review_sub">Guardado como uno de tus comandos</string>
+    <string name="wf_new">escenario nuevo</string>
+    <string name="wf_replace">reemplazo de un escenario</string>
+
+    <string name="ai_act_office_fill">El asistente quiere rellenar un documento</string>
+
+    <!-- v1.7.68: CV style picker -->
+    <string name="cv_pick_title">¿Qué aspecto debe tener el currículum?</string>
+    <string name="cv_pick_sub">Elige un diseño y un color, o deja que decida el asistente.</string>
+    <string name="cv_pick_color">Color de acento</string>
+    <string name="cv_pick_auto">Que lo decida él</string>
+    <string name="cv_pick_go">Listo</string>
+    <string name="cv_review_sub">Currículum · plantilla %1$s, %2$s</string>
+    <string name="rv_count_fmt">Archivo %1$d en esta respuesta</string>
+
+    <!-- v1.7.68: the assistant keeps working in the background -->
+    <string name="ai_work_channel">Asistente trabajando</string>
+    <string name="ai_work_channel_sub">Se muestra mientras el asistente atiende una solicitud</string>
+    <string name="ai_work_title">El asistente está trabajando</string>
+    <string name="ai_work_text">Puedes minimizar el navegador: la respuesta llegará</string>
+
+    <string name="cache_top_fmt">Mostrando los %1$d sitios que más datos consumen de %2$d</string>
+
+    <string name="cv_pick_custom">Color personalizado</string>
+    <string name="cv_pick_bad_color">Necesita un código como #1F4E79</string>
+
+    <!-- v1.7.70: document templates and mini-apps -->
+    <string name="panel_templates">Plantillas</string>
+    <string name="tpl_hint">Una plantilla es un documento que envías una y otra vez: un presupuesto, una factura, un contrato. El asistente la escribe una vez; después la rellena a partir de una sola frase.</string>
+    <string name="tpl_empty">Aún no hay plantillas</string>
+    <string name="tpl_empty_how">Dile al asistente: «hazme una plantilla de presupuesto, esto es lo que debe contener» y aparecerá aquí.</string>
+    <string name="tpl_kind_doc">documento</string>
+    <string name="tpl_kind_app">miniapp</string>
+    <string name="tpl_use">Rellenar</string>
+    <string name="tpl_run_prompt">Rellena la plantilla «%1$s».</string>
+    <string name="tpl_review_sub">Plantilla · carpeta %1$s</string>
+    <string name="tpl_doc_sub">Documento a partir de la plantilla «%1$s»</string>
+    <string name="tpl_new">plantilla nueva</string>
+    <string name="tpl_replace">reemplazo de una plantilla</string>
+    <string name="biz_title">Mis datos de negocio</string>
+    <string name="biz_sub">Se rellenan automáticamente en los documentos: no se te volverán a pedir.</string>
+    <string name="biz_empty">Sin rellenar: toca para indicarlos una vez</string>
+    <string name="biz_next_fmt">Números siguientes: presupuesto %1$s, factura %2$s</string>
+
+    <string name="set_search_hint">¿Qué buscas? Por ejemplo: alarma</string>
+    <string name="set_search_start">Empieza a escribir: encontrarás cualquier ajuste</string>
+    <string name="set_search_none">No se ha encontrado nada</string>
+
+    <string name="biz_saved">Datos guardados</string>
+
+    <!-- v1.7.73: visual templates, groups, signature, import -->
+    <string name="tpl_ask_title">Documento a partir de la plantilla «%1$s»</string>
+    <string name="tpl_ask_sub">Escríbelo con tus propias palabras, tal como te lo contó el cliente; el asistente lo asignará a los campos.</string>
+    <string name="tpl_ask_hint">p. ej., cliente: Ejemplo S.L., sustituir dos puertas, 600 euros, dos semanas</string>
+    <string name="tpl_ask_sign">Añadir mi firma</string>
+    <string name="tpl_ask_go">Preparar</string>
+    <string name="tpl_rename">Cambiar de nombre</string>
+    <string name="tpl_move">Mover a grupo</string>
+    <string name="tpl_refresh">Actualizar miniatura</string>
+    <string name="tpl_group_new">Nuevo grupo…</string>
+    <string name="tpl_group_hint">Nombre del grupo</string>
+    <string name="tpl_group_title">Grupo «%1$s»</string>
+    <string name="tpl_group_emoji">Icono</string>
+    <string name="tpl_group_color">Color</string>
+    <string name="tpl_import">Importar mi propia plantilla</string>
+    <string name="tpl_import_sub">HTML, Word (.docx) o PDF: tu formulario se queda exactamente como está</string>
+    <string name="tpl_import_name">Nombre de la plantilla</string>
+    <string name="tpl_import_done">Plantilla «%1$s» importada</string>
+    <string name="tpl_import_bad">Formato no compatible: se necesita .html, .docx o .pdf</string>
+    <string name="tpl_import_fail">No se ha podido importar el archivo</string>
+    <string name="tpl_import_hint_docx">En tu plantilla de Word, pon marcadores como {{client_name}} donde cambie el texto.</string>
+    <string name="sig_title">Mi firma</string>
+    <string name="sig_hint">Firma con el dedo: se guardará y se insertará en los documentos.</string>
+    <string name="sig_present">firma guardada</string>
+    <string name="sig_absent">sin configurar</string>
+    <string name="sig_draw">Firmar</string>
+    <string name="sig_clear">Eliminar firma</string>
+
+    <string name="ws_no_app">Ninguna app de este teléfono abre ese archivo</string>
+
+    <string name="pdfv_more">… y %1$d páginas más: abre el propio archivo</string>
+    <string name="pdfv_fail">No se ha podido abrir el PDF</string>
+
+    <!-- v1.7.76: the camera as an input to the assistant -->
+    <string name="cam_title">Foto para el asistente</string>
+    <string name="cam_shoot">Hacer foto</string>
+    <string name="cam_failed">No se ha podido hacer la foto</string>
+    <string name="ai_attach_camera">Cámara</string>
+    <string name="cam_kept_fmt">Fotos: %1$d</string>
+</resources>

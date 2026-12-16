@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.85: names of the assistant's tools, as shown in "What the assistant
+     did". These were Russian string literals in a Kotlin map, so the log read
+     in Russian whatever language the app was set to. -->
+<resources>
+    <string name="act_web_search">Im Internet gesucht</string>
+    <string name="act_open_page">Eine Seite gelesen</string>
+    <string name="act_page_text">Die offene Seite gelesen</string>
+    <string name="act_page_extract">Daten von der Seite gesammelt</string>
+    <string name="act_page_click">Auf der Seite getippt</string>
+    <string name="act_page_fill">Ein Feld ausgefüllt</string>
+    <string name="act_page_scroll">Gescrollt</string>
+    <string name="act_page_forms">Ein Formular geprüft</string>
+    <string name="act_page_screenshot">Seite erfasst</string>
+    <string name="act_remember_fact">Eine Tatsache gemerkt</string>
+    <string name="act_list_memory">Gedächtnis durchgesehen</string>
+    <string name="act_forget_fact">Eine Tatsache vergessen</string>
+    <string name="act_open_tab">Einen Tab geöffnet</string>
+    <string name="act_browser_search">Im Browser gesucht</string>
+    <string name="act_list_tabs">Tabs aufgelistet</string>
+    <string name="act_close_tab">Einen Tab geschlossen</string>
+    <string name="act_search_history">Verlauf durchsucht</string>
+    <string name="act_search_bookmarks">Lesezeichen durchsucht</string>
+    <string name="act_add_bookmark">Lesezeichen hinzugefügt</string>
+    <string name="act_list_downloads">Downloads aufgelistet</string>
+    <string name="act_find_file">Nach einer Datei gesucht</string>
+    <string name="act_read_file">Eine Datei gelesen</string>
+    <string name="act_list_ai_models">Modelle angesehen</string>
+    <string name="act_add_ai_model">Ein Modell hinzugefügt</string>
+    <string name="act_use_ai_model">Modell gewechselt</string>
+    <string name="act_write_file">Eine Datei geschrieben</string>
+    <string name="act_make_dir">Einen Ordner erstellt</string>
+    <string name="act_list_dir">In einem Ordner nachgesehen</string>
+    <string name="act_delete_path">Eine Datei gelöscht</string>
+    <string name="act_zip_project">Ein Archiv gepackt</string>
+    <string name="act_copy_path">Kopiert</string>
+    <string name="act_move_path">Verschoben</string>
+    <string name="act_add_reminder">Neue Erinnerung</string>
+    <string name="act_list_reminders">Die Aufgabenliste angesehen</string>
+    <string name="act_complete_reminder">Aufgabe als erledigt markiert</string>
+    <string name="act_delete_reminder">Eine Aufgabe gelöscht</string>
+    <string name="act_run_js">Ein Skript auf der Seite ausgeführt</string>
+    <string name="act_add_userscript">Neues Benutzerskript</string>
+    <string name="act_list_userscripts">Skripte aufgelistet</string>
+    <string name="act_toggle_userscript">Ein Skript ein- oder ausgeschaltet</string>
+    <string name="act_delete_userscript">Ein Skript gelöscht</string>
+    <string name="act_pdf_read">Ein PDF gelesen</string>
+    <string name="act_pdf_fields">PDF-Formularfelder</string>
+    <string name="act_pdf_fill">Ein PDF ausgefüllt</string>
+    <string name="act_pdf_stamp">Ein PDF signiert</string>
+    <string name="act_save_workflow">Neuer Workflow</string>
+    <string name="act_list_workflows">Workflows aufgelistet</string>
+    <string name="act_delete_workflow">Einen Workflow gelöscht</string>
+    <string name="act_find_everything">Überall gesucht</string>
+    <string name="act_office_read">Ein Dokument gelesen</string>
+    <string name="act_office_fill">Ein Dokument ausgefüllt</string>
+    <string name="act_office_create">Ein Dokument erstellt</string>
+    <string name="act_make_document">Lebenslauf oder Dokument</string>
+    <string name="act_pdf_layout">Seitenlayout</string>
+    <string name="act_pdf_view">Eine PDF-Seite angesehen</string>
+    <string name="act_pdf_autofill">Ein Formular ausgefüllt</string>
+    <string name="act_pdf_form_scan">Nach Formularfeldern gesucht</string>
+    <string name="act_cv_template">Lebenslauf-Vorlage</string>
+    <string name="act_tailor_cv">Lebenslauf angepasst</string>
+    <string name="act_render_html">Ein Dokument layoutet</string>
+    <string name="act_make_cv">Lebenslauf zusammengestellt</string>
+    <string name="act_save_template">Neue Vorlage</string>
+    <string name="act_list_templates">Vorlagen aufgelistet</string>
+    <string name="act_use_template">Dokument aus einer Vorlage</string>
+    <string name="act_delete_template">Eine Vorlage gelöscht</string>
+    <string name="act_business_profile">Meine Firmendaten</string>
+</resources>

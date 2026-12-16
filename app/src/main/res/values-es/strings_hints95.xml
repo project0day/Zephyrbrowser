@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v1.7.95 (F-016): teaching cards for the four screens whose purpose is least
+  obvious from their name. Dismissible, so they cost one read.
+
+  Written for someone who has just opened the screen and does not yet know what
+  it is for — which is exactly the person a title cannot help.
+-->
+<resources>
+    <string name="tpl_hint_title">Qué es una plantilla</string>
+    <string name="tpl_hint_body">Un documento que creas una y otra vez: un presupuesto, una factura, una carta. Guárdala una vez con espacios en blanco donde van los detalles y el asistente los rellenará con lo que le digas, con tus palabras. Tus propios archivos .docx, .pdf o .html también se pueden importar como plantillas.</string>
+
+    <string name="ws_hint_title">Archivos creados por el asistente</string>
+    <string name="ws_hint_body">Todo lo que el asistente crea para ti aparece aquí: código, documentos, archivos comprimidos. Puedes abrirlo, compartirlo o pedir cambios y editará el mismo archivo. Nada de aquí se envía a ninguna parte: es una carpeta en este teléfono.</string>
+
+    <string name="wf_hint_title">Qué es un flujo de trabajo</string>
+    <string name="wf_hint_body">Una secuencia que repites, guardada con un nombre. En vez de explicar los mismos cinco pasos cada lunes, los guardas una vez como «informe semanal» y lo pides por ese nombre. Un flujo de trabajo también se puede programar para que se ejecute solo.</string>
+
+    <string name="tk_hint_title">Tareas y reuniones</string>
+    <string name="tk_hint_body">Estos recordatorios pertenecen al navegador, no a la app de reloj del teléfono, así que viajan con tu copia de seguridad. Cada uno puede sonar como una alarma o llegar en silencio, repetirse y abrir la página a la que se refiere. El asistente puede añadirlos por ti: dile cuándo y lo hará.</string>
+</resources>

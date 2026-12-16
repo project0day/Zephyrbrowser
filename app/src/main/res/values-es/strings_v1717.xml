@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.17: photo viewer, video player upgrades, floating player, home variant toast. -->
+<resources>
+    <string name="home_variant_applied">Página de inicio aplicada</string>
+
+    <string name="pv_photo">Foto</string>
+    <string name="pv_info">Detalles</string>
+    <string name="pv_dimens">Dimensiones: %1$d × %2$d</string>
+    <string name="pv_filesize">Tamaño: %1$s</string>
+    <string name="pv_path">Ruta: %1$s</string>
+    <string name="pv_date">Modificado: %1$s</string>
+    <string name="pv_delete_q">¿Eliminar esta foto?</string>
+    <string name="pv_deleted">Eliminado</string>
+    <string name="pv_load_error">No se ha podido abrir la foto</string>
+
+    <string name="pl_speed">Velocidad</string>
+    <string name="pl_aspect">Relación de aspecto</string>
+    <string name="pl_aspect_fit">Ajustar a la pantalla</string>
+    <string name="pl_aspect_fill">Recortar a la pantalla</string>
+    <string name="pl_aspect_stretch">Estirar</string>
+    <string name="pl_rotate">Rotar pantalla</string>
+    <string name="pl_rew_10">-10 s</string>
+    <string name="pl_fwd_10">+10 s</string>
+    <string name="pl_brightness">Brillo</string>
+    <string name="pl_volume">Volumen</string>
+    <string name="pl_watch_in_zephyr">Ver en Zephyr</string>
+    <string name="pl_listen_in_zephyr">Escuchar en Zephyr</string>
+
+    <string name="fl_menu">Reproductor flotante</string>
+    <string name="fl_float_hint">A ventana flotante</string>
+    <string name="fl_expand">Expandir</string>
+    <string name="fl_close">Cerrar</string>
+    <string name="fl_no_media">No hay vídeo ni audio en esta pestaña</string>
+</resources>

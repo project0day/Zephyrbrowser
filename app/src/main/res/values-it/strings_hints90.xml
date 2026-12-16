@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.90: banners and empty-state text for the unified hint style. -->
+<resources>
+    <string name="ai_no_key_banner">L\'assistente ha bisogno di una chiave API tua. Si collega al provider IA che scegli: non è un servizio di questa app, quindi senza chiave non può rispondere. Google Gemini, Groq e OpenRouter hanno tutti livelli gratuiti: aggiungi un modello qui sotto e incolla la chiave.</string>
+
+    <!-- empty states: the title says what is missing, the hint says what to do -->
+    <string name="empty_bookmarks_title">Ancora nessun segnalibro</string>
+    <string name="empty_bookmarks_hint">Apri una pagina e tocca la stella nel menu. I segnalibri possono essere organizzati in cartelle.</string>
+    <string name="empty_downloads_title">Nessun download</string>
+    <string name="empty_downloads_hint">I file che salvi da una pagina compaiono qui, con il loro avanzamento e la posizione in cui sono stati salvati.</string>
+    <string name="empty_passwords_title">Nessuna password salvata</string>
+    <string name="empty_passwords_hint">Accedi a un sito e il browser ti proporrà di ricordarla. Le voci salvate possono essere protette con la tua impronta digitale.</string>
+    <string name="empty_payments_title">Nessuna carta salvata</string>
+    <string name="empty_payments_hint">Aggiungi una carta per compilare i moduli di pagamento senza digitare il numero ogni volta. Le carte vengono salvate cifrate su questo dispositivo.</string>
+    <string name="empty_scripts_title">Nessuno script utente</string>
+    <string name="empty_scripts_hint">Gli script cambiano il comportamento di un sito. Aggiungine uno a mano o chiedi all\'assistente di scriverlo per te.</string>
+    <string name="empty_tasks_title">Nessuna attività pianificata</string>
+    <string name="empty_tasks_hint">Aggiungi un\'attività o un appuntamento e ti verrà ricordato all\'ora che imposti. L\'assistente può aggiungerli per te.</string>
+    <string name="empty_templates_title">Ancora nessun modello</string>
+    <string name="empty_templates_hint">Un modello è un documento che riutilizzi: un preventivo, una fattura, una lettera. Carica il tuo o chiedi all\'assistente di crearne uno.</string>
+    <string name="empty_workspace_title">Ancora nessun progetto</string>
+    <string name="empty_workspace_hint">I file che l\'assistente crea per te finiscono qui: codice, documenti, archivi.</string>
+    <string name="empty_workflows_title">Ancora nessun flusso di lavoro</string>
+    <string name="empty_workflows_hint">Un flusso di lavoro è una sequenza che ripeti, salvata con un nome per poterla richiedere in poche parole.</string>
+    <string name="empty_offline_title">Nessuna pagina salvata</string>
+    <string name="empty_offline_hint">Salva una pagina per leggerla più tardi senza connessione.</string>
+    <string name="empty_autofill_title">Niente da compilare</string>
+    <string name="empty_autofill_hint">Salva una volta nome, indirizzo e altri dati, e da allora i moduli si compileranno da soli.</string>
+</resources>

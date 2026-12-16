@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v1.7.95 (F-016): teaching cards for the four screens whose purpose is least
+  obvious from their name. Dismissible, so they cost one read.
+
+  Written for someone who has just opened the screen and does not yet know what
+  it is for — which is exactly the person a title cannot help.
+-->
+<resources>
+    <string name="tpl_hint_title">Was eine Vorlage ist</string>
+    <string name="tpl_hint_body">Ein Dokument, das du immer wieder erstellst — ein Angebot, eine Rechnung, ein Brief. Speichere es einmal mit Lücken, wo die Einzelheiten hingehören, und der Assistant füllt sie anhand dessen aus, was du ihm sagst, in deinen Worten. Auch eigene Dateien im Format .docx, .pdf oder .html lassen sich als Vorlagen importieren.</string>
+
+    <string name="ws_hint_title">Vom Assistant erstellte Dateien</string>
+    <string name="ws_hint_body">Alles, was der Assistant für dich erstellt, landet hier: Code, Dokumente, Archive. Du kannst es öffnen, teilen oder um Änderungen bitten — er bearbeitet dann dieselbe Datei. Nichts hier wird irgendwohin gesendet — es ist ein Ordner auf diesem Telefon.</string>
+
+    <string name="wf_hint_title">Was ein Workflow ist</string>
+    <string name="wf_hint_body">Eine Folge von Schritten, die du wiederholst, gespeichert unter einem Namen. Statt jeden Montag dieselben fünf Schritte zu erklären, speicherst du sie einmal als „Wochenbericht“ und fragst unter diesem Namen danach. Ein Workflow lässt sich auch planen, sodass er von selbst läuft.</string>
+
+    <string name="tk_hint_title">Aufgaben und Termine</string>
+    <string name="tk_hint_body">Diese Erinnerungen gehören zum Browser, nicht zur Weck-App des Telefons — sie wandern also mit deiner Sicherung mit. Jede kann wie ein Wecker klingeln oder leise ankommen, sich wiederholen und die Seite öffnen, um die es geht. Der Assistant kann sie für dich anlegen: Sag wann, und er tut es.</string>
+</resources>

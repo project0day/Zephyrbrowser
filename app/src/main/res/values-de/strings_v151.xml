@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ts_private_badge">Privater Tab</string>
+    <string name="ts_close_all_confirm">Alle Tabs in diesem Bereich schließen (%d)?</string>
+    <string name="adblock_youtube">Werbeblockung auf YouTube</string>
+    <string name="adblock_youtube_sum">Videoanzeigen auf YouTube kommen von denselben Servern wie das Video selbst und brauchen deshalb einen eigenen Mechanismus: Überspringen, Vorspulen und Ausblenden von Bannern</string>
+    <string name="autofill_profile_title">Formular ausfüllen?</string>
+    <string name="autofill_profile_msg">Auf dieser Seite wurde ein Formular mit persönlichen Feldern gefunden (Name, E-Mail, Telefon …). Wähle ein Profil zum automatischen Ausfüllen.</string>
+    <string name="autofill_filled">Formular ausgefüllt</string>
+    <string name="autofill_fill_failed">Formular konnte nicht ausgefüllt werden</string>
+    <string name="af_how_it_works">Profile zum automatischen Ausfüllen werden automatisch angeboten, wenn ein Formular mit persönlichen Feldern (Name, E-Mail, Telefon, Adresse) erkannt wird. Tippe auf „+“, um ein Profil zu erstellen.</string>
+    <string name="bm_search_hint">Lesezeichen durchsuchen…</string>
+    <string name="bm_search_empty">Nichts gefunden</string>
+    <string name="bm_empty_hint">Noch keine Lesezeichen — füge sie über das Browsermenü hinzu</string>
+    <string name="bm_view_mode">Liste / Raster</string>
+    <string name="bm_view_list">Ansicht: Liste</string>
+    <string name="bm_view_grid">Ansicht: Raster</string>
+    <string name="bm_tools">Tools</string>
+    <string name="bm_open_current">Im aktuellen Tab öffnen</string>
+    <string name="set_menu">Browsermenü</string>
+    <string name="menu_customize_title">Menü anpassen</string>
+    <string name="menu_customize_sum">Deine eigene Reihenfolge der horizontalen Schaltflächen und vertikalen Zeilen im Hauptmenü</string>
+    <string name="menu_tiles_section">Horizontale Schaltflächen</string>
+    <string name="menu_tiles_order">Reihenfolge der oberen Schaltflächen</string>
+    <string name="menu_rows_section">Vertikale Zeilen</string>
+    <string name="menu_rows_order">Reihenfolge der Menüzeilen</string>
+    <string name="menu_move_up">Nach oben</string>
+    <string name="menu_move_down">Nach unten</string>
+    <string name="menu_reset">Zurücksetzen</string>
+    <string name="menu_need_one">Mindestens ein Eintrag ist erforderlich</string>
+</resources>

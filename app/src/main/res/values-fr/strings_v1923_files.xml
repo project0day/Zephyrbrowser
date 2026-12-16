@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_tab_overview">Aperçu</string>
+    <string name="fo_search">Rechercher dans tout le stockage</string>
+    <string name="fo_storage_title">Stockage interne</string>
+    <string name="fo_storage_used_fmt">%1$s utilisés sur %2$s</string>
+    <string name="fo_storage_free_fmt">%1$s libres</string>
+    <string name="fo_categories">Catégories</string>
+    <string name="fo_recent">Récents</string>
+    <string name="fo_all">Tout</string>
+    <string name="fo_count_fmt">%1$d · %2$s</string>
+    <string name="fo_trash_sub_fmt">Fichiers : %1$d · conservés 30 jours</string>
+    <string name="fo_sched">Planificateur de téléchargements</string>
+    <string name="fo_sched_sub">Wi‑Fi uniquement, la nuit</string>
+    <string name="fo_cat_downloads">Téléchargements</string>
+    <string name="fo_cat_photos">Photos</string>
+    <string name="fo_cat_videos">Vidéos</string>
+    <string name="fo_cat_music">Musique</string>
+    <string name="fo_cat_docs">Documents</string>
+    <string name="fo_cat_apk">APK</string>
+    <string name="set_files_overview">Onglet « Aperçu » dans Fichiers</string>
+    <string name="set_files_overview_sum">Stockage, catégories et fichiers récents sur le premier écran</string>
+</resources>

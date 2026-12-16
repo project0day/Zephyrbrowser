@@ -16,7 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.proxy.DnsCatalog
@@ -337,7 +337,7 @@ class DnsPrefsFragment : Fragment() {
         entries.add(getString(R.string.dns_custom))
         val items = entries.toTypedArray()
         val checked = if (Prefs.dnsProvider == DnsCatalog.CUSTOM_ID) DnsCatalog.ALL.size else Prefs.dnsProvider
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.dns_provider)
             .setSingleChoiceItems(items, checked) { d, which ->
                 val id = if (which == DnsCatalog.ALL.size) DnsCatalog.CUSTOM_ID else DnsCatalog.ALL[which].id
@@ -363,7 +363,7 @@ class DnsPrefsFragment : Fragment() {
             1 -> if (names.size > 1) 1 else 0
             else -> names.size - 1
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.dns_protocol)
             .setSingleChoiceItems(names.toTypedArray(), currentIdx) { d, which ->
                 Prefs.setDnsProtocol(values[which])
@@ -383,7 +383,7 @@ class DnsPrefsFragment : Fragment() {
             setPadding(dp(8), dp(4), dp(8), dp(4))
             addView(com.zephyr.browser.panels.PanelUi.fieldWrap(field))
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.dns_custom_ip)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->

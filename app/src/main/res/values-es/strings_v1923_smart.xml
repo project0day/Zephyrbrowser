@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_menu_kind">Tipo de menú</string>
+    <string name="menu_kind_standard">Estándar</string>
+    <string name="menu_kind_smart">Inteligente (abajo)</string>
+    <string name="smart_search_hint">Buscar función</string>
+    <string name="smart_for_page">Para esta página</string>
+    <string name="smart_frequent">Usado a menudo</string>
+    <string name="smart_why_lang">Idioma de la página: %s</string>
+    <string name="smart_why_article">Parece un artículo · %d min</string>
+    <string name="smart_why_video">Hay un vídeo reproduciéndose</string>
+    <string name="smart_original">Mostrar original</string>
+    <string name="smart_why_translated">La página está traducida</string>
+    <string name="smart_nothing">Nada encontrado</string>
+    <string name="smart_back">Atrás</string>
+</resources>

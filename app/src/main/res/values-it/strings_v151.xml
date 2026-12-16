@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ts_private_badge">Scheda privata</string>
+    <string name="ts_close_all_confirm">Chiudere tutte le schede di questa sezione (%d)?</string>
+    <string name="adblock_youtube">Blocco annunci di YouTube</string>
+    <string name="adblock_youtube_sum">Gli annunci video su YouTube arrivano dagli stessi server del video stesso, quindi richiedono un meccanismo dedicato: salto, avanzamento rapido e nascondimento dei banner</string>
+    <string name="autofill_profile_title">Compilare il modulo?</string>
+    <string name="autofill_profile_msg">In questa pagina è stato trovato un modulo con campi personali (nome, email, telefono…). Scegli un profilo per compilarlo automaticamente.</string>
+    <string name="autofill_filled">Modulo compilato</string>
+    <string name="autofill_fill_failed">Impossibile compilare il modulo</string>
+    <string name="af_how_it_works">I profili di compilazione automatica vengono proposti automaticamente quando viene rilevato un modulo con campi personali (nome, email, telefono, indirizzo). Tocca «+» per creare un profilo.</string>
+    <string name="bm_search_hint">Cerca segnalibri…</string>
+    <string name="bm_search_empty">Nessun risultato</string>
+    <string name="bm_empty_hint">Ancora nessun segnalibro: aggiungili dal menu del browser</string>
+    <string name="bm_view_mode">Elenco / griglia</string>
+    <string name="bm_view_list">Vista: elenco</string>
+    <string name="bm_view_grid">Vista: griglia</string>
+    <string name="bm_tools">Strumenti</string>
+    <string name="bm_open_current">Apri nella scheda corrente</string>
+    <string name="set_menu">Menu del browser</string>
+    <string name="menu_customize_title">Personalizzazione del menu</string>
+    <string name="menu_customize_sum">Il tuo ordine dei pulsanti orizzontali e delle righe verticali nel menu principale</string>
+    <string name="menu_tiles_section">Pulsanti orizzontali</string>
+    <string name="menu_tiles_order">Ordine dei pulsanti superiori</string>
+    <string name="menu_rows_section">Righe verticali</string>
+    <string name="menu_rows_order">Ordine delle righe del menu</string>
+    <string name="menu_move_up">Sposta su</string>
+    <string name="menu_move_down">Sposta giù</string>
+    <string name="menu_reset">Reimposta</string>
+    <string name="menu_need_one">È richiesto almeno un elemento</string>
+</resources>

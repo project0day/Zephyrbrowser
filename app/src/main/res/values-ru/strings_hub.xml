@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tools">Инструменты</string>
+    <string name="home_continue">Продолжить</string>
+    <string name="home_variant_hub">Аврора</string>
+    <string name="home_variant_hub_desc">Приветствие, продолжить, ваши инструменты, загрузка</string>
+    <string name="home_tools_title">Инструменты на главной</string>
+    <string name="home_tools_edit">Настроить</string>
+    <string name="home_tools_more">Доступные инструменты</string>
+    <string name="home_dl_more">ещё %d</string>
+    <string name="menu_title_full">Меню</string>
+    <string name="menu_search_hint">Найти пункт меню</string>
+    <string name="menu_style">Вид меню</string>
+    <string name="menu_style_list">Компактный список</string>
+    <string name="menu_style_full">Во весь экран</string>
+    <string name="menu_custom_section">Мои пункты</string>
+    <string name="menu_custom_add">Добавить пункт</string>
+    <string name="menu_custom_title_hint">Название</string>
+    <string name="menu_custom_value_hint">Адрес или JavaScript</string>
+    <string name="menu_custom_link">Ссылка</string>
+    <string name="menu_custom_script">Скрипт</string>
+    <string name="menu_custom_delete">Удалить</string>
+    <string name="home_tools_add">Добавить</string>
+    <string name="home_tools_change">Изменить</string>
+    <string name="home_greet_morning">Доброе утро</string>
+    <string name="home_greet_day">Добрый день</string>
+    <string name="home_greet_evening">Добрый вечер</string>
+    <string name="home_greet_night">Доброй ночи</string>
+    <string name="home_protect_on">Защита включена</string>
+    <string name="home_protect_off">Защита выключена</string>
+    <string name="home_blocked_n">%s блок.</string>
+    <string name="set_find_hint">Найти настройку</string>
+    <string name="set_protect_high">Защита: высокая</string>
+    <string name="set_protect_off">Защита выключена</string>
+    <string name="set_protect_sub">Блокировщик рекламы и анти-трекинг</string>
+    <string name="set_protect_total">всего</string>
+    <string name="set_protect_today">сегодня</string>
+    <string name="pw_no_user">Без логина</string>
+    <string name="pw_show">Показать пароль</string>
+    <string name="home_weather_query">погода</string>
+    <string name="home_weather_title">Погода на главной</string>
+    <string name="home_weather_sum">Температура и город рядом с приветствием (wttr.in)</string>
+    <string name="aurora_style">Фон «Аврора»</string>
+    <string-array name="aurora_styles">
+        <item>Аврора</item>
+        <item>Закат</item>
+        <item>Океан</item>
+        <item>Лес</item>
+        <item>Неон</item>
+        <item>Монохром</item>
+        <item>Без градиента</item>
+    </string-array>
+    <string name="weather_city">Город для погоды</string>
+    <string name="weather_city_auto">Автоматически</string>
+    <string name="weather_city_hint">Например, Москва</string>
+    <string name="weather_city_msg">Оставь пустым — город определится автоматически (по сети; с VPN может ошибаться).</string>
+    <string name="nav_bar_style">Цвет панели навигации</string>
+    <string-array name="nav_bar_styles">
+        <item>Под цвет сайта</item>
+        <item>Как верхняя панель</item>
+        <item>Цвет фона</item>
+    </string-array>
+    <string name="popup_ad_blocked">Всплывающая реклама заблокирована</string>
+    <string name="media_channel">Воспроизведение медиа</string>
+    <string name="media_play">Играть</string>
+    <string name="media_pause">Пауза</string>
+    <string name="media_back10">Назад на 10 с</string>
+    <string name="media_fwd10">Вперёд на 10 с</string>
+    <string name="home_previews_title">Превью сайтов</string>
+    <string name="home_previews_sum">Мини-снимки страниц на карточках главной вместо одних иконок</string>
+    <!-- v1.9.22 -->
+    <string name="set_crash_restore">Восстановление после сбоя</string>
+    <string name="h_crash_restore">Если браузер закрылся из-за ошибки — предложить вернуть вкладки</string>
+    <string name="set_instant_back">Мгновенный возврат на страницы</string>
+    <string name="h_instant_back">Назад/вперёд и возврат во вкладку показывают страницу как была, без перезагрузки</string>
+    <string name="set_tab_sleep">Спящие вкладки</string>
+    <string name="h_tab_sleep">Вкладки, которыми давно не пользовались, освобождают память; возвращаются с историей и прокруткой</string>
+    <string name="set_tab_sleep_after">Усыплять вкладки через</string>
+    <string name="minutes_n">%d мин</string>
+    <string name="set_media">Медиа</string>
+    <string name="set_bg_playback">Фоновое воспроизведение</string>
+    <string name="h_bg_playback">Звук и видео продолжают играть, когда вы выходите из браузера или блокируете экран</string>
+    <string name="set_auto_pip">Картинка в картинке</string>
+    <string name="h_auto_pip">Кнопка «Домой» во время видео переносит его в маленькое окно поверх приложений</string>
+    <string name="set_cookie_banners">Cookie-баннеры</string>
+    <string-array name="cookie_banner_modes">
+        <item>Показывать</item>
+        <item>Закрывать с отказом</item>
+        <item>Закрывать с согласием</item>
+    </string-array>
+    <string name="crash_restore_title">Браузер был закрыт из-за ошибки</string>
+    <string name="crash_restore_msg">Восстановить открытые вкладки?</string>
+    <string name="crash_restore_yes">Восстановить</string>
+    <string name="crash_restore_no">Нет</string>
+    <string name="theme_group_mine">Мои темы</string>
+    <string name="theme_group_light">Светлые</string>
+    <string name="theme_group_dark">Тёмные</string>
+    <string name="theme_create">Создать</string>
+    <string name="theme_editor_title">Новая тема</string>
+    <string name="theme_edit_title">Изменить тему</string>
+    <string name="theme_name_hint">Название</string>
+    <string name="theme_my_default_name">Моя тема</string>
+    <string name="theme_c_bg">Фон</string>
+    <string name="theme_c_bar">Панели</string>
+    <string name="theme_c_field">Поле адреса</string>
+    <string name="theme_c_accent">Акцент</string>
+    <string name="theme_delete">Удалить</string>
+    <string name="theme_edit_hint">Удерживайте тему, чтобы изменить или удалить</string>
+    <string name="set_effects">Анимации и эффекты</string>
+    <string name="set_tab_animations">Анимация вкладок</string>
+    <string name="h_tab_animations">Карточка вкладки плавно разворачивается в страницу при открытии</string>
+    <string name="set_site_color">Панель в цвет сайта</string>
+    <string name="h_site_color">Панель и строка состояния принимают цвет, который задаёт сам сайт</string>
+    <string name="set_progress_glow">Анимированная полоса загрузки</string>
+    <string name="h_progress_glow">Светящаяся полоса в цвете акцента показывает загрузку страницы</string>
+    <string name="set_haptics">Вибрация-отклик</string>
+    <string name="h_haptics">Лёгкий отклик на жесты, долгое нажатие и закрытие вкладок</string>
+</resources>

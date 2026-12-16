@@ -18,9 +18,18 @@ object FaviconLoader {
     private const val MEM = 48
     private lateinit var diskDir: File
     private val mem = object : LruCache<String, Bitmap>(64) {}
+    /** keys whose memory entry is only a generated letter avatar */
+    private val letterKeys = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private val fetching = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
 
     fun init(context: Context) {
-        diskDir = File(context.filesDir, "favicons").apply { mkdirs() }
+        // v1.9.20: "favicons" held icons saved under the wrong site (see
+        // BrowserClient.onPageStarted) — start a clean cache, drop the old one
+        diskDir = File(context.filesDir, "favicons2").apply { mkdirs() }
+        val old = File(context.filesDir, "favicons")
+        if (old.exists()) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try { old.deleteRecursively() } catch (_: Exception) {}
+        }
     }
 
     fun keyFor(url: String): String {
@@ -45,6 +54,7 @@ object FaviconLoader {
                 Bitmap.createScaledBitmap(bmp, MEM, MEM, true)
             } else bmp
             mem.put(keyFor(url), scaled)
+            letterKeys.remove(keyFor(url))
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                 try { scaled.compress(Bitmap.CompressFormat.PNG, 90, diskFile(url).outputStream()) } catch (_: Exception) {}
             }
@@ -85,7 +95,23 @@ object FaviconLoader {
         val y = MEM / 2f - (fm.ascent + fm.descent) / 2f
         c.drawText(label, MEM / 2f, y, paint)
         mem.put(keyFor(url), bmp)
+        letterKeys.add(keyFor(url))
         return bmp
+    }
+
+    /** v1.9.20: background thread — like [load], but a site that only has a letter
+     *  avatar gets its real icon fetched once (when network icons are allowed). */
+    fun isLetter(url: String?): Boolean = !url.isNullOrEmpty() && keyFor(url) in letterKeys
+
+    fun loadOrFetch(context: Context, url: String?, text: String?): Bitmap? {
+        val b = load(context, url, text)
+        if (url.isNullOrEmpty() || !Prefs.faviconNetwork) return b
+        val key = keyFor(url)
+        if (key !in letterKeys || !fetching.add(key)) return b
+        try {
+            fetchNetwork(url)?.let { store(url, it); return mem.get(key) ?: b }
+        } catch (_: Exception) {} finally { fetching.remove(key) }
+        return b
     }
 
     /** Fetch favicon via Google S2 (colored originals). Background thread only. */

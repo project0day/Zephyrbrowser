@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_tools_columns">Strumenti per riga</string>
+    <string name="set_tools_shape">Forma delle icone</string>
+    <string name="tools_shape_round">Cerchio</string>
+    <string name="tools_shape_square">Quadrato arrotondato</string>
+    <string name="set_tools_plate">Sfondo strumenti</string>
+    <string name="home_cards_big">Anteprime grandi</string>
+    <string name="home_cards_big_sum">Le schede recenti e preferiti mostrano la pagina in grande</string>
+    <string name="set_incognito_wallpaper">Il mio sfondo in modalità privata</string>
+    <string name="set_incognito_wallpaper_sum">La foto della home resta nelle schede private</string>
+</resources>

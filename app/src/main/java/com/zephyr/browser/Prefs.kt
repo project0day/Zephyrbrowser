@@ -24,6 +24,8 @@ object Prefs {
         val customEngineUrl = stringPreferencesKey("custom_engine_url")
         val theme = intPreferencesKey("theme_id")
         val homeBgColor = intPreferencesKey("home_bg_color")
+        val homeBgColor2 = intPreferencesKey("home_bg_color2")
+        val homeBgAngle = intPreferencesKey("home_bg_angle")
         val wallpaperUri = stringPreferencesKey("wallpaper_uri")
         val homeQuick = booleanPreferencesKey("home_quick")
         val homeRecents = booleanPreferencesKey("home_recents")
@@ -31,8 +33,12 @@ object Prefs {
         val homeSearchBar = booleanPreferencesKey("home_search_bar")
         val homeTileSize = intPreferencesKey("home_tile_size")          // 0 small 1 medium 2 large
         val homeGridColumns = intPreferencesKey("home_grid_columns")    // 4 | 5 | 6
+        val homeToolsColumns = intPreferencesKey("home_tools_columns")  // 1..10
+        val homeToolsRound = booleanPreferencesKey("home_tools_round")
+        val homeToolsPlateRound = booleanPreferencesKey("home_tools_plate_round")
         val payAutofill = booleanPreferencesKey("pay_autofill")
         val toolbarActions = stringPreferencesKey("toolbar_actions")
+        val barLayout = stringPreferencesKey("bar_layout")
         val openInApps = intPreferencesKey("open_in_apps")              // 0 ask 1 never 2 always
         val appLinkAlways = stringSetPreferencesKey("applink_always")
         val appLinkNever = stringSetPreferencesKey("applink_never")
@@ -130,7 +136,48 @@ object Prefs {
         // "2,0,1" = Память first) + home page variant (0 standard, 1 minimal,
         // 2 clock, 3 sites grid, 4 custom page) and the custom page URL/path.
         val filesTabOrder = stringPreferencesKey("files_tab_order")   // "0,1,2" default
+        val filesOverview = booleanPreferencesKey("files_overview")
+        val filesMultiSelect = booleanPreferencesKey("files_multi_select")
+        val ytLightPrune = booleanPreferencesKey("yt_light_prune")
+        val tabsOpenAtCurrent = booleanPreferencesKey("tabs_open_at_current")
+        val backToApp = booleanPreferencesKey("back_to_app")
+        val aiFlatAnswers = booleanPreferencesKey("ai_flat_answers")
+        val menuSmart = booleanPreferencesKey("menu_smart")
+        val customTabs = booleanPreferencesKey("custom_tabs")
+        val webDebug = booleanPreferencesKey("web_debug")
+        val menuUsage = stringPreferencesKey("menu_usage")
+        val aiTypewriter = booleanPreferencesKey("ai_typewriter")
+        val colorSheet = booleanPreferencesKey("color_sheet")
+        val recentColors = stringPreferencesKey("recent_colors")
+        val adblockScreenV2 = booleanPreferencesKey("adblock_screen_v2")
         val homeVariant = intPreferencesKey("home_variant")            // 0..4
+        val homeTools = stringPreferencesKey("home_tools")             // CSV of tool ids shown on the hub home
+        val menuStyle = intPreferencesKey("menu_style")                // 0 compact list (Kiwi-like), 1 full screen
+        val menuCustom = stringPreferencesKey("menu_custom")           // JSON array of user menu items
+        val homeV2Seen = booleanPreferencesKey("home_v2_seen")         // one-time switch to the Aurora home (v1.9.16)
+        val homeWeather = booleanPreferencesKey("home_weather")       // weather chip on the Aurora home
+        val auroraStyle = intPreferencesKey("aurora_style")           // 0 aurora 1 sunset 2 ocean 3 forest 4 neon 5 mono 6 off
+        val weatherCity = stringPreferencesKey("weather_city")       // "" = auto (by network address)
+        val navBarStyle = intPreferencesKey("nav_bar_style")         // 0 site color 1 toolbar 2 background
+        val homeSitePreviews = booleanPreferencesKey("home_site_previews") // site snapshots on home cards
+        val homeCardsBig = booleanPreferencesKey("home_cards_big")
+        val incognitoWallpaper = booleanPreferencesKey("incognito_wallpaper")
+        // v1.9.22
+        val bgPlayback = booleanPreferencesKey("bg_playback")
+        val autoPip = booleanPreferencesKey("auto_pip")
+        val cookieBanners = intPreferencesKey("cookie_banners")
+        val tabSleep = booleanPreferencesKey("tab_sleep")
+        val tabSleepMinutes = intPreferencesKey("tab_sleep_minutes")
+        val crashRestore = booleanPreferencesKey("crash_restore")
+        val instantBack = booleanPreferencesKey("instant_back")
+        val tabAnimations = booleanPreferencesKey("tab_animations")
+        val siteColor = booleanPreferencesKey("site_color")
+        val progressGlow = booleanPreferencesKey("progress_glow")
+        val sslQuietSub = booleanPreferencesKey("ssl_quiet_subresources")
+        val actionSheets = booleanPreferencesKey("action_sheets_v2")
+        val dlSummary = booleanPreferencesKey("dl_summary")
+        val dlGroupDays = booleanPreferencesKey("dl_group_days")
+        val haptics = booleanPreferencesKey("haptics")
         val homeCustomUrl = stringPreferencesKey("home_custom_url")
         // v1.7.24: bottom search bar + AI Assistant settings
         val bottomSearchBar = booleanPreferencesKey("bottom_search_bar")
@@ -164,6 +211,7 @@ object Prefs {
         val aiToolsData = booleanPreferencesKey("ai_tools_data")
         val aiTrustActions = booleanPreferencesKey("ai_trust_actions")
         val aiToolsModels = booleanPreferencesKey("ai_tools_models")
+        val aiToolsDesign = booleanPreferencesKey("ai_tools_design")
         // v1.7.54: writing code + tasks
         val aiToolsWrite = booleanPreferencesKey("ai_tools_write")
         val aiWriteAnywhere = booleanPreferencesKey("ai_write_anywhere")
@@ -219,6 +267,8 @@ object Prefs {
     var customEngineUrl: String = ""; private set
     var themeId: Int = 0; private set
     var homeBgColor: Int = 0; private set           // 0 = none
+    var homeBgColor2: Int = 0; private set          // v1.9.23: gradient end color, 0 = plain color
+    var homeBgAngle: Int = 0; private set           // v1.9.23: gradient direction (HomeBackground.DIRECTIONS)
     var wallpaperUri: String = ""; private set
     var homeQuick: Boolean = true; private set
     var homeRecents: Boolean = true; private set
@@ -226,8 +276,15 @@ object Prefs {
     var homeSearchBar: Boolean = true; private set
     var homeTileSize: Int = 1; private set
     var homeGridColumns: Int = 4; private set
+    /** v1.9.23: tools on the home screen — tiles per row, and round icons (else rounded squares). */
+    var homeToolsColumns: Int = 4; private set
+    var homeToolsRound: Boolean = true; private set
+    /** v1.9.23: the translucent plate behind each tool — a circle (else the rounded card). */
+    var homeToolsPlateRound: Boolean = false; private set
     var payAutofill: Boolean = true; private set
     var toolbarActions: String = "bookmark"; private set
+    /** v1.9.23: the browser bar's items in order (see ui.BarLayout); empty = carried over from toolbarActions. */
+    var barLayout: String = ""; private set
     var openInApps: Int = 0; private set
     var appLinkAlways: Set<String> = emptySet(); private set
     var appLinkNever: Set<String> = emptySet(); private set
@@ -262,7 +319,13 @@ object Prefs {
     var passwordSiteModes: Set<String> = emptySet(); private set
     // v1.5.0: vault auto-lock seconds (0 = on panel exit) and custom accent (0 = theme default)
     var vaultAutolock: Int = 60; private set
-    var customAccent: Int = 0; private set
+    /** The accent the user picked by hand (0 = none). */
+    var userAccent: Int = 0; private set
+    /** v1.9.22: the accent in force — the hand-picked one, else the user theme's,
+     *  else 0 (the built-in theme's own colorPrimary). */
+    val customAccent: Int
+        get() = if (userAccent != 0 || !::appContext.isInitialized) userAccent
+            else ThemePalette.active(appContext)?.accent ?: 0
     var clipboardClear: Boolean = true; private set
     // v1.7.5: edge-swipe back/forward navigation (on by default)
     var edgeGestures: Boolean = true; private set
@@ -307,7 +370,49 @@ object Prefs {
 
     // v1.7.14
     var filesTabOrder: String = "0,1,2"; private set  // CSV of Files tab ids
-    var homeVariant: Int = 0; private set             // 0 std, 1 minimal, 2 clock, 3 grid, 4 custom
+    var filesOverview: Boolean = true; private set    // v1.9.23: Files opens on «Обзор» (storage, categories, recent)
+    var ytLightPrune: Boolean = true; private set     // v1.9.23: YouTube ad pruning touches only the player answer (fast start)
+    var filesMultiSelect: Boolean = true; private set // v1.9.23: long-press selects files; bottom bar copy / zip / share / trash
+    var webDebug: Boolean = false; private set         // v1.9.23: pages can be inspected from a computer (chrome://inspect)
+    var customTabs: Boolean = true; private set        // v1.9.23: apps' in-app links open in a light window over the app (Custom Tabs)
+    var menuSmart: Boolean = false; private set        // v1.9.23: ⋮ opens the smart bottom menu instead of the standard card
+    var menuUsage: String = ""; private set            // v1.9.23: "id:count,…" — how often each menu action runs
+    var aiFlatAnswers: Boolean = true; private set     // v1.9.23: assistant answers as plain text on the panel, no bubble
+    var aiTypewriter: Boolean = true; private set      // v1.9.23: a streamed answer is typed in at a steady pace
+    var backToApp: Boolean = true; private set         // v1.9.23: Back from a link's first page returns to the app that sent it
+    var tabsOpenAtCurrent: Boolean = true; private set // v1.9.23: tab switcher opens scrolled to the current tab
+    var colorSheet: Boolean = true; private set        // v1.9.23: palette/spectrum/HEX sheet for every colour choice
+    var recentColors: String = ""; private set         // v1.9.23: CSV of RRGGBB, newest first
+    var adblockScreenV2: Boolean = true; private set   // v1.9.23: redesigned «Блокировка рекламы» screen
+    var homeVariant: Int = 5; private set             // 0 std, 1 minimal, 2 clock, 3 grid, 4 custom, 5 hub (default)
+    var homeTools: String = "history,bookmarks,downloads,passwords,scripts,ai,qr,vpn"; private set
+    var menuStyle: Int = 0; private set
+    var menuCustom: String = "[]"; private set
+    var homeWeather: Boolean = true; private set     // v1.9.16 weather chip
+    var auroraStyle: Int = 0; private set            // v1.9.16 Aurora palette (6 = plain)
+    var weatherCity: String = ""; private set        // v1.9.17 chosen city ("" = auto)
+    var navBarStyle: Int = 0; private set            // v1.9.17 nav bar color mode
+    var homeSitePreviews: Boolean = true; private set   // v1.9.21 site snapshots on home
+    /** v1.9.23: recents / bookmarks on home as big-preview cards (else the compact ones). */
+    var homeCardsBig: Boolean = true; private set
+    /** v1.9.23: the private home shows the user's photo background (else the purple). */
+    var incognitoWallpaper: Boolean = true; private set
+    // v1.9.22
+    var bgPlayback: Boolean = false; private set        // media keeps playing when the app is left
+    var autoPip: Boolean = true; private set            // Home during a video → system picture-in-picture
+    var cookieBanners: Int = 1; private set             // 0 off, 1 reject, 2 accept
+    var tabSleep: Boolean = true; private set           // idle tabs give back their memory
+    var tabSleepMinutes: Int = 30; private set
+    var crashRestore: Boolean = true; private set       // offer the tabs back after a crash
+    var instantBack: Boolean = true; private set        // back/forward cache + cache-first tab restore
+    var tabAnimations: Boolean = true; private set      // a tab card grows into the page
+    var siteColor: Boolean = true; private set          // toolbar + status bar take the site's theme-color
+    var progressGlow: Boolean = true; private set       // shimmering accent load bar
+    var actionSheets: Boolean = true; private set       // v1.9.23: one action sheet for page long-press, downloads and files
+    var sslQuietSub: Boolean = true; private set        // v1.9.23: bad-cert subresources blocked without a dialog
+    var dlSummary: Boolean = true; private set          // v1.9.23: space summary on top of Downloads
+    var dlGroupDays: Boolean = true; private set        // v1.9.23: finished downloads grouped by day
+    var haptics: Boolean = true; private set            // light tick on gestures and tab actions
     var homeCustomUrl: String = ""; private set
     var dismissedHints: Set<String> = emptySet(); private set
     var nightSchedule: Boolean = false; private set
@@ -355,6 +460,7 @@ object Prefs {
     var aiTrustActions: Boolean = false; private set
     /** v1.7.42: let the assistant add/switch its own model profiles. */
     var aiToolsModels: Boolean = true; private set
+    var aiToolsDesign: Boolean = true; private set   // v1.9.23: the assistant designs themes / home backgrounds
     /** v1.7.54: create folders and write files in the assistant workspace. */
     var aiToolsWrite: Boolean = true; private set
     /** Let those writes leave Documents/Zephyr. Off by default, on purpose. */
@@ -397,6 +503,8 @@ object Prefs {
             customEngineUrl = p[K.customEngineUrl] ?: ""
             themeId = p[K.theme] ?: 0
             homeBgColor = p[K.homeBgColor] ?: 0
+            homeBgColor2 = p[K.homeBgColor2] ?: 0
+            homeBgAngle = p[K.homeBgAngle] ?: 0
             wallpaperUri = p[K.wallpaperUri] ?: ""
             homeQuick = p[K.homeQuick] ?: true
             homeRecents = p[K.homeRecents] ?: true
@@ -404,8 +512,12 @@ object Prefs {
             homeSearchBar = p[K.homeSearchBar] ?: true
             homeTileSize = p[K.homeTileSize] ?: 1
             homeGridColumns = p[K.homeGridColumns] ?: 4
+            homeToolsColumns = (p[K.homeToolsColumns] ?: 4).coerceIn(TOOLS_COLUMNS_MIN, TOOLS_COLUMNS_MAX)
+            homeToolsRound = p[K.homeToolsRound] ?: true
+            homeToolsPlateRound = p[K.homeToolsPlateRound] ?: false
             payAutofill = p[K.payAutofill] ?: true
             toolbarActions = p[K.toolbarActions] ?: "bookmark"
+            barLayout = p[K.barLayout] ?: ""
             openInApps = p[K.openInApps] ?: 0
             appLinkAlways = p[K.appLinkAlways] ?: emptySet()
             appLinkNever = p[K.appLinkNever] ?: emptySet()
@@ -438,7 +550,7 @@ object Prefs {
             autofillEnabled = p[K.autofillEnabled] ?: true
             passwordSiteModes = p[K.passwordSiteModes] ?: emptySet()
             vaultAutolock = p[K.vaultAutolock] ?: 60
-            customAccent = p[K.customAccent] ?: 0
+            userAccent = p[K.customAccent] ?: 0
             clipboardClear = p[K.clipboardClear] ?: true
             edgeGestures = p[K.edgeGestures] ?: true
             searchSuggestions = p[K.searchSuggestions] ?: true
@@ -525,7 +637,54 @@ object Prefs {
             dmNightOnly = p[K.dmNightOnly] ?: false
             paymentsGate = p[K.paymentsGate] ?: false
             filesTabOrder = p[K.filesTabOrder] ?: "0,1,2"
-            homeVariant = (p[K.homeVariant] ?: 0).coerceIn(0, 4)
+            filesOverview = p[K.filesOverview] ?: true
+            filesMultiSelect = p[K.filesMultiSelect] ?: true
+            ytLightPrune = p[K.ytLightPrune] ?: true
+            tabsOpenAtCurrent = p[K.tabsOpenAtCurrent] ?: true
+            backToApp = p[K.backToApp] ?: true
+            aiFlatAnswers = p[K.aiFlatAnswers] ?: true
+            menuSmart = p[K.menuSmart] ?: false
+            customTabs = p[K.customTabs] ?: true
+            webDebug = p[K.webDebug] ?: false
+            menuUsage = p[K.menuUsage] ?: ""
+            aiTypewriter = p[K.aiTypewriter] ?: true
+            colorSheet = p[K.colorSheet] ?: true
+            recentColors = p[K.recentColors] ?: ""
+            adblockScreenV2 = p[K.adblockScreenV2] ?: true
+            // v1.9.16 (user: «главный экран не поменялся»): one-time move to the new
+            // Aurora home for everyone; afterwards the user's choice is respected.
+            if (p[K.homeV2Seen] != true) {
+                homeVariant = 5
+                mutate(K.homeVariant, 5)
+                mutate(K.homeV2Seen, true)
+            } else {
+                homeVariant = (p[K.homeVariant] ?: 5).coerceIn(0, 5)
+            }
+            homeTools = p[K.homeTools] ?: "history,bookmarks,downloads,passwords,scripts,ai,qr,vpn"
+            menuStyle = 0   // v1.9.18: full-screen menu removed
+            menuCustom = p[K.menuCustom] ?: "[]"
+            homeWeather = p[K.homeWeather] ?: true
+            auroraStyle = (p[K.auroraStyle] ?: 0).coerceIn(0, 6)
+            weatherCity = p[K.weatherCity] ?: ""
+            navBarStyle = (p[K.navBarStyle] ?: 0).coerceIn(0, 2)
+            homeSitePreviews = p[K.homeSitePreviews] ?: true
+            homeCardsBig = p[K.homeCardsBig] ?: true
+            incognitoWallpaper = p[K.incognitoWallpaper] ?: true
+            bgPlayback = p[K.bgPlayback] ?: false
+            autoPip = p[K.autoPip] ?: true
+            cookieBanners = (p[K.cookieBanners] ?: 1).coerceIn(0, 2)
+            tabSleep = p[K.tabSleep] ?: true
+            tabSleepMinutes = (p[K.tabSleepMinutes] ?: 30).coerceIn(5, 240)
+            crashRestore = p[K.crashRestore] ?: true
+            instantBack = p[K.instantBack] ?: true
+            tabAnimations = p[K.tabAnimations] ?: true
+            siteColor = p[K.siteColor] ?: true
+            progressGlow = p[K.progressGlow] ?: true
+            sslQuietSub = p[K.sslQuietSub] ?: true
+            actionSheets = p[K.actionSheets] ?: true
+            dlSummary = p[K.dlSummary] ?: true
+            dlGroupDays = p[K.dlGroupDays] ?: true
+            haptics = p[K.haptics] ?: true
             homeCustomUrl = p[K.homeCustomUrl] ?: ""
             dismissedHints = p[K.dismissedHints] ?: emptySet()
             firstRunDone = p[K.firstRunDone] ?: false
@@ -575,6 +734,7 @@ object Prefs {
             aiToolsData = p[K.aiToolsData] ?: true
             aiTrustActions = p[K.aiTrustActions] ?: false
             aiToolsModels = p[K.aiToolsModels] ?: true
+            aiToolsDesign = p[K.aiToolsDesign] ?: true
             aiToolsWrite = p[K.aiToolsWrite] ?: true
             aiWriteAnywhere = p[K.aiWriteAnywhere] ?: false
             aiToolsTasks = p[K.aiToolsTasks] ?: true
@@ -626,8 +786,11 @@ object Prefs {
             .getInt("theme_id", 0)
     } catch (_: Exception) { 0 }
     fun setHomeBgColor(color: Int) { homeBgColor = color; mutate(K.homeBgColor, color) }
+    fun setHomeBgColor2(color: Int) { homeBgColor2 = color; mutate(K.homeBgColor2, color) }
+    fun setHomeBgAngle(dir: Int) { homeBgAngle = dir; mutate(K.homeBgAngle, dir) }
     fun setWallpaper(uri: String) { wallpaperUri = uri; mutate(K.wallpaperUri, uri) }
     fun setToolbarActions(actions: String) { toolbarActions = actions; mutate(K.toolbarActions, actions) }
+    fun setBarLayout(items: String) { barLayout = items; mutate(K.barLayout, items) }
     fun setOpenInApps(mode: Int) { openInApps = mode; mutate(K.openInApps, mode) }
     fun toggleAppLinkAlways(host: String, on: Boolean) {
         appLinkAlways = if (on) appLinkAlways + host else appLinkAlways - host
@@ -711,7 +874,7 @@ object Prefs {
     fun setVaultAutolock(seconds: Int) { vaultAutolock = seconds; mutate(K.vaultAutolock, seconds) }
 
     /** Custom accent color (0 = use the theme's default accent). */
-    fun setCustomAccent(color: Int) { customAccent = color; mutate(K.customAccent, color) }
+    fun setCustomAccent(color: Int) { userAccent = color; mutate(K.customAccent, color) }
 
     /** Custom accent when set, otherwise the theme-provided default. */
     fun accentOrDefault(default: Int): Int = if (customAccent != 0) customAccent else default
@@ -754,6 +917,7 @@ object Prefs {
     fun setAiToolsData(on: Boolean) { aiToolsData = on; mutate(K.aiToolsData, on) }
     fun setAiTrustActions(on: Boolean) { aiTrustActions = on; mutate(K.aiTrustActions, on) }
     fun setAiToolsModels(on: Boolean) { aiToolsModels = on; mutate(K.aiToolsModels, on) }
+    fun setAiToolsDesign(on: Boolean) { aiToolsDesign = on; mutate(K.aiToolsDesign, on) }
     fun setAiToolsWrite(on: Boolean) { aiToolsWrite = on; mutate(K.aiToolsWrite, on) }
     fun setAiWriteAnywhere(on: Boolean) { aiWriteAnywhere = on; mutate(K.aiWriteAnywhere, on) }
     fun setAiToolsTasks(on: Boolean) { aiToolsTasks = on; mutate(K.aiToolsTasks, on) }
@@ -786,35 +950,18 @@ object Prefs {
     }
     fun setHomeTileSize(size: Int) { homeTileSize = size; mutate(K.homeTileSize, size) }
     fun setHomeGridColumns(cols: Int) { homeGridColumns = cols; mutate(K.homeGridColumns, cols) }
+    fun setHomeToolsColumns(cols: Int) {
+        val c = cols.coerceIn(TOOLS_COLUMNS_MIN, TOOLS_COLUMNS_MAX); homeToolsColumns = c; mutate(K.homeToolsColumns, c)
+    }
+    const val TOOLS_COLUMNS_MIN = 1
+    const val TOOLS_COLUMNS_MAX = 10
+    fun setHomeToolsRound(on: Boolean) { homeToolsRound = on; mutate(K.homeToolsRound, on) }
+    fun setHomeToolsPlateRound(on: Boolean) { homeToolsPlateRound = on; mutate(K.homeToolsPlateRound, on) }
     fun setPayAutofill(on: Boolean) { payAutofill = on; mutate(K.payAutofill, on) }
 
     /** All app themes in gallery order (id → style res). 24 themes (v1.7.24: +6). */
-    fun themeStyle(): Int = when (themeSnapshot(appContext)) {
-        1 -> R.style.Theme_Zephyr_Dark
-        2 -> R.style.Theme_Zephyr_Amoled
-        3 -> R.style.Theme_Zephyr_Sepia
-        4 -> R.style.Theme_Zephyr_Slate
-        5 -> R.style.Theme_Zephyr_Rose
-        6 -> R.style.Theme_Zephyr_Forest
-        7 -> R.style.Theme_Zephyr_Ocean
-        8 -> R.style.Theme_Zephyr_Plum
-        9 -> R.style.Theme_Zephyr_Sand
-        10 -> R.style.Theme_Zephyr_Midnight
-        11 -> R.style.Theme_Zephyr_Porcelain
-        12 -> R.style.Theme_Zephyr_Aurora
-        13 -> R.style.Theme_Zephyr_Crimson
-        14 -> R.style.Theme_Zephyr_Mono
-        15 -> R.style.Theme_Zephyr_Mint
-        16 -> R.style.Theme_Zephyr_Sunset
-        17 -> R.style.Theme_Zephyr_VioletNight
-        18 -> R.style.Theme_Zephyr_Cyberpunk
-        19 -> R.style.Theme_Zephyr_Sakura
-        20 -> R.style.Theme_Zephyr_Espresso
-        21 -> R.style.Theme_Zephyr_Nord
-        22 -> R.style.Theme_Zephyr_Emerald
-        23 -> R.style.Theme_Zephyr_Amber
-        else -> R.style.Theme_Zephyr
-    }
+    /** The XML style of the theme in use (built-in or the base of a user theme). */
+    fun themeStyle(): Int = ThemePalette.styleFor(appContext, themeSnapshot(appContext))
 
     /** Daily blocked counter (called from flush on UI thread). */
     fun addBlockedToday(n: Long) {
@@ -845,17 +992,65 @@ object Prefs {
     fun setPaymentsGate(on: Boolean) { paymentsGate = on; mutate(K.paymentsGate, on) }
 
     // v1.7.14: parses "2,0,1" → [2,0,1]; anything broken falls back to [0,1,2]
+    /** Files tabs that exist now: 0 downloads, 1 media, 2 storage, 3 overview (v1.9.23, switchable). */
+    fun filesTabsAvailable(): List<Int> = if (filesOverview) listOf(3, 0, 1, 2) else listOf(0, 1, 2)
+
+    /** The user's tab order over [filesTabsAvailable]; a tab missing from the saved
+     *  order (the new «Обзор») takes its default place — overview first. */
     fun filesTabOrderList(): List<Int> {
-        val parsed = filesTabOrder.split(',').mapNotNull { it.trim().toIntOrNull() }
-        val valid = parsed.filter { it in 0..2 }.distinct()
-        return if (valid.size == 3) valid else listOf(0, 1, 2)
+        val all = filesTabsAvailable()
+        val saved = filesTabOrder.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in all }.distinct()
+        val missing = all.filter { it !in saved }
+        return if (3 in missing) listOf(3) + saved + (missing - 3) else saved + missing
     }
     fun setFilesTabOrder(order: List<Int>) {
-        val v = order.filter { it in 0..2 }.distinct()
-        filesTabOrder = if (v.size == 3) v.joinToString(",") else "0,1,2"
+        val v = order.filter { it in 0..3 }.distinct()
+        filesTabOrder = if (v.isNotEmpty()) v.joinToString(",") else "0,1,2"
         mutate(K.filesTabOrder, filesTabOrder)
     }
-    fun setHomeVariant(v: Int) { homeVariant = v.coerceIn(0, 4); mutate(K.homeVariant, homeVariant) }
+    fun setFilesOverview(on: Boolean) { filesOverview = on; mutate(K.filesOverview, on) }
+    fun setFilesMultiSelect(on: Boolean) { filesMultiSelect = on; mutate(K.filesMultiSelect, on) }
+    fun setYtLightPrune(on: Boolean) { ytLightPrune = on; mutate(K.ytLightPrune, on) }
+    fun setTabsOpenAtCurrent(on: Boolean) { tabsOpenAtCurrent = on; mutate(K.tabsOpenAtCurrent, on) }
+    fun setBackToApp(on: Boolean) { backToApp = on; mutate(K.backToApp, on) }
+    fun setWebDebug(on: Boolean) {
+        webDebug = on; mutate(K.webDebug, on)
+        try { android.webkit.WebView.setWebContentsDebuggingEnabled(on) } catch (_: Throwable) {}
+    }
+    fun setCustomTabs(on: Boolean) { customTabs = on; mutate(K.customTabs, on) }
+    fun setMenuSmart(on: Boolean) { menuSmart = on; mutate(K.menuSmart, on) }
+    fun setMenuUsage(v: String) { menuUsage = v; mutate(K.menuUsage, v) }
+    fun setAiFlatAnswers(on: Boolean) { aiFlatAnswers = on; mutate(K.aiFlatAnswers, on) }
+    fun setAiTypewriter(on: Boolean) { aiTypewriter = on; mutate(K.aiTypewriter, on) }
+    fun setColorSheet(on: Boolean) { colorSheet = on; mutate(K.colorSheet, on) }
+    fun setRecentColors(csv: String) { recentColors = csv; mutate(K.recentColors, csv) }
+    fun setAdblockScreenV2(on: Boolean) { adblockScreenV2 = on; mutate(K.adblockScreenV2, on) }
+    fun setHomeTools(csv: String) { homeTools = csv; mutate(K.homeTools, csv) }
+    fun setMenuStyle(v: Int) { menuStyle = v.coerceIn(0, 1); mutate(K.menuStyle, menuStyle) }
+    fun setMenuCustom(json: String) { menuCustom = json; mutate(K.menuCustom, json) }
+    fun setHomeVariant(v: Int) { homeVariant = v.coerceIn(0, 5); mutate(K.homeVariant, homeVariant) }
+    fun setHomeWeather(on: Boolean) { homeWeather = on; mutate(K.homeWeather, on) }
+    fun setAuroraStyle(v: Int) { auroraStyle = v.coerceIn(0, 6); mutate(K.auroraStyle, auroraStyle) }
+    fun setWeatherCity(v: String) { weatherCity = v.trim(); mutate(K.weatherCity, weatherCity) }
+    fun setNavBarStyle(v: Int) { navBarStyle = v.coerceIn(0, 2); mutate(K.navBarStyle, navBarStyle) }
+    fun setHomeSitePreviews(on: Boolean) { homeSitePreviews = on; mutate(K.homeSitePreviews, on) }
+    fun setHomeCardsBig(on: Boolean) { homeCardsBig = on; mutate(K.homeCardsBig, on) }
+    fun setIncognitoWallpaper(on: Boolean) { incognitoWallpaper = on; mutate(K.incognitoWallpaper, on) }
+    fun setBgPlayback(on: Boolean) { bgPlayback = on; mutate(K.bgPlayback, on) }
+    fun setAutoPip(on: Boolean) { autoPip = on; mutate(K.autoPip, on) }
+    fun setCookieBanners(mode: Int) { cookieBanners = mode.coerceIn(0, 2); mutate(K.cookieBanners, cookieBanners) }
+    fun setTabSleep(on: Boolean) { tabSleep = on; mutate(K.tabSleep, on) }
+    fun setTabSleepMinutes(m: Int) { tabSleepMinutes = m.coerceIn(5, 240); mutate(K.tabSleepMinutes, tabSleepMinutes) }
+    fun setCrashRestore(on: Boolean) { crashRestore = on; mutate(K.crashRestore, on) }
+    fun setInstantBack(on: Boolean) { instantBack = on; mutate(K.instantBack, on) }
+    fun setTabAnimations(on: Boolean) { tabAnimations = on; mutate(K.tabAnimations, on) }
+    fun setSiteColor(on: Boolean) { siteColor = on; mutate(K.siteColor, on) }
+    fun setProgressGlow(on: Boolean) { progressGlow = on; mutate(K.progressGlow, on) }
+    fun setSslQuietSub(on: Boolean) { sslQuietSub = on; mutate(K.sslQuietSub, on) }
+    fun setActionSheets(on: Boolean) { actionSheets = on; mutate(K.actionSheets, on) }
+    fun setDlSummary(on: Boolean) { dlSummary = on; mutate(K.dlSummary, on) }
+    fun setDlGroupDays(on: Boolean) { dlGroupDays = on; mutate(K.dlGroupDays, on) }
+    fun setHaptics(on: Boolean) { haptics = on; mutate(K.haptics, on) }
     fun setHomeCustomUrl(url: String) { homeCustomUrl = url.trim(); mutate(K.homeCustomUrl, homeCustomUrl) }
     fun setFilesSort(sort: Int) { filesSort = sort; mutate(K.filesSort, sort) }
     fun isHintDismissed(key: String): Boolean = key in dismissedHints

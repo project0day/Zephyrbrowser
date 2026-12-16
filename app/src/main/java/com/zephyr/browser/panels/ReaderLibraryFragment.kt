@@ -19,7 +19,7 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.R
 import com.zephyr.browser.db.ReaderArticleEntity
@@ -180,7 +180,7 @@ class ReaderLibraryFragment : Fragment() {
             val minutes = (words / 220).coerceAtLeast(1)
             h.itemView.setOnClickListener { openArticle(a) }
             h.itemView.setOnLongClickListener {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(a.title)
                     .setPositiveButton(R.string.delete) { _, _ ->
                         io.launch {

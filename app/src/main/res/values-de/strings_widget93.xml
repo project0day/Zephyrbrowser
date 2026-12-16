@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tp_widget_label">Zephyr-Aufgabenleiste</string>
+    <string name="tp_widget_desc">Jeweils eine Aufgabe in einer einzelnen Zeile, mit Pfeilen zum Blättern durch das, was ansteht.</string>
+    <string name="tp_prev">Vorherige Aufgabe</string>
+    <string name="tp_next">Nächste Aufgabe</string>
+</resources>

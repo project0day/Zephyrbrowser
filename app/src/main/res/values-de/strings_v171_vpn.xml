@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.7.1 VPN/DNS fixes: tolerant WireGuard parsing, auth-dialog rework,
+         remote fallback, dead-tunnel watchdog, connection log, DNS provider test -->
+
+    <!-- WireGuard tolerant parser -->
+    <string name="vpn_wg_badline">Zeile %1$d: %2$s</string>
+    <string name="vpn_wg_nokey">In [Interface] fehlt PrivateKey</string>
+    <string name="vpn_wg_nopeer">Kein [Peer] mit PublicKey in der Konfiguration</string>
+    <string name="vpn_wg_noendpoint">[Peer] hat kein Endpoint — die Serveradresse ist erforderlich</string>
+    <string name="vpn_wg_badiface">Fehler in [Interface]: %1$s</string>
+    <string name="vpn_wg_badpeer">Fehler in [Peer]: %1$s</string>
+    <string name="vpn_wg_dns">Die Serveradresse konnte nicht aufgelöst werden (DNS)</string>
+    <string name="vpn_wg_no_handshake">Der WireGuard-Server antwortet nicht: kein Handshake innerhalb von 40 Sek. — Tunnel geschlossen, Internet wiederhergestellt</string>
+    <string name="vpn_wg_amnezia_note">AmneziaWG: Verschleierungsparameter werden von der nativen Amnezia-Engine angewendet</string>
+    <string name="vpn_wg_skipped_fmt">unbekannte Zeilen übersprungen: %1$d</string>
+    <string name="vpn_wg_notwg">Die Datei sieht nicht nach einer WireGuard-Konfiguration aus (kein [Interface]/[Peer])</string>
+
+    <!-- OpenVPN engine errors / watchdogs -->
+    <string name="vpn_err_dead_tunnel">Der Tunnel steht, aber es fließen keine Daten — VPN gestoppt, Internet wiederhergestellt</string>
+    <string name="vpn_err_stalled">Der Server antwortet nicht mehr — VPN gestoppt, Internet wiederhergestellt</string>
+    <string name="vpn_err_no_answer">Keiner der %1$d Server hat geantwortet — prüfe dein Netzwerk oder versuche eine andere Konfiguration</string>
+    <string name="vpn_err_perm">VPN-Berechtigung verweigert</string>
+    <string name="vpn_err_start">Der VPN-Dienst konnte nicht gestartet werden</string>
+
+    <!-- auth dialog rework -->
+    <string name="vpn_auth_optional">Kein Passwort</string>
+
+    <!-- connection log -->
+    <string name="vpn_log_title">Verbindungsprotokoll</string>
+    <string name="vpn_log_empty">Noch keine Verbindungen</string>
+    <string name="vpn_log_hint">tippen für das Protokoll</string>
+
+    <!-- DNS provider health check -->
+    <string name="dns_test">Verbindung testen</string>
+    <string name="dns_test_idle">Anbietertest</string>
+    <string name="dns_testing">Wird getestet…</string>
+    <string name="dns_test_ok_fmt">Funktioniert · %1$d ms</string>
+    <string name="dns_test_fail">Keine Antwort</string>
+    <string name="dns_test_try_plain">Der Anbieter hat nicht geantwortet — versuche den Typ „Unverschlüsselt (UDP)“ oder einen anderen Anbieter</string>
+    <string name="dns_upstream_dead">Der DNS-Anbieter antwortet nicht — Schutz gestoppt, Internet wiederhergestellt</string>
+</resources>

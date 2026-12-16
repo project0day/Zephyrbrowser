@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_bar_layout">Barra del navegador</string>
+    <string name="bar_editor_title">Barra del navegador</string>
+    <string name="bar_item_field">Campo de dirección</string>
+    <string name="bar_add_button">Añadir botón</string>
+    <string name="bar_preset_classic">Clásica</string>
+    <string name="bar_preset_thumb">Búsqueda abajo</string>
+    <string name="bar_move_left">Mover a la izquierda</string>
+    <string name="bar_move_right">Mover a la derecha</string>
+    <string name="bar_remove">Quitar</string>
+</resources>

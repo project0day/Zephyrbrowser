@@ -8,7 +8,7 @@ import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.ui.GenerativeWaveView
@@ -135,7 +135,7 @@ object AiVoice {
             transcribeAsync(activity, file, onText)
         }
 
-        val dialog = MaterialAlertDialogBuilder(ctx)
+        val dialog = ZDialogBuilder(ctx)
             .setView(box)
             .setPositiveButton(R.string.voice_stop) { _, _ -> finish(true) }
             .setNegativeButton(R.string.cancel) { _, _ -> finish(false) }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_action_sheets">Menús de acciones</string>
+    <string name="set_action_sheets_sum">Un solo estilo para pulsación larga en enlaces e imágenes, descargas y archivos</string>
+    <string name="ctx_q_new_tab">Nueva pestaña</string>
+    <string name="ctx_q_background">En segundo plano</string>
+    <string name="ctx_q_private">Privada</string>
+    <string name="ctx_q_copy">Copiar</string>
+    <string name="ctx_q_share">Compartir</string>
+    <string name="ctx_q_save">Guardar</string>
+    <string name="ctx_q_lens">Buscar</string>
+    <string name="ctx_g_link">Enlace</string>
+    <string name="ctx_g_image">Imagen</string>
+    <string name="ctx_image_title">Imagen</string>
+    <string name="ctx_open_image_tab">Abrir imagen en pestaña nueva</string>
+    <string name="ctx_copy_image">Copiar imagen</string>
+    <string name="ctx_copy_image_url">Copiar dirección de la imagen</string>
+    <string name="ctx_copy_link_text">Copiar texto del enlace</string>
+    <string name="ctx_open_external">Abrir en otra app</string>
+    <string name="ctx_download_link">Descargar enlace</string>
+    <string name="ctx_image_copied">Imagen copiada</string>
+    <string name="ctx_image_failed">No se pudo obtener la imagen</string>
+    <string name="as_open_folder">Mostrar en carpeta</string>
+    <string name="as_copy_source">Copiar enlace de origen</string>
+    <string name="as_open_source">Abrir origen</string>
+    <string name="as_open">Abrir</string>
+    <string name="as_rename">Renombrar</string>
+    <string name="as_delete">Eliminar</string>
+    <string name="as_info">Detalles</string>
+    <string name="as_open_with">Abrir con</string>
+    <string name="as_more">Más</string>
+</resources>

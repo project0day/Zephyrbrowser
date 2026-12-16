@@ -1,5 +1,7 @@
 package com.zephyr.browser.panels
 
+import com.zephyr.browser.ui.ZDialogBuilder
+
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
@@ -103,7 +105,7 @@ class OfflinePanelFragment : Fragment() {
         val options = arrayOf(
             ctx.getString(R.string.offline_open_online),
             ctx.getString(R.string.delete))
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(p.title.ifEmpty { p.url })
             .setItems(options) { d, which ->
                 when (which) {

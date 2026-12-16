@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_bar_layout">Панель браузера</string>
+    <string name="bar_editor_title">Панель браузера</string>
+    <string name="bar_item_field">Поле поиска</string>
+    <string name="bar_add_button">Добавить кнопку</string>
+    <string name="bar_preset_classic">Классическая</string>
+    <string name="bar_preset_thumb">Поиск внизу</string>
+    <string name="bar_move_left">Левее</string>
+    <string name="bar_move_right">Правее</string>
+    <string name="bar_remove">Убрать</string>
+</resources>

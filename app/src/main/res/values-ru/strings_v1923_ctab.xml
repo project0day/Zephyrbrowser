@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_custom_tabs">Встроенный браузер для приложений</string>
+    <string name="set_custom_tabs_sum">Ссылки, которые приложение открывает «внутри себя» (X, Telegram…), показываются в лёгком окне поверх него; ✕ или «Назад» — обратно в приложение, ваши вкладки не трогаются</string>
+    <string name="ctab_open_in_browser">Открыть в Zephyr</string>
+    <string name="ctab_open_with">Открыть в другом приложении</string>
+</resources>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.6 strings (EN) -->
+<resources>
+    <string name="appearance_global_msg">Dies ist die Standardeinstellung — sie gilt für alle Websites. Öffne eine Website und nutze dort „Erscheinungsbild“, um sie individuell festzulegen.</string>
+
+    <string name="pwd_check_leaks">Auf Lecks prüfen</string>
+    <string name="pwd_check_leaks_all">Alle Passwörter auf Lecks prüfen</string>
+    <string name="pwd_checking">Prüfe…</string>
+    <string name="pwd_leak_safe">Passwort nicht in bekannten Lecks gefunden ✓</string>
+    <string name="pwd_leak_found">Passwort in Lecks gefunden!</string>
+    <string name="pwd_leak_found_fmt">Dieses Passwort kommt %1$s-mal in bekannten Datenlecks vor. Wir empfehlen dringend, es zu ändern.</string>
+    <string name="pwd_leak_net">Der Leck-Prüfdienst (HaveIBeenPwned) ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="pwd_leak_scan_title">Passwortprüfung</string>
+    <string name="pwd_leak_scan_msg">Geprüft: %1$d von %2$d</string>
+    <string name="pwd_leak_scan_done_fmt">Fertig: %1$d sicher, %2$d müssen geändert werden</string>
+    <string name="pwd_leak_change">Ändern</string>
+    <string name="pwd_leak_privacy_note">K-Anonymitäts-Protokoll: Es werden nur die ersten 5 Zeichen des Passwort-Hashes gesendet — das Passwort selbst verlässt dieses Gerät nie.</string>
+
+    <string name="grp_personal_data">Persönliche Daten</string>
+    <string name="set_backup_screen">Sicherung</string>
+    <string name="set_backup_include">Was einbezogen werden soll</string>
+    <string name="bk_bookmarks">Lesezeichen und Ordner</string>
+    <string name="bk_quick">Kacheln im Schnellzugriff</string>
+    <string name="bk_history">Verlauf</string>
+    <string name="bk_settings">Einstellungen</string>
+    <string name="bk_vpn">VPN-Konfigurationen</string>
+    <string name="bk_auto">Wöchentliche automatische Sicherung</string>
+    <string name="bk_auto_sum">In Downloads/Zephyr wird automatisch eine Kopie erstellt + eine Benachrichtigung</string>
+    <string name="bk_last">Letzte Kopie: %s</string>
+    <string name="bk_last_never">Noch keine Sicherung erstellt</string>
+    <string name="bk_now">Jetzt eine Sicherung erstellen</string>
+    <string name="bk_now_sum">Erstellt eine .json-Datei — verschiebe sie auf ein anderes Gerät</string>
+    <string name="bk_auto_done">Automatische Sicherung erstellt</string>
+    <string name="bk_auto_failed">Automatische Sicherung fehlgeschlagen — versuche es manuell</string>
+
+    <string name="set_pull_refresh">Zum Aktualisieren nach unten ziehen</string>
+    <string name="set_omnibox_swipe">Auf der Adressleiste nach unten wischen — aktualisieren</string>
+    <string name="set_double_tap">Doppeltippen — Seitenanfang/-ende</string>
+
+    <string name="set_night_schedule">Nachtmodus nach Zeitplan</string>
+    <string name="set_night_schedule_sum">Dunkles App- und Seiten-Design automatisch zu den festgelegten Zeiten</string>
+    <string name="set_night_from">Beginnt</string>
+    <string name="set_night_to">Endet</string>
+
+    <string name="menu_save_offline">Für Offline-Lesung speichern</string>
+    <string name="offline_saved">Seite zum Lesen ohne Netzwerk gespeichert</string>
+    <string name="offline_failed">Seite konnte nicht gespeichert werden</string>
+    <string name="offline_empty">Keine gespeicherten Seiten. Öffne eine Website und wähle im Menü „Für Offline-Lesung speichern“</string>
+    <string name="set_offline">Offline-Seiten</string>
+    <string name="offline_open_online">Online öffnen</string>
+
+    <string name="translate_selection">Übersetzen</string>
+    <string name="translating">Übersetze…</string>
+    <string name="translate_failed">Übersetzung nicht möglich. Prüfe deine Verbindung</string>
+    <string name="translate_copy">Übersetzung kopieren</string>
+
+    <string name="tg_add">Zur Gruppe hinzufügen</string>
+    <string name="tg_new_group">Neue Gruppe</string>
+    <string name="tg_remove">Aus Gruppe entfernen</string>
+    <string name="tg_close_group">Gruppe schließen</string>
+    <string name="tg_no_group">Keine Gruppe</string>
+    <string name="tg_name_hint">Gruppenname</string>
+    <string name="tg_saved">Tab ist in der Gruppe „%s“</string>
+
+    <string name="dl_system_public">Datei an den System-Downloader übergeben — sie erscheint im Ordner „Downloads“</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.12: Files launch-probe dialog (MainActivity shows it when the
+     Files screen died before its own code could run) -->
+<resources>
+    <string name="files_probe_title">Impossibile aprire File</string>
+    <string name="files_probe_body">La schermata File si è arrestata in modo anomalo all\'avvio. È stato salvato un report di errore: invialo per individuare la causa esatta.</string>
+</resources>

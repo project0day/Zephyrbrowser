@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.91: second widget (tasks) and the wider colour set. -->
+<resources>
+    <string name="tw_widget_label">Zephyr-Aufgaben</string>
+    <string name="tw_widget_desc">Was ansteht, auf dem Startbildschirm. Tippe, um die Liste zu öffnen, oder auf das Plus, um eine Aufgabe hinzuzufügen.</string>
+    <string name="tw_title">Aufgaben</string>
+    <string name="tw_add">Aufgabe hinzufügen</string>
+    <string name="tw_empty">Nichts geplant — tippe auf +, um eine hinzuzufügen</string>
+    <string name="tw_more_fmt">und %1$d weitere</string>
+    <string name="tw_sample1">09:30 · Kunden anrufen</string>
+    <string name="tw_sample2">Morgen · Angebot senden</string>
+
+    <string name="wg_theme_ocean">Ozean</string>
+    <string name="wg_theme_teal">Petrol</string>
+    <string name="wg_theme_green">Grün</string>
+    <string name="wg_theme_plum">Pflaume</string>
+    <string name="wg_theme_rose">Rosa</string>
+    <string name="wg_theme_amber">Bernstein</string>
+    <string name="wg_theme_graphite">Graphit</string>
+    <string name="wg_theme_sand">Sand</string>
+</resources>

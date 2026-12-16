@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ht_group_browse">Браузер</string>
+    <string name="ht_group_search">Поиск</string>
+    <string name="ht_group_ai">Помощник</string>
+    <string name="ht_group_data">Мои данные</string>
+    <string name="ht_group_protect">Защита</string>
+    <string name="ht_group_settings">Настройки</string>
+    <string name="ht_hint">Нажмите на инструмент ниже, чтобы добавить. Стрелки меняют порядок.</string>
+    <string name="ht_on_home">На главной · %1$d</string>
+    <string name="ht_empty">Пока пусто — добавьте инструменты ниже</string>
+    <string name="ht_remove">Убрать</string>
+    <string name="ht_add_more">Добавить</string>
+    <string name="ht_add_fmt">Добавить: %1$s</string>
+</resources>

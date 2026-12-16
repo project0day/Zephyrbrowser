@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vpn_imported_many">Importierte Profile: %1$d</string>
+    <string name="vpn_imported_partial">Importiert: %1$d · kein WireGuard oder fehlerhaft: %2$d</string>
+    <string name="vpn_ping_button">Ping</string>
+    <string name="vpn_ping_tunnel_up">Trenne das VPN, um den Ping zu messen: durch den Tunnel ist er doppelt</string>
+    <string name="vpn_ping_ms">%1$d ms</string>
+    <string name="vpn_ping_none">Keine Antwort</string>
+    <string name="vpn_ping_toggle">Server-Ping</string>
+    <string name="vpn_ping_toggle_sum">Zeigt, wie schnell der Server jedes Profils antwortet. Ein Server, der Ping ignoriert, zeigt «—», kann aber funktionieren</string>
+</resources>

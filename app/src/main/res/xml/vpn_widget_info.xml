@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v1.9.22: the VPN widget — two cells wide, one row tall, can be stretched.
+  Not reconfigurable: it always toggles the profile chosen on the VPN screen.
+  updatePeriodMillis 0: VpnController pushes every state change.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:maxResizeWidth="480dp"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_vpn"
+    android:previewLayout="@layout/widget_vpn"
+    android:description="@string/vw_widget_desc" />

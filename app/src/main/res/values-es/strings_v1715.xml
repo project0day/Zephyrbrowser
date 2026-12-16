@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.15: text-selection actions (translate/search/share/read-aloud), video
+     sniffer iframe players, APK install unknown-sources flow, misc fixes. -->
+<resources>
+    <!-- ==== selection ActionMode actions (long-press text selection menu) ==== -->
+    <string name="sel_translate">Traducir</string>
+    <string name="sel_search">Buscar</string>
+    <string name="sel_share">Compartir</string>
+    <string name="sel_tts">Leer en voz alta</string>
+    <string name="sel_translate_title">Traducción de la selección</string>
+    <string name="sel_translating">Traduciendo la selección…</string>
+    <string name="sel_translate_failed">No se ha podido traducir el texto seleccionado</string>
+    <string name="sel_empty">No se ha podido capturar el texto seleccionado</string>
+    <string name="sel_copy_result">Copiar traducción</string>
+    <string name="sel_tts_on">Leyendo en voz alta el texto seleccionado</string>
+    <string name="sel_tts_fail">La síntesis de voz no está disponible</string>
+
+    <!-- ==== video sniffer: cross-origin iframe players ==== -->
+    <string name="sniff_embed">Reproductor · %1$s</string>
+    <string name="sniff_open_tab">Abrir en una pestaña nueva</string>
+    <string name="sniff_player_hint">El reproductor está incrustado desde otro origen: ábrelo en una pestaña nueva y el sniffer capturará el enlace directo del vídeo</string>
+
+    <!-- ==== APK install (unknown sources flow, Android 8+) ==== -->
+    <string name="install_action">Instalar app</string>
+    <string name="install_unknown_title">Permitir instalaciones desde Zephyr</string>
+    <string name="install_unknown_text">Android requiere permiso para instalar apps desde este origen. Toca «Abrir ajustes» y activa «Permitir desde este origen»; después vuelve y toca «Instalar» de nuevo.</string>
+    <string name="install_open_settings">Abrir ajustes</string>
+</resources>

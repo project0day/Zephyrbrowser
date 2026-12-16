@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.9.1: the assistant status line. These are read by the USER, not
+     by the model, so they are resources — see the note in AiTools.run. -->
+<resources>
+    <string name="st_page_read">Lettura della pagina…</string>
+    <string name="st_page_extract">Raccolta dei dati dalla pagina…</string>
+    <string name="st_page_click">Tocco sulla pagina…</string>
+    <string name="st_page_fill">Compilazione del campo…</string>
+    <string name="st_page_scroll">Scorrimento…</string>
+    <string name="st_page_forms">Esame del modulo…</string>
+    <string name="st_page_shot">Cattura della pagina…</string>
+    <string name="st_run_js">Esecuzione dello script sulla pagina…</string>
+    <string name="st_script_new">Creazione dello script…</string>
+    <string name="st_find_all">Ricerca ovunque…</string>
+    <string name="st_find_file">Ricerca del file…</string>
+    <string name="st_read_file">Lettura del file…</string>
+    <string name="st_see_history">Controllo della cronologia…</string>
+    <string name="st_see_bookmarks">Controllo dei segnalibri…</string>
+    <string name="st_see_downloads">Controllo dei download…</string>
+    <string name="st_see_dir">Ricerca nella cartella…</string>
+    <string name="st_write_file">Scrittura del file…</string>
+    <string name="st_mkdir">Creazione della cartella…</string>
+    <string name="st_delete">Eliminazione…</string>
+    <string name="st_copy">Copia…</string>
+    <string name="st_move">Spostamento…</string>
+    <string name="st_zip">Creazione dell\'archivio…</string>
+    <string name="st_tpl_save">Salvataggio del modello…</string>
+    <string name="st_tpl_fill">Compilazione del modello…</string>
+    <string name="st_cv_build">Composizione del curriculum…</string>
+    <string name="st_cv_data">Preparazione dei dati del curriculum…</string>
+    <string name="st_render">Impaginazione del documento…</string>
+    <string name="st_doc_build">Composizione del documento…</string>
+    <string name="st_doc_read">Lettura del documento…</string>
+    <string name="st_doc_fill">Compilazione del documento…</string>
+    <string name="st_doc_new">Creazione del documento…</string>
+    <string name="st_pdf_read">Lettura del PDF…</string>
+    <string name="st_pdf_fields">Controllo dei campi del PDF…</string>
+    <string name="st_pdf_fill">Compilazione del PDF…</string>
+    <string name="st_pdf_stamp">Applicazione del timbro nel PDF…</string>
+    <string name="st_pdf_layout">Controllo del layout di pagina…</string>
+    <string name="st_pdf_render">Rendering della pagina…</string>
+    <string name="st_form_scan">Ricerca dei campi del modulo…</string>
+    <string name="st_form_fill">Compilazione del modulo…</string>
+    <string name="st_task_new">Impostazione del promemoria…</string>
+    <string name="st_task_list">Controllo delle attività…</string>
+    <string name="st_task_done">Segnalazione come completato…</string>
+    <string name="st_task_del">Eliminazione dell\'attività…</string>
+    <string name="st_open_fmt">Apertura di %1$s…</string>
+    <string name="st_search_fmt">Ricerca nel browser: %1$s…</string>
+</resources>

@@ -187,9 +187,10 @@ object AiFloatingBubble {
 
         holder.setOnLongClickListener { v ->
             val menu = PopupMenu(ctx, v)
-            menu.menu.add(0, 1, 0, ctx.getString(R.string.ai_bubble_open))
-            menu.menu.add(0, 2, 1, ctx.getString(R.string.ai_new_chat))
-            menu.menu.add(0, 3, 2, ctx.getString(R.string.ai_bubble_hide))
+            menu.menu.add(0, 1, 0, ctx.getString(R.string.ai_bubble_open)).setIcon(R.drawable.ic_ai)
+            menu.menu.add(0, 2, 1, ctx.getString(R.string.ai_new_chat)).setIcon(R.drawable.ic_add)
+            menu.menu.add(0, 3, 2, ctx.getString(R.string.ai_bubble_hide)).setIcon(R.drawable.ic_visibility_off)
+            AiUi.withIcons(ctx, menu)
             menu.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> { hide(activity); AiAssistantSheet.reopen(activity) }

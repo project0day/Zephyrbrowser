@@ -9,7 +9,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 
 /**
@@ -52,6 +52,22 @@ object SettingsSearch {
             Entry(appearance, "appearance", appearance, s(R.string.ss_k02)),
             Entry(s(R.string.set_home_screen), "home", s(R.string.set_home_screen), s(R.string.ss_k03)),
             Entry(s(R.string.set_menu), "menu", s(R.string.set_menu), s(R.string.ss_k04)),
+
+            // ── single settings (v1.9.17+): found by their own name and summary ──
+            Entry(s(R.string.set_restore_tabs), "general", general, s(R.string.h_restore_tabs)),
+            Entry(s(R.string.set_crash_restore), "general", general, s(R.string.h_crash_restore)),
+            Entry(s(R.string.set_instant_back), "general", general, s(R.string.h_instant_back)),
+            Entry(s(R.string.set_tab_sleep), "general", general, s(R.string.h_tab_sleep) + " " + s(R.string.set_tab_sleep_after)),
+            Entry(s(R.string.set_bg_playback), "general", general, s(R.string.set_media) + " " + s(R.string.h_bg_playback)),
+            Entry(s(R.string.set_auto_pip), "general", general, s(R.string.set_media) + " PiP " + s(R.string.h_auto_pip)),
+            Entry(s(R.string.set_cookie_banners), "privacy", privacy, "cookie gdpr " + s(R.string.site_cookies)),
+            Entry(s(R.string.nav_bar_style), "appearance", appearance, ""),
+            Entry(s(R.string.set_tab_animations), "appearance", appearance, s(R.string.set_effects) + " " + s(R.string.h_tab_animations)),
+            Entry(s(R.string.set_site_color), "appearance", appearance, s(R.string.set_effects) + " " + s(R.string.h_site_color)),
+            Entry(s(R.string.set_progress_glow), "appearance", appearance, s(R.string.set_effects) + " " + s(R.string.h_progress_glow)),
+            Entry(s(R.string.set_haptics), "appearance", appearance, s(R.string.set_effects) + " " + s(R.string.h_haptics)),
+            Entry(s(R.string.weather_city), "home", s(R.string.set_home_screen), ""),
+            Entry(s(R.string.home_previews_title), "home", s(R.string.set_home_screen), s(R.string.home_previews_sum)),
 
             // ── assistant ────────────────────────────────────────────────────
             Entry(ai, "ai", ai, s(R.string.ss_k05)),
@@ -152,7 +168,7 @@ object SettingsSearch {
             })
         }
 
-        val dialog = MaterialAlertDialogBuilder(ctx)
+        val dialog = ZDialogBuilder(ctx)
             .setView(root)
             .setNegativeButton(R.string.cancel, null)
             .create()

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.91: second widget (tasks) and the wider colour set. -->
+<resources>
+    <string name="tw_widget_label">Tareas de Zephyr</string>
+    <string name="tw_widget_desc">Lo que toca, en la pantalla de inicio. Toca para abrir la lista o el más para añadir una tarea.</string>
+    <string name="tw_title">Tareas</string>
+    <string name="tw_add">Añadir tarea</string>
+    <string name="tw_empty">Nada previsto: toca + para añadir una tarea</string>
+    <string name="tw_more_fmt">y %1$d más</string>
+    <string name="tw_sample1">09:30 · Llamar al cliente</string>
+    <string name="tw_sample2">Mañana · Enviar el presupuesto</string>
+
+    <string name="wg_theme_ocean">Océano</string>
+    <string name="wg_theme_teal">Verde azulado</string>
+    <string name="wg_theme_green">Verde</string>
+    <string name="wg_theme_plum">Ciruela</string>
+    <string name="wg_theme_rose">Rosa</string>
+    <string name="wg_theme_amber">Ámbar</string>
+    <string name="wg_theme_graphite">Grafito</string>
+    <string name="wg_theme_sand">Arena</string>
+</resources>

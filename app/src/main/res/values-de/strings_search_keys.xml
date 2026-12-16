@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.88: extra words that should find a settings entry. The titles already
+     came from resources; these keywords did not, so searching Settings by
+     keyword only ever worked in Russian. -->
+<resources>
+    <string name="ss_k01">suchmaschine start sprache homepage startseite</string>
+    <string name="ss_k02">design farbe dunkel hell schrift akzent</string>
+    <string name="ss_k03">startbildschirm hintergrundbild feed zuletzt lesezeichen</string>
+    <string name="ss_k04">menü schaltflächen reihenfolge kacheln</string>
+    <string name="ss_k05">ki assistent modell schlüssel api neuronale netze</string>
+    <string name="ss_k06">tools zugriff berechtigungen schalter</string>
+    <string name="ss_k07">gedächtnis fakten merken</string>
+    <string name="ss_k08">stimme mikrofon erkennung sprache diktat</string>
+    <string name="ss_k09">arbeitsbereich ordner dateien projekte</string>
+    <string name="ss_k10">skripte javascript</string>
+    <string name="ss_k11">agent kopplung verbindung brücke</string>
+    <string name="ss_k12">schwarm mehrere modelle team</string>
+    <string name="ss_k13">datenschutz privat inkognito cookies javascript</string>
+    <string name="ss_k14">verbrennen löschen alles feuer panik</string>
+    <string name="ss_k15">sicherheit fingerabdruck passwort sperre</string>
+    <string name="ss_k16">werbung blockierung filter banner</string>
+    <string name="ss_k17">websites berechtigungen kamera mikrofon standort</string>
+    <string name="ss_k18">vpn proxy tunnel wireguard</string>
+    <string name="ss_k19">dns verschlüsselung resolver</string>
+    <string name="ss_k20">cache websitedaten speicher platz</string>
+    <string name="ss_k21">löschen verlauf cookies daten</string>
+    <string name="ss_k22">backup sicherung kopie export import</string>
+    <string name="ss_k23">lesezeichen favoriten</string>
+    <string name="ss_k24">verlauf besuche</string>
+    <string name="ss_k25">downloads heruntergeladen</string>
+    <string name="ss_k26">passwörter anmeldungen logins</string>
+    <string name="ss_k27">karten zahlung zahlungen</string>
+    <string name="ss_k28">automatisches ausfüllen formular adresse name</string>
+    <string name="ss_k29">skripte benutzerskripte</string>
+    <string name="ss_k30">aufgaben erinnerungen alarm kalender termine</string>
+    <string name="ss_k31">vorlagen dokumente rechnung angebot</string>
+    <string name="ss_k32">projekte assistent dateien code zip</string>
+    <string name="ss_k33">workflows befehle automatisierung</string>
+    <string name="ss_k34">dateien dateimanager speicher</string>
+    <string name="ss_k35">offline gespeicherte seiten</string>
+    <string name="ss_k36">bibliothek artikel lesen</string>
+    <string name="ss_k37">über version update</string>
+</resources>

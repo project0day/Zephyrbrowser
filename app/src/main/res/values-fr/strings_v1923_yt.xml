@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_yt_light">Démarrage rapide des vidéos</string>
+    <string name="set_yt_light_sum">Le blocage des pubs YouTube ne touche que le lecteur : la vidéo démarre sans attente</string>
+</resources>

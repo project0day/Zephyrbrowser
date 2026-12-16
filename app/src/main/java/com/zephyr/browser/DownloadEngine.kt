@@ -1,5 +1,7 @@
 package com.zephyr.browser
 
+import com.zephyr.browser.ui.ZDialogBuilder
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -611,7 +613,8 @@ object DownloadEngine {
     }
 
     private fun sanitize(name: String): String =
-        name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(120)
+        Urls.truncateKeepExt(
+            name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]"), "_").trim().trimStart('.').ifEmpty { "file" }, 120)
 
     // ---------------- v1.7.8: resumable transfer core ----------------
 
@@ -696,8 +699,9 @@ object DownloadEngine {
                 // a fresh download (no usable hints) sniffs the real type from the
                 // first 64 body bytes; a resumed one reuses the persisted name/mime
                 val sniff = !resuming || nameHint.isEmpty() || partial.length() == 0L
+                val headerName = Urls.parseContentDisposition(conn.getHeaderField("Content-Disposition"))
                 val rawName = sanitize(if (resuming && nameHint.isNotEmpty()) nameHint
-                else req.fileName.ifEmpty { Urls.guessName(req.url) })
+                else headerName ?: req.fileName.ifEmpty { Urls.guessName(req.url) })
                 val ins0 = try { conn.inputStream } catch (_: Exception) { return null }
                 var target: java.io.FileOutputStream? = null
                 try {
@@ -1052,7 +1056,7 @@ object DownloadEngine {
                     activity.packageManager.canRequestPackageInstalls()
                 } catch (_: Exception) { true }
                 if (!canInstall) {
-                    com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+                    ZDialogBuilder(activity)
                         .setTitle(R.string.install_unknown_title)
                         .setMessage(R.string.install_unknown_text)
                         .setPositiveButton(R.string.install_open_settings) { _, _ ->

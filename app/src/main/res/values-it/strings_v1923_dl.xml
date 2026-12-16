@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dl_active_fmt">In download · %1$d</string>
+    <string name="dl_today">Oggi</string>
+    <string name="dl_yesterday">Ieri</string>
+    <string name="dl_this_week">Questa settimana</string>
+    <string name="dl_earlier">Prima</string>
+    <string name="dl_summary_fmt">%1$d file</string>
+    <string name="dl_open_in_files">Apri in File</string>
+    <string name="dl_cat_apk">APK</string>
+    <string name="dl_select">Seleziona</string>
+    <string name="dl_select_done">Fatto</string>
+    <string name="dl_selected_fmt">Selezionati: %1$d</string>
+    <string name="dl_delete_selected_fmt">Eliminare %1$d download selezionati con i loro file?</string>
+    <string name="dl_retry">Riprova</string>
+    <string name="dl_pause">Pausa</string>
+    <string name="dl_resume">Riprendi</string>
+    <string name="dl_speed_fmt">%1$s/s</string>
+    <string name="dl_eta_fmt">mancano %1$s</string>
+    <string name="set_dl_summary">Riepilogo spazio</string>
+    <string name="set_dl_summary_sum">Dimensione totale e barra per tipo di file in cima ai Download</string>
+    <string name="set_dl_group">Raggruppa per giorno</string>
+    <string name="set_dl_group_sum">Oggi, Ieri, Questa settimana, Prima</string>
+</resources>

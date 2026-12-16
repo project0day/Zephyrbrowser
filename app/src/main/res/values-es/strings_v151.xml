@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ts_private_badge">Pestaña privada</string>
+    <string name="ts_close_all_confirm">¿Cerrar todas las pestañas de esta sección (%d)?</string>
+    <string name="adblock_youtube">Bloqueo de anuncios de YouTube</string>
+    <string name="adblock_youtube_sum">Los anuncios en vídeo de YouTube llegan desde los mismos servidores que el propio vídeo, así que necesitan su propio mecanismo: saltar, avanzar rápido y ocultar banners</string>
+    <string name="autofill_profile_title">¿Rellenar el formulario?</string>
+    <string name="autofill_profile_msg">En esta página se ha encontrado un formulario con campos personales (nombre, correo electrónico, teléfono…). Elige un perfil para rellenarlo automáticamente.</string>
+    <string name="autofill_filled">Formulario rellenado</string>
+    <string name="autofill_fill_failed">No se ha podido rellenar el formulario</string>
+    <string name="af_how_it_works">Los perfiles de autocompletado se ofrecen automáticamente cuando se detecta un formulario con campos personales (nombre, correo electrónico, teléfono, dirección). Toca «+» para crear un perfil.</string>
+    <string name="bm_search_hint">Buscar marcadores…</string>
+    <string name="bm_search_empty">No se ha encontrado nada</string>
+    <string name="bm_empty_hint">Aún no hay marcadores: añádelos desde el menú del navegador</string>
+    <string name="bm_view_mode">Lista / cuadrícula</string>
+    <string name="bm_view_list">Vista: lista</string>
+    <string name="bm_view_grid">Vista: cuadrícula</string>
+    <string name="bm_tools">Herramientas</string>
+    <string name="bm_open_current">Abrir en la pestaña actual</string>
+    <string name="set_menu">Menú del navegador</string>
+    <string name="menu_customize_title">Personalización del menú</string>
+    <string name="menu_customize_sum">Tu propio orden de los botones horizontales y las filas verticales del menú principal</string>
+    <string name="menu_tiles_section">Botones horizontales</string>
+    <string name="menu_tiles_order">Orden de los botones superiores</string>
+    <string name="menu_rows_section">Filas verticales</string>
+    <string name="menu_rows_order">Orden de las filas del menú</string>
+    <string name="menu_move_up">Subir</string>
+    <string name="menu_move_down">Bajar</string>
+    <string name="menu_reset">Restablecer</string>
+    <string name="menu_need_one">Se necesita al menos un elemento</string>
+</resources>

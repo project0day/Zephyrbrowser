@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.5.0 password vault + security (agent 1-c). en. -->
+<resources>
+    <!-- sections -->
+    <string name="vault_section">Bóveda de contraseñas</string>
+    <string name="vault_section_other">Otros</string>
+
+    <!-- gate: biometric -->
+    <string name="vault_biometric_title">Acceso a la bóveda</string>
+    <string name="vault_biometric_subtitle">Confirma tu identidad para abrir tus contraseñas</string>
+
+    <!-- gate: PIN -->
+    <string name="vault_gate_title">La bóveda está bloqueada</string>
+    <string name="vault_gate_message">Introduce el PIN de la bóveda</string>
+    <string name="vault_locked_hint">Introduce tu PIN o confirma tu identidad para abrir las contraseñas guardadas</string>
+    <string name="vault_unlock">Desbloquear</string>
+    <string name="vault_pin_label">Código PIN</string>
+    <string name="vault_wrong_pin">PIN incorrecto</string>
+    <string name="vault_locked_out">Demasiados intentos. Cierra la bóveda y vuelve a abrirla.</string>
+
+    <!-- first-run offer -->
+    <string name="vault_offer_title">¿Configurar un PIN para la bóveda?</string>
+    <string name="vault_offer_message">Un PIN o la biometría protegen tus contraseñas guardadas. Puedes cambiarlo en cualquier momento en los ajustes de Seguridad.</string>
+    <string name="vault_offer_set">Configurar</string>
+    <string name="vault_offer_skip">Omitir</string>
+
+    <!-- PIN setup / change -->
+    <string name="vault_setup_title">Nuevo PIN</string>
+    <string name="vault_setup_message">Introduce de 4 a 8 dígitos</string>
+    <string name="vault_confirm_title">Confirmar PIN</string>
+    <string name="vault_pin_too_short">El PIN debe tener de 4 a 8 dígitos</string>
+    <string name="vault_pin_mismatch">Los PIN no coinciden, inténtalo de nuevo</string>
+    <string name="vault_pin_set_done">PIN establecido</string>
+    <string name="vault_pin_removed">PIN eliminado</string>
+    <string name="vault_pin_changed">PIN cambiado</string>
+    <string name="vault_change_pin">Cambiar PIN</string>
+
+    <!-- biometrics settings -->
+    <string name="vault_biometrics">Biometría</string>
+    <string name="vault_sum_pin">Un código PIN protege el acceso a la bóveda de contraseñas</string>
+    <string name="vault_sum_biometrics">Huella o rostro en lugar del PIN</string>
+    <string name="vault_biometrics_unavailable">La biometría no está disponible en este dispositivo</string>
+    <string name="vault_need_pin_first">Configura primero un PIN para la bóveda</string>
+
+    <!-- autolock -->
+    <string name="vault_autolock">Bloqueo automático</string>
+    <string name="vault_autolock_immediately">Al salir</string>
+    <string name="vault_autolock_30s">Tras 30 segundos</string>
+    <string name="vault_autolock_1m">Tras 1 minuto</string>
+    <string name="vault_autolock_5m">Tras 5 minutos</string>
+
+    <!-- saving / autofill / entry -->
+    <string name="vault_sum_save">Ofrecer guardar contraseñas en los formularios de inicio de sesión</string>
+    <string name="vault_sum_autofill">Rellenar los formularios de inicio de sesión con los datos guardados</string>
+    <string name="vault_open">Abrir la bóveda</string>
+
+    <!-- panel -->
+    <string name="vault_search_hint">Buscar contraseñas</string>
+    <string name="vault_add_title">Añadir contraseña</string>
+    <string name="vault_edit_title">Editar contraseña</string>
+    <string name="vault_add_first">Añadir contraseña</string>
+    <string name="vault_empty_hint">La bóveda está vacía. Añade una contraseña manualmente o guarda credenciales desde los formularios de inicio de sesión: aparecerán aquí.</string>
+    <string name="vault_field_site">Sitio</string>
+    <string name="vault_field_login">Nombre de usuario</string>
+    <string name="vault_field_password">Contraseña</string>
+    <string name="vault_generate_short">Generar</string>
+    <string name="vault_need_site_login">Rellena el sitio, el nombre de usuario y la contraseña</string>
+    <string name="vault_saved">Contraseña guardada</string>
+    <string name="vault_deleted">Contraseña eliminada</string>
+    <string name="vault_open_site">Abrir sitio</string>
+    <string name="vault_encrypt_error">No se ha podido cifrar la contraseña</string>
+    <string name="vault_export_error">No se ha podido exportar el CSV</string>
+</resources>

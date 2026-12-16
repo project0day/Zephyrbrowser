@@ -16,12 +16,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ScrollView
-import android.widget.Switch
+import com.google.android.material.materialswitch.MaterialSwitch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.VaultCrypto
@@ -283,7 +283,7 @@ class PaymentsPanelFragment : Fragment() {
                 setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
             })
         })
-        val sw = Switch(ctx).apply {
+        val sw = MaterialSwitch(ctx).apply {
             isChecked = Prefs.paymentsGate
             isClickable = false      // passive — the row itself toggles
             isFocusable = false
@@ -306,7 +306,7 @@ class PaymentsPanelFragment : Fragment() {
      * one the shared two-step PIN setup runs first — cancelling it leaves the
      * switch off (the gate only enables after a PIN is actually persisted).
      */
-    private fun requestGateOn(sw: Switch) {
+    private fun requestGateOn(sw: MaterialSwitch) {
         val act = activity as? FragmentActivity
         if (act == null) { sw.isChecked = Prefs.paymentsGate; return }
         if (Prefs.pinHash.isNotEmpty()) {
@@ -486,7 +486,7 @@ class PaymentsPanelFragment : Fragment() {
             })
             addView(PanelUi.fieldWrap(zip))
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.pay_add_card)
             .setView(ScrollView(ctx).apply {
                 isVerticalScrollBarEnabled = false   // no reserved right inset (same as menu popup)
@@ -531,7 +531,7 @@ class PaymentsPanelFragment : Fragment() {
             setPadding(dp(8), dp(8), dp(8), dp(8))
             addView(PanelUi.fieldWrap(email))
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.pay_add_paypal)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->
@@ -677,7 +677,7 @@ class PaymentsPanelFragment : Fragment() {
             addView(PanelUi.fieldWrap(cvv))
             addView(PanelUi.fieldWrap(zip))
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.bm_edit)
             .setView(ScrollView(ctx).apply {
                 isVerticalScrollBarEnabled = false   // no reserved right inset (same as menu popup)

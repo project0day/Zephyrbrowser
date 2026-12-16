@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_favicon_net">Website-Symbole laden</string>
+    <string name="set_favicon_net_sum">Richtige Symbole auf Tabs und Lesezeichen. Dabei erfährt ein Symboldienst eines Drittanbieters den Domainnamen. In privaten Tabs nie verwendet.</string>
+
+    <string name="about_legal">Dokumente</string>
+    <string name="about_privacy">Datenschutzerklärung</string>
+    <string name="about_privacy_sum">Was auf dem Gerät bleibt und was es verlässt</string>
+    <string name="about_terms">Nutzungsbedingungen</string>
+    <string name="about_terms_sum">Was du kaufst und wofür du verantwortlich bist</string>
+    <string name="about_licenses">Open-Source-Lizenzen</string>
+    <string name="about_licenses_sum">Die Bibliotheken, auf denen diese App aufbaut</string>
+    <string name="about_support">Support</string>
+    <string name="about_engine_unknown">konnte nicht ermittelt werden</string>
+    <string name="about_doc_missing">Dokument nicht gefunden</string>
+    <string name="crash_report_sum">Sende die Details des letzten Absturzes von Hand über eine App deiner Wahl</string>
+</resources>

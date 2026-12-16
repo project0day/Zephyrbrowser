@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tp_widget_label">Pillola attività di Zephyr</string>
+    <string name="tp_widget_desc">Una attività alla volta in una sola riga, con le frecce per scorrere ciò che c\'è da fare.</string>
+    <string name="tp_prev">Attività precedente</string>
+    <string name="tp_next">Attività successiva</string>
+</resources>

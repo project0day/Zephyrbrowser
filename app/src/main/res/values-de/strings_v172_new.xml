@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sb_section">SponsorBlock — Videosegmente überspringen</string>
+    <string name="sb_sponsor">Gesponserte Segmente überspringen</string>
+    <string name="sb_sponsor_sum">„Dieses Video wird gesponsert von …“ — automatischer Sprung</string>
+    <string name="sb_selfpromo">Eigenwerbung überspringen</string>
+    <string name="sb_selfpromo_sum">Eigene Merchandise-Artikel / kostenpflichtige Inhalte des Kanals</string>
+    <string name="sb_interaction">Interaktionsaufrufe überspringen</string>
+    <string name="sb_interaction_sum">Erinnerungen wie „Abonnieren, liken, beitreten …“</string>
+    <string name="sb_intro">Intros überspringen</string>
+    <string name="sb_intro_sum">Intro-Animationen am Videoanfang</string>
+
+    <string name="vpn_kill_switch">Kill-Switch · automatische Wiederverbindung</string>
+    <string name="vpn_kill_switch_sum">Bricht die VPN-Verbindung ab, verbindet sie sich von selbst wieder (bis zu 5 Versuche)</string>
+    <string name="vpn_split_apps">Apps außerhalb des VPNs</string>
+    <string name="vpn_split_apps_sum">Ausgewählte Apps umgehen den Tunnel</string>
+    <string name="vpn_split_title">Apps außerhalb des VPNs</string>
+    <string name="vpn_split_empty">Keine installierten Apps</string>
+    <string name="vpn_split_hint">Aktiviere die Apps, deren Datenverkehr das VPN umgehen soll (Modus „Voller Tunnel“)</string>
+
+    <string name="us_catalog">Skript-Katalog</string>
+    <string name="us_catalog_hint">Fertige Skripte — Installation mit einem Tipp</string>
+    <string name="us_catalog_installed">Skript „%s“ installiert</string>
+</resources>

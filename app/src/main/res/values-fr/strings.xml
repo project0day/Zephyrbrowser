@@ -549,4 +549,5 @@
     <string name="autofill_offer_msg">Remplir l\'identifiant enregistré %1$s pour %2$s ?\nLe mot de passe reste masqué jusqu\'à confirmation par le verrouillage d\'écran.</string>
     <string name="autofill_fill">Remplir</string>
     <string name="save_remember_site">Mémoriser mon choix pour ce site</string>
+    <string name="autofill_bio_subtitle">%1$s · %2$s</string>
 </resources>

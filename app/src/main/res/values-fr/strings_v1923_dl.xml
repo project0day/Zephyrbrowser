@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dl_active_fmt">Téléchargement · %1$d</string>
+    <string name="dl_today">Aujourd\'hui</string>
+    <string name="dl_yesterday">Hier</string>
+    <string name="dl_this_week">Cette semaine</string>
+    <string name="dl_earlier">Plus tôt</string>
+    <string name="dl_summary_fmt">%1$d fichiers</string>
+    <string name="dl_open_in_files">Ouvrir dans Fichiers</string>
+    <string name="dl_cat_apk">APK</string>
+    <string name="dl_select">Sélectionner</string>
+    <string name="dl_select_done">Terminé</string>
+    <string name="dl_selected_fmt">Sélection : %1$d</string>
+    <string name="dl_delete_selected_fmt">Supprimer les %1$d téléchargements sélectionnés et leurs fichiers ?</string>
+    <string name="dl_retry">Réessayer</string>
+    <string name="dl_pause">Pause</string>
+    <string name="dl_resume">Reprendre</string>
+    <string name="dl_speed_fmt">%1$s/s</string>
+    <string name="dl_eta_fmt">encore %1$s</string>
+    <string name="set_dl_summary">Résumé de l\'espace</string>
+    <string name="set_dl_summary_sum">Taille totale et barre par type de fichier en haut des Téléchargements</string>
+    <string name="set_dl_group">Grouper par jour</string>
+    <string name="set_dl_group_sum">Aujourd\'hui, Hier, Cette semaine, Plus tôt</string>
+</resources>

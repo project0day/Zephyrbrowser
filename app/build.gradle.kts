@@ -2,20 +2,21 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("com.google.devtools.ksp")
 }
 
 android {
     namespace = "com.zephyr.browser"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.zephyr.browser"
         minSdk = 24
+        // v1.9.23: stays 34 on purpose — from 35 Android forces edge-to-edge and
+        // ignores statusBarColor/navigationBarColor, which the themed bars rely on
         targetSdk = 34
-        versionCode = 140
-        versionName = "1.9.15"
+        versionCode = 148
+        versionName = "1.9.23"
     }
 
     val ksProps = Properties()
@@ -57,9 +58,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     packaging {
         resources.excludes += "META-INF/*.md"
         // v1.7.79: store native libraries COMPRESSED in the APK.
@@ -73,26 +71,29 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.recyclerview:recyclerview:1.3.2")
-    implementation("androidx.fragment:fragment-ktx:1.6.2")
-    implementation("androidx.activity:activity-ktx:1.8.2")
-    implementation("androidx.webkit:webkit:1.17.1")
+    implementation("androidx.core:core-ktx:1.19.1")
+    // v1.9.22: installs the baseline profile (src/main/baseline-prof.txt) on sideloaded
+    // installs too, so ART compiles the startup/UI code ahead of time
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("com.google.android.material:material:1.14.0")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.fragment:fragment-ktx:1.9.1")
+    implementation("androidx.activity:activity-ktx:1.13.0")
+    implementation("androidx.webkit:webkit:1.18.0")
     // v1.8.0: Custom Tabs SERVICE side (user: «в твиттере ссылка открывается
     // в Kiwi, хотя браузер по умолчанию Zephyr»). Apps that open links
     // "in-app" use Custom Tabs, and Android only offers browsers that declare
     // a CustomTabsService — being the default browser does not enter into it.
-    implementation("androidx.browser:browser:1.8.0")
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
-    implementation("androidx.datastore:datastore-preferences:1.1.1")
-    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.browser:browser:1.10.0")
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5")
+    ksp("androidx.room:room-compiler:2.8.5")
+    implementation("androidx.datastore:datastore-preferences:1.3.0")
+    implementation("androidx.biometric:biometric:1.4.0")
     // v1.7.6: pull-to-refresh around the page WebView
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // v1.7.0: WireGuard protocol support (official embeddable tunnel library;
     // GoBackend + libwg-go natives for all 4 ABIs, shipped inside the AAR)
     implementation("com.wireguard.android:tunnel:1.0.20260102")
@@ -101,10 +102,10 @@ dependencies {
     // v1.7.7: QR scanner — zxing decoding core (pure Java, no camera deps)
     implementation("com.google.zxing:core:3.5.4")
     // v1.7.7: QR scanner camera preview (CameraX + its PreviewView)
-    implementation("androidx.camera:camera-core:1.4.0")
-    implementation("androidx.camera:camera-camera2:1.4.0")
-    implementation("androidx.camera:camera-lifecycle:1.4.0")
-    implementation("androidx.camera:camera-view:1.4.0")
+    implementation("androidx.camera:camera-core:1.7.0")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
     // v1.7.61: PDF text + AcroForm fields (Apache 2.0, pure Java port of PDFBox).
     // Android has PdfRenderer, but that only rasterises pages — it cannot read
     // text and cannot touch form fields, which is the whole point here.

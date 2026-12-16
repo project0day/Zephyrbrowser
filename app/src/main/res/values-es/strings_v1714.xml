@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.14: reorderable Files tabs, home page variants + custom page,
+     on-demand video sniffer probe, translate confirm button. -->
+<resources>
+    <!-- Files: tab order -->
+    <string name="files_tab_order">Orden de las pestañas</string>
+    <string name="files_tab_order_hint">Mantén pulsada una pestaña para cambiar el orden</string>
+    <string name="files_tab_order_reset">Predeterminado</string>
+    <string name="files_tab_move_up">Subir</string>
+    <string name="files_tab_move_down">Bajar</string>
+
+    <!-- Home: page variants -->
+    <string name="home_page_variant">Página de inicio</string>
+    <string name="home_variant_standard">Estándar</string>
+    <string name="home_variant_minimal">Minimalista</string>
+    <string name="home_variant_clock">Reloj</string>
+    <string name="home_variant_sites">Cuadrícula de sitios</string>
+    <string name="home_variant_custom">Página personalizada</string>
+    <string name="home_variant_standard_desc">Búsqueda, enlaces rápidos, recientes y marcadores</string>
+    <string name="home_variant_minimal_desc">Solo búsqueda, nada más</string>
+    <string name="home_variant_clock_desc">Reloj grande, fecha y búsqueda</string>
+    <string name="home_variant_sites_desc">Cuadrícula grande de sitios favoritos</string>
+    <string name="home_variant_custom_desc">Tu archivo HTML o URL como pantalla de inicio</string>
+    <string name="home_custom_url_hint">Ruta o URL, p. ej., /storage/emulated/0/index.html</string>
+    <string name="home_custom_empty">Introduce una ruta de archivo HTML o una URL</string>
+    <string name="home_custom_missing">Archivo no encontrado: comprueba la ruta</string>
+    <string name="home_custom_open_settings">Permitir acceso a archivos</string>
+
+    <!-- Sniffer: on-demand probe -->
+    <string name="sniff_refresh">Buscar vídeos en la página</string>
+    <string name="sniff_scanning">Analizando la página…</string>
+    <string name="sniff_found_n">Vídeos encontrados: %1$d</string>
+
+    <!-- Translate: confirm button -->
+    <string name="translate_do">Traducir</string>
+</resources>

@@ -10,7 +10,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import java.io.File
 
@@ -60,7 +60,7 @@ object PdfViewer {
             })
         }
 
-        val dialog = MaterialAlertDialogBuilder(ctx).setView(root).create()
+        val dialog = ZDialogBuilder(ctx).setView(root).create()
 
         root.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL

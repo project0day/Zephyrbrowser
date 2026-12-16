@@ -15,7 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.R
 import com.zephyr.browser.ai.AiAssistantSheet
@@ -152,7 +152,7 @@ class WorkflowsPanelFragment : Fragment() {
             getString(R.string.wf_schedule) to { schedule(f) },
             getString(R.string.delete) to { AiWorkflows.remove(f.id); render() }
         )
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle("/" + f.name)
             .setItems(actions.map { it.first }.toTypedArray()) { _, w -> actions[w].second() }
             .show()
@@ -199,7 +199,7 @@ class WorkflowsPanelFragment : Fragment() {
                 setPadding(0, dp(8), 0, 0)
             })
         }
-        val b = MaterialAlertDialogBuilder(ctx)
+        val b = ZDialogBuilder(ctx)
             .setTitle(if (existing == null) R.string.wf_add else R.string.wf_edit)
             .setView(ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->

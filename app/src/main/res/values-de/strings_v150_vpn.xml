@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.5.0 VPN consent flow + foreground-service hardening
+         (fix: app crash when connecting with username/password) -->
+    <string name="vpn_need_consent">Android-VPN-Berechtigung erforderlich</string>
+    <string name="vpn_no_vpn_support">Auf diesem Gerät wurde keine VPN-Unterstützung gefunden</string>
+    <string name="vpn_consent_hint">Beim ersten Verbindungsaufbau fragt das System nach der Berechtigung, ein VPN einzurichten — das ist ein Standarddialog von Android</string>
+    <string name="vpn_consent_denied">VPN-Berechtigung nicht erteilt</string>
+</resources>

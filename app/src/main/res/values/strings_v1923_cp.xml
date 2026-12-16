@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cp_was">Before</string>
+    <string name="cp_palette">Palette</string>
+    <string name="cp_spectrum">Spectrum</string>
+    <string name="cp_recent">Recent</string>
+    <string name="cp_default">Default</string>
+    <string name="cp_hex">HEX code</string>
+    <string name="cp_hex_bad">Enter 6 characters, e.g. 1A73E8</string>
+    <string name="cp_apply">Apply</string>
+    <string name="set_color_sheet">New color picker</string>
+    <string name="set_color_sheet_sum">Palette, spectrum and HEX code in one sheet — tap a color or type a code</string>
+    <string name="set_adblock_v2">New ad blocker screen</string>
+    <string name="set_adblock_v2_sum">Redesigned «Ad blocking» page with stats and quick controls</string>
+    <string name="ab2_today">blocked today</string>
+    <string name="ab2_total">total</string>
+    <string name="ab2_trackers">trackers</string>
+    <string name="ab2_rules">rules</string>
+    <string name="ab2_chip_on">Active</string>
+    <string name="ab2_chip_off">Off</string>
+    <string name="ab2_power_off">Turn blocking off</string>
+    <string name="ab2_protection">Protection</string>
+    <string name="ab2_youtube_sum">Skips video ads and hides banners in the player</string>
+    <string name="ab2_add_site">Add site</string>
+    <string name="ab2_site_removed">%s removed from exceptions</string>
+    <string name="ab2_undo">Undo</string>
+    <string name="ab2_site_bad">Enter a domain, e.g. example.com</string>
+    <string name="ab2_lists_summary">%1$d of %2$d on · %3$s rules</string>
+    <string name="ab2_update_all">Update all</string>
+    <string name="ab2_cat_privacy">Trackers</string>
+    <string name="ab2_cat_ads">Ads</string>
+    <string name="ab2_loading">Downloading…</string>
+    <string name="ab2_not_loaded">not downloaded</string>
+    <string name="ab2_from_url">By link</string>
+    <string name="ab2_from_file">From file</string>
+    <string name="ab2_updated_all">Updated %1$d lists · %2$d rules</string>
+    <string name="ab2_url_bad">The link must start with http</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ht_group_browse">Browsing</string>
+    <string name="ht_group_search">Search</string>
+    <string name="ht_group_ai">Assistant</string>
+    <string name="ht_group_data">My data</string>
+    <string name="ht_group_protect">Protection</string>
+    <string name="ht_group_settings">Settings</string>
+    <string name="ht_hint">Tap a tool below to add it. Arrows change the order.</string>
+    <string name="ht_on_home">On the home screen · %1$d</string>
+    <string name="ht_empty">Nothing yet — add tools below</string>
+    <string name="ht_remove">Remove</string>
+    <string name="ht_add_more">Add</string>
+    <string name="ht_add_fmt">Add %1$s</string>
+</resources>

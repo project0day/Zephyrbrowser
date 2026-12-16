@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wg_theme_pick">Widget-Farbe</string>
+    <string name="wg_theme_dark">Dunkel</string>
+    <string name="wg_theme_light">Hell</string>
+    <string name="wg_theme_black">Schwarz</string>
+    <string name="wg_theme_blue">Blau</string>
+    <string name="wg_theme_violet">Violett</string>
+    <string name="wg_theme_glass">Klar</string>
+    <string name="wg_done">Fertig</string>
+</resources>

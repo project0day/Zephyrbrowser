@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_back_to_app">Zurück zur App</string>
+    <string name="set_back_to_app_sum">Link aus einer anderen App (X, Telegram…): Zurück geht durch seine Seiten, schließt dann den Tab und kehrt zur App zurück</string>
+</resources>

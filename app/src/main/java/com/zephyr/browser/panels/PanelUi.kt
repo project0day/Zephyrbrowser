@@ -38,7 +38,7 @@ object PanelUi {
         d
     } catch (_: Exception) { null }
 
-    fun themedColor(ctx: Context, attr: Int, fallback: Int = 0xFF5F6368.toInt()): Int = try {
+    fun themedColor(ctx: Context, attr: Int, fallback: Int = 0xFF5F6368.toInt()): Int = com.zephyr.browser.ThemePalette.overrideFor(ctx, attr) ?: try {
         val ta = ctx.theme.obtainStyledAttributes(intArrayOf(attr))
         val c = ta.getColor(0, fallback)
         ta.recycle()
@@ -68,6 +68,7 @@ object PanelUi {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         // expose layout through the tag so callers can add THIS view (the layout) into dialogs
         edit.tag = layout
+        accentize(layout)
         return edit
     }
 
@@ -103,7 +104,18 @@ object PanelUi {
         layout.addView(edit, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         edit.tag = layout
+        accentize(layout)
         return edit
+    }
+
+    /** v1.9.22 (user: «тапаю по полю — оно меняется в другой цвет»): a focused field
+     *  took the XML theme's colorPrimary — not the accent / user theme in use. */
+    private fun accentize(layout: TextInputLayout) {
+        if (Prefs.customAccent == 0) return
+        val a = accent(layout.context)
+        layout.boxStrokeColor = a
+        layout.hintTextColor = android.content.res.ColorStateList.valueOf(a)
+        layout.setEndIconTintList(android.content.res.ColorStateList.valueOf(a))
     }
 
     /** v1.7.1: custom accent when set, else theme colorPrimary — panels chrome follows it. */
@@ -281,11 +293,19 @@ object PanelUi {
         setColor(themedColor(ctx, attr))
     }
 
+    /** Surface blended ~45% toward surfaceVariant: reads as a card without any outline. */
+    fun tonal(ctx: Context): Int {
+        val a = themedColor(ctx, com.zephyr.browser.R.attr.colorSurface, 0xFFFFFFFF.toInt())
+        val b = themedColor(ctx, com.zephyr.browser.R.attr.colorSurfaceVariant, 0xFFF1F3F4.toInt())
+        fun mix(sh: Int) = (((a shr sh) and 0xFF) * 55 + ((b shr sh) and 0xFF) * 45) / 100
+        return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+    }
+
     fun cardBg(ctx: Context, radiusDp: Int = 16): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = ctx.dp(radiusDp).toFloat()
-        setColor(themedColor(ctx, com.zephyr.browser.R.attr.colorSurface, 0xFFFFFFFF.toInt()))
-        setStroke(ctx.dp(1).coerceAtLeast(1), themedColor(ctx, com.zephyr.browser.R.attr.colorOutline, 0x14000000.toInt()))
+        // v1.9.16 (user: «не нравятся контуры в пунктах»): no hairline — soft tonal fill
+        setColor(tonal(ctx))
     }
 
     /**

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.14: reorderable Files tabs, home page variants + custom page,
+     on-demand video sniffer probe, translate confirm button. -->
+<resources>
+    <!-- Files: tab order -->
+    <string name="files_tab_order">Ordine delle schede</string>
+    <string name="files_tab_order_hint">Tieni premuta una scheda per cambiare l\'ordine</string>
+    <string name="files_tab_order_reset">Predefinito</string>
+    <string name="files_tab_move_up">Sposta su</string>
+    <string name="files_tab_move_down">Sposta giù</string>
+
+    <!-- Home: page variants -->
+    <string name="home_page_variant">Pagina iniziale</string>
+    <string name="home_variant_standard">Standard</string>
+    <string name="home_variant_minimal">Minimalista</string>
+    <string name="home_variant_clock">Orologio</string>
+    <string name="home_variant_sites">Griglia di siti</string>
+    <string name="home_variant_custom">Pagina personalizzata</string>
+    <string name="home_variant_standard_desc">Ricerca, link rapidi, recenti e segnalibri</string>
+    <string name="home_variant_minimal_desc">Solo ricerca, nient\'altro</string>
+    <string name="home_variant_clock_desc">Orologio grande, data e ricerca</string>
+    <string name="home_variant_sites_desc">Griglia grande dei siti preferiti</string>
+    <string name="home_variant_custom_desc">Il tuo file HTML o URL come schermata Home</string>
+    <string name="home_custom_url_hint">Percorso o URL, es. /storage/emulated/0/index.html</string>
+    <string name="home_custom_empty">Inserisci un percorso di file HTML o un URL</string>
+    <string name="home_custom_missing">File non trovato: controlla il percorso</string>
+    <string name="home_custom_open_settings">Consenti accesso ai file</string>
+
+    <!-- Sniffer: on-demand probe -->
+    <string name="sniff_refresh">Cerca video nella pagina</string>
+    <string name="sniff_scanning">Analisi della pagina…</string>
+    <string name="sniff_found_n">Video trovati: %1$d</string>
+
+    <!-- Translate: confirm button -->
+    <string name="translate_do">Traduci</string>
+</resources>

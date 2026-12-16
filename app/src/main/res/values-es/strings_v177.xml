@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="open">Abrir</string>
+    <string name="share">Compartir</string>
+    <string name="qr_title">Escanear código QR</string>
+    <string name="qr_hint">Apunta la cámara a un código QR: enlace, Wi-Fi o texto</string>
+    <string name="qr_torch">Linterna</string>
+    <string name="qr_no_camera">Cámara no disponible</string>
+    <string name="qr_result">Resultado del escaneo</string>
+    <string name="qr_wifi_net">Red Wi-Fi del código QR:</string>
+    <string name="qr_wifi_ssid">Red</string>
+    <string name="qr_wifi_pass">Contraseña</string>
+    <string name="qr_scan_again">Escanear de nuevo</string>
+    <string name="qr_open_settings">Abrir ajustes de Wi-Fi</string>
+
+    <string name="files_title">Archivos</string>
+    <string name="files_tab_downloads">Descargas</string>
+    <string name="files_tab_media">Multimedia</string>
+    <string name="files_tab_storage">Almacenamiento</string>
+    <string name="files_search_hint">Buscar archivos…</string>
+    <string name="files_gate_title">Acceso a todos los archivos</string>
+    <string name="files_gate_text">Para explorar todas las carpetas del teléfono y crear las tuyas, concede a Zephyr acceso a todos los archivos en los ajustes del sistema (es seguro: el navegador nunca sube tus archivos).</string>
+    <string name="files_grant">Conceder acceso</string>
+    <string name="files_perm_title">Se necesita acceso a multimedia</string>
+    <string name="files_perm_text">Permite el acceso a fotos y vídeos para ver los archivos de esta pestaña.</string>
+    <string name="files_empty">Aún no hay nada aquí</string>
+    <string name="files_folder">Carpeta</string>
+    <string name="files_root">Almacenamiento del dispositivo</string>
+    <string name="files_edit">Editar</string>
+    <string name="files_rename">Cambiar de nombre</string>
+    <string name="files_show_in_folder">Mostrar en la carpeta</string>
+    <string name="files_delete_confirm">¿Eliminar este archivo? Esto no se puede deshacer.</string>
+    <string name="files_delete_failed">No se ha podido eliminar</string>
+    <string name="files_create">Crear</string>
+    <string name="files_new_note">Nueva nota (txt)</string>
+    <string name="files_new_folder">Nueva carpeta</string>
+    <string name="files_new_file">Nuevo archivo</string>
+    <string name="files_create_failed">No se ha podido crear</string>
+    <string name="files_editor">Editor</string>
+    <string name="files_save_failed">No se ha podido guardar</string>
+    <string name="files_no_app">Ninguna app puede abrir este archivo</string>
+
+    <string name="url_bar_title">ENLACE ACTUAL</string>
+    <string name="url_edit">Editar dirección</string>
+
+    <string name="menu_styles">Estilos del sitio</string>
+    <string name="styles_title">CSS para %s</string>
+    <string name="styles_hint">Tu CSS se aplica a todas las páginas de este sitio. Ejemplo: body { font-size: 17px !important; }</string>
+    <string name="styles_share">Compartir</string>
+    <string name="save_apply">Guardar y aplicar</string>
+    <string name="styles_need_site">Abre un sitio para aplicarle estilos</string>
+
+    <string name="appearance_scope_site">Solo %s</string>
+    <string name="appearance_scope_all">Todos los sitios</string>
+    <string name="appearance_reset_site">Restablecer: seguir los ajustes</string>
+
+    <string name="sniff_video">Descargar vídeo</string>
+    <string name="sniff_video_hls">Descargar vídeo (HLS)</string>
+    <string name="sniff_none">No se ha encontrado ningún vídeo en esta página</string>
+    <string name="sniff_title">Vídeos detectados</string>
+    <string name="dl_hls_progress">Segmentos: %1$d/%2$d</string>
+
+    <string name="translated_done">Página traducida</string>
+
+    <string name="reader_lib_title">Biblioteca de artículos</string>
+    <string name="reader_save_lib">Guardar en la biblioteca</string>
+    <string name="reader_lib_saved">Artículo guardado en la biblioteca</string>
+    <string name="reader_lib_updated">Artículo actualizado en la biblioteca</string>
+    <string name="reader_lib_fail">No se ha podido guardar el artículo</string>
+    <string name="reader_minutes">min</string>
+    <string name="reader_open_online">Abrir en línea</string>
+
+    <string name="ts_search_tabs">Buscar pestañas</string>
+    <string name="ts_search_hint">Título o dirección…</string>
+    <string name="ts_pinned">Fijadas</string>
+    <string name="ts_all_tabs">Pestañas</string>
+    <string name="ts_pin">Fijar pestaña</string>
+    <string name="ts_unpin">Dejar de fijar</string>
+    <string name="tg_create">Crear grupo</string>
+    <string name="tg_exists">Ya existe un grupo con este nombre</string>
+    <string name="tg_rename">Cambiar nombre del grupo</string>
+    <string name="tg_empty_group">Vaciar el grupo</string>
+    <string name="tg_close_confirm">¿Cerrar las %d pestañas del grupo?</string>
+    <string name="tg_menu">Menú del grupo</string>
+    <string name="tg_add_to">AÑADIR AL GRUPO</string>
+    <string name="tg_close_tab">Cerrar pestaña</string>
+    <string name="ts_close_ungrouped">Pestañas normales (%d)</string>
+    <string name="ts_close_group_fmt">Grupo «%s» (%d)</string>
+    <string name="ts_close_pinned">Pestañas fijadas (%d)</string>
+    <string name="ts_closed_n">Pestañas cerradas: %d</string>
+
+    <string name="bk_passwords">Contraseñas, tarjetas y autocompletado</string>
+    <string name="bk_file_password">Contraseña del archivo</string>
+    <string name="bk_file_password_hint">Contraseña (opcional)</string>
+    <string name="bk_password_included">La copia contiene contraseñas: establece una contraseña de archivo para cifrarla (AES-256).</string>
+    <string name="bk_wrong_password">Contraseña de archivo incorrecta</string>
+
+    <string-array name="translate_langs">
+        <item>English</item>
+        <item>Русский</item>
+        <item>Français</item>
+        <item>Deutsch</item>
+        <item>Español</item>
+        <item>Italiano</item>
+        <item>Polski</item>
+        <item>Українська</item>
+        <item>Türkçe</item>
+        <item>العربية</item>
+        <item>中文</item>
+        <item>日本語</item>
+    </string-array>
+    <string-array name="translate_lang_codes">
+        <item>en</item>
+        <item>ru</item>
+        <item>fr</item>
+        <item>de</item>
+        <item>es</item>
+        <item>it</item>
+        <item>pl</item>
+        <item>uk</item>
+        <item>tr</item>
+        <item>ar</item>
+        <item>zh</item>
+        <item>ja</item>
+    </string-array>
+</resources>

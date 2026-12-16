@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_files_select">Sélection multiple</string>
+    <string name="set_files_select_sum">Appui long pour sélectionner ; copier, compresser, partager ou supprimer ensemble</string>
+    <string name="fsel_count">%d sélectionné(s)</string>
+    <string name="fsel_all">Tout</string>
+    <string name="fsel_copy">Copier</string>
+    <string name="fsel_zip">ZIP</string>
+    <string name="fsel_share">Partager</string>
+    <string name="fsel_trash">Corbeille</string>
+    <string name="fsel_clip">Copié : %d</string>
+    <string name="fsel_paste">Coller ici</string>
+    <string name="fsel_open_folder">Ouvrez un dossier dans Stockage puis touchez Coller</string>
+    <string name="fsel_pasted">Collé : %d</string>
+    <string name="fsel_paste_partial">Collé : %1$d, échec : %2$d</string>
+    <string name="fsel_zip_name">Nom de l\'archive</string>
+    <string name="fsel_zipping">Création de l\'archive…</string>
+    <string name="fsel_zip_done">Archive prête : %s</string>
+    <string name="fsel_zip_failed">Impossible de créer l\'archive</string>
+    <string name="fsel_no_share">Les dossiers ne peuvent pas être envoyés — choisissez des fichiers</string>
+    <string name="fsel_trashed">Mis à la corbeille : %d</string>
+</resources>

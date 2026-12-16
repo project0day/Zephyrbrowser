@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tools">Outils</string>
+    <string name="home_continue">Reprendre</string>
+    <string name="home_variant_hub">Aurore</string>
+    <string name="home_variant_hub_desc">Carte « Reprendre », vos outils, téléchargement en direct</string>
+    <string name="home_tools_title">Outils de l\'accueil</string>
+    <string name="home_tools_edit">Personnaliser</string>
+    <string name="home_tools_more">Outils disponibles</string>
+    <string name="home_dl_more">+%d autres</string>
+    <string name="menu_title_full">Menu</string>
+    <string name="menu_search_hint">Rechercher dans le menu</string>
+    <string name="menu_style">Style du menu</string>
+    <string name="menu_style_list">Liste compacte</string>
+    <string name="menu_style_full">Plein écran</string>
+    <string name="menu_custom_section">Mes éléments</string>
+    <string name="menu_custom_add">Ajouter un élément</string>
+    <string name="menu_custom_title_hint">Nom</string>
+    <string name="menu_custom_value_hint">Adresse ou JavaScript</string>
+    <string name="menu_custom_link">Lien</string>
+    <string name="menu_custom_script">Script</string>
+    <string name="menu_custom_delete">Supprimer</string>
+    <string name="home_tools_add">Ajouter</string>
+    <string name="home_tools_change">Modifier</string>
+    <string name="home_greet_morning">Bonjour</string>
+    <string name="home_greet_day">Bon après-midi</string>
+    <string name="home_greet_evening">Bonsoir</string>
+    <string name="home_greet_night">Bonne nuit</string>
+    <string name="home_protect_on">Protection activée</string>
+    <string name="home_protect_off">Protection désactivée</string>
+    <string name="home_blocked_n">%s bloqués</string>
+    <string name="set_find_hint">Rechercher un paramètre</string>
+    <string name="set_protect_high">Protection : élevée</string>
+    <string name="set_protect_off">La protection est désactivée</string>
+    <string name="set_protect_sub">Bloqueur de pubs et anti-pistage</string>
+    <string name="set_protect_total">au total</string>
+    <string name="set_protect_today">aujourd\'hui</string>
+    <string name="pw_no_user">Sans nom d\'utilisateur</string>
+    <string name="pw_show">Afficher le mot de passe</string>
+    <string name="home_weather_query">météo</string>
+    <string name="home_weather_title">Météo sur l\'accueil</string>
+    <string name="home_weather_sum">Température et ville à côté du message d\'accueil (wttr.in)</string>
+    <string name="aurora_style">Fond Aurore</string>
+    <string-array name="aurora_styles">
+        <item>Aurore</item>
+        <item>Coucher de soleil</item>
+        <item>Océan</item>
+        <item>Forêt</item>
+        <item>Néon</item>
+        <item>Monochrome</item>
+        <item>Sans dégradé</item>
+    </string-array>
+    <string name="weather_city">Ville de la météo</string>
+    <string name="weather_city_auto">Automatique</string>
+    <string name="weather_city_hint">ex. Paris</string>
+    <string name="weather_city_msg">Laissez vide pour détecter la ville automatiquement (d\'après l\'adresse réseau ; un VPN peut la fausser).</string>
+    <string name="nav_bar_style">Couleur de la barre de navigation</string>
+    <string-array name="nav_bar_styles">
+        <item>Comme le site</item>
+        <item>Comme la barre d\'outils</item>
+        <item>Couleur de fond</item>
+    </string-array>
+    <string name="popup_ad_blocked">Pop-up publicitaire bloquée</string>
+    <string name="media_channel">Lecture multimédia</string>
+    <string name="media_play">Lire</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_back10">Reculer de 10 s</string>
+    <string name="media_fwd10">Avancer de 10 s</string>
+    <string name="home_previews_title">Aperçus des sites</string>
+    <string name="home_previews_sum">Petites captures des pages sur les cartes de l\'accueil au lieu des seules icônes</string>
+    <!-- v1.9.22 -->
+    <string name="set_crash_restore">Restaurer après un plantage</string>
+    <string name="h_crash_restore">Si le navigateur s\'est fermé à cause d\'une erreur, proposer de rouvrir les onglets</string>
+    <string name="set_instant_back">Retour instantané aux pages</string>
+    <string name="h_instant_back">Précédent, Suivant et le retour à un onglet affichent la page telle qu\'elle était, sans la recharger</string>
+    <string name="set_tab_sleep">Onglets en veille</string>
+    <string name="h_tab_sleep">Les onglets inutilisés depuis un moment libèrent leur mémoire ; ils reviennent avec leur historique et leur position</string>
+    <string name="set_tab_sleep_after">Mettre en veille après</string>
+    <string name="minutes_n">%d min</string>
+    <string name="set_media">Multimédia</string>
+    <string name="set_bg_playback">Lecture en arrière-plan</string>
+    <string name="h_bg_playback">L\'audio et la vidéo continuent quand vous quittez le navigateur ou verrouillez l\'écran</string>
+    <string name="set_auto_pip">Picture-in-picture</string>
+    <string name="h_auto_pip">Appuyer sur Accueil pendant une vidéo la place dans une petite fenêtre au-dessus des autres applis</string>
+    <string name="set_cookie_banners">Bannières de cookies</string>
+    <string-array name="cookie_banner_modes">
+        <item>Afficher</item>
+        <item>Fermer et refuser</item>
+        <item>Fermer et accepter</item>
+    </string-array>
+    <string name="crash_restore_title">Le navigateur s\'est fermé de façon inattendue</string>
+    <string name="crash_restore_msg">Restaurer les onglets qui étaient ouverts ?</string>
+    <string name="crash_restore_yes">Restaurer</string>
+    <string name="crash_restore_no">Non</string>
+    <string name="theme_group_mine">Mes thèmes</string>
+    <string name="theme_group_light">Clairs</string>
+    <string name="theme_group_dark">Sombres</string>
+    <string name="theme_create">Créer</string>
+    <string name="theme_editor_title">Nouveau thème</string>
+    <string name="theme_edit_title">Modifier le thème</string>
+    <string name="theme_name_hint">Nom</string>
+    <string name="theme_my_default_name">Mon thème</string>
+    <string name="theme_c_bg">Fond</string>
+    <string name="theme_c_bar">Barres</string>
+    <string name="theme_c_field">Champ d\'adresse</string>
+    <string name="theme_c_accent">Accent</string>
+    <string name="theme_delete">Supprimer</string>
+    <string name="theme_edit_hint">Maintenez un thème appuyé pour le modifier ou le supprimer</string>
+    <string name="set_effects">Animations et effets</string>
+    <string name="set_tab_animations">Animation des onglets</string>
+    <string name="h_tab_animations">La carte d\'un onglet s\'agrandit en douceur jusqu\'à la page quand vous l\'ouvrez</string>
+    <string name="set_site_color">Barre aux couleurs du site</string>
+    <string name="h_site_color">La barre d\'outils et la barre d\'état prennent la couleur que le site déclare pour lui-même</string>
+    <string name="set_progress_glow">Barre de chargement animée</string>
+    <string name="h_progress_glow">Une barre lumineuse de la couleur d\'accent indique le chargement de la page</string>
+    <string name="set_haptics">Retour haptique</string>
+    <string name="h_haptics">Une légère vibration pour les gestes, les appuis longs et la fermeture des onglets</string>
+</resources>

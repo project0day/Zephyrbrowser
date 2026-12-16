@@ -1,5 +1,7 @@
 package com.zephyr.browser.settings
 
+import com.zephyr.browser.ui.ZDialogBuilder
+
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -144,7 +146,7 @@ class BackupPrefsFragment : Fragment() {
         // vault*. Leaving it empty now exports everything except passwords and
         // cards, instead of writing them in clear — and that has to be said
         // here, because a section disappearing silently is its own bug.
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.bk_file_password)
             .setMessage(if (wantsPw) getString(R.string.bk_password_required) else null)
             .setView(input)
@@ -190,7 +192,7 @@ class BackupPrefsFragment : Fragment() {
             transformationMethod = android.text.method.PasswordTransformationMethod()
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.bk_file_password)
             .setView(input)
             .setPositiveButton(R.string.open) { _, _ ->

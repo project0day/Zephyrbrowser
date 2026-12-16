@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.86: the assistant's status line and its error messages. These were
+     Russian literals inside AiClient, so they ignored the app language. -->
+<resources>
+    <string name="ai_st_summing">Muchos pasos — concluyendo…</string>
+    <string name="ai_st_searching">Buscando en la web: %1$s…</string>
+    <string name="ai_st_reading">Leyendo la página…</string>
+    <string name="ai_st_connecting">Conectando con %1$s…</string>
+    <string name="ai_st_waiting">Esperando al servidor…</string>
+    <string name="ai_st_retry">Límite del proveedor — reintentando en %1$d s…</string>
+    <string name="ai_st_thinking">El modelo está pensando…</string>
+    <string name="ai_st_reasoning">Razonando…</string>
+    <string name="ai_st_typing">Escribiendo…</string>
+    <string name="ai_st_agent_silent">El agente está en silencio — %1$s está respondiendo…</string>
+
+    <string name="ai_err_rounds_done">La tarea necesitaba más pasos de los que permite una respuesta (%1$d). Lo que llegó a hacer: %2$s. Pídele que continúe desde ahí.</string>
+    <string name="ai_err_rounds">La tarea necesitaba más pasos de los que permite una respuesta (%1$d). Parte del trabajo puede estar hecha: compruébalo y pídele que continúe desde ahí.</string>
+    <string name="ai_err_no_text">El modelo no devolvió texto. Prueba con otro modelo o envía la solicitud de nuevo.</string>
+    <string name="ai_err_timeout">⏱ El modelo «%1$s» no respondió a tiempo.\nLos modelos pesados pueden tardar varios minutos en pensar: inténtalo de nuevo o elige uno más ligero.</string>
+    <string name="ai_err_offline">⚠️ No hay conexión con el servicio de IA.\n%1$s</string>
+    <string name="ai_err_empty">El modelo devolvió una respuesta vacía.</string>
+    <string name="ai_err_key">🔑 Clave rechazada (%1$d).\nComprueba la clave de API del perfil «%2$s».\n\n%3$s</string>
+    <string name="ai_err_endpoint">🚫 Endpoint no encontrado (404).\nLa solicitud se envió a:\n%1$s\n\nComprueba que el modelo «%2$s» exista en este proveedor y que la dirección sea correcta (para NVIDIA: https://integrate.api.nvidia.com/v1).\n\n%3$s</string>
+    <string name="ai_err_rejected">⚠️ Solicitud rechazada (%1$d).\n\n%2$s\n\nModelo: «%3$s»</string>
+    <string name="ai_err_rate">⏳ Se ha alcanzado el límite de solicitudes (429). Prueba más tarde o cambia de modelo.\n\n%1$s</string>
+    <string name="ai_err_provider">💥 Error en el lado del proveedor (%1$d).\n\n%2$s</string>
+    <string name="ai_err_http">Error %1$d.\n\n%2$s</string>
+    <string name="ai_err_no_backup">No hay ningún modelo de reserva: añade un modelo normal en Ajustes → Asistente de IA y ocupará el lugar del agente mientras esté sin conexión.</string>
+    <string name="ai_st_followup">Recogiendo lo que has añadido…</string>
+</resources>

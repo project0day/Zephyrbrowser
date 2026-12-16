@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_favicon_net">Cargar iconos de sitios</string>
+    <string name="set_favicon_net_sum">Iconos correctos en pestañas y marcadores. Un servicio de iconos de terceros se entera del nombre de dominio en el proceso. Nunca se usa en pestañas privadas.</string>
+
+    <string name="about_legal">Documentos</string>
+    <string name="about_privacy">Política de privacidad</string>
+    <string name="about_privacy_sum">Qué se queda en el dispositivo y qué sale de él</string>
+    <string name="about_terms">Condiciones de uso</string>
+    <string name="about_terms_sum">Qué compras y de qué eres responsable</string>
+    <string name="about_licenses">Licencias de código abierto</string>
+    <string name="about_licenses_sum">Las bibliotecas con las que está construida esta aplicación</string>
+    <string name="about_support">Soporte</string>
+    <string name="about_engine_unknown">no se ha podido determinar</string>
+    <string name="about_doc_missing">Documento no encontrado</string>
+    <string name="crash_report_sum">Envía los detalles del último fallo a mano, a través de la app que elijas</string>
+</resources>

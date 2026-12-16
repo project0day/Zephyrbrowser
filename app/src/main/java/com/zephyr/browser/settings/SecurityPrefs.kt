@@ -10,7 +10,7 @@ import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.panels.PanelsActivity
@@ -184,7 +184,7 @@ class SecurityPrefsFragment : Fragment() {
             getString(R.string.vault_autolock_1m),
             getString(R.string.vault_autolock_5m))
         val current = values.indexOfFirst { it == Prefs.vaultAutolock }.let { if (it < 0) 2 else it }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.vault_autolock)
             .setSingleChoiceItems(labels, current) { di, which ->
                 Prefs.setVaultAutolock(values[which])

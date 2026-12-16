@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.0 card save offer (agent 2-a). -->
+<resources>
+    <!-- card save offer (CARD_SAVE watcher → offerSaveCard dialog) -->
+    <string name="card_save_title">¿Guardar la tarjeta?</string>
+    <string name="card_save_msg">La tarjeta •••• %s se puede guardar cifrada</string>
+    <string name="card_saved">Tarjeta guardada</string>
+    <string name="card_exists">Esta tarjeta ya está guardada</string>
+</resources>

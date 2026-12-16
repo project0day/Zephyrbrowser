@@ -16,7 +16,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.FaviconLoader
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.R
@@ -56,6 +56,16 @@ class HistoryPanelFragment : Fragment() {
 
     private lateinit var search: EditText
     private lateinit var list: LinearLayout
+    private val searchHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // v1.9.16 (user: «история долго грузилась, при листании фризит»): the whole
+    // history used to be inflated at once with favicons decoded on the main
+    // thread. Now cards are rendered in pages as the user scrolls.
+    private var filtered: List<HistoryEntity> = emptyList()
+    private var rendered = 0
+    private var lastPeriod = -1
+    private var counts = HashMap<Int, Int>()
+    private val pageSize = 60
 
     private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val dateFmt = SimpleDateFormat("d MMM", Locale.getDefault())
@@ -92,7 +102,9 @@ class HistoryPanelFragment : Fragment() {
                 override fun beforeTextChanged(p0: CharSequence?, p1: Int, p2: Int, p3: Int) {}
                 override fun onTextChanged(p0: CharSequence?, p1: Int, p2: Int, p3: Int) {}
                 override fun afterTextChanged(p0: android.text.Editable?) {
-                    query = p0?.toString() ?: ""; rebuild()
+                    query = p0?.toString() ?: ""
+                    searchHandler.removeCallbacksAndMessages(null)
+                    searchHandler.postDelayed({ reload() }, 220)
                 }
             })
         }
@@ -110,6 +122,11 @@ class HistoryPanelFragment : Fragment() {
         root.addView(top)
 
         val scroll = android.widget.ScrollView(ctx)
+        scroll.setOnScrollChangeListener { v, _, sy, _, _ ->
+            val sv = v as android.widget.ScrollView
+            val child = sv.getChildAt(0)
+            if (child != null && child.height - (sy + sv.height) < dp(900)) appendPage()
+        }
         list = PanelUi.listColumn(ctx)
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(
@@ -122,13 +139,79 @@ class HistoryPanelFragment : Fragment() {
         reload()
     }
 
+    // v1.9.16 (user: «история грузится разом вся за весь период»): the panel
+    // now reads the DB in pages of [dbPage] rows; period counters come from
+    // COUNT queries, search runs in SQL with a cap.
+    private val dbPage = 150
+    private var dbDone = false
+    private var dbLoading = false
+    private var generation = 0
+
+    private fun periodStarts(): LongArray {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+        val today = cal.timeInMillis
+        return longArrayOf(today, today - 24 * 3600_000L, today - 6 * 24 * 3600_000L,
+            today - 29 * 24 * 3600_000L, 0L)
+    }
+
+    /** Full reload: first DB page (or SQL search results) + per-period counters. */
     private fun reload() {
-        val ctx = context ?: return
+        val app = context?.applicationContext ?: return
+        val gen = ++generation
+        val q = query
+        dbLoading = true
         io.launch {
-            all = try {
-                AppDb.get(ctx.applicationContext).historyDao().search("%")
-            } catch (_: Exception) { emptyList() }
-            withContext(Dispatchers.Main) { rebuild() }
+            val dao = AppDb.get(app).historyDao()
+            var rows: List<HistoryEntity> = emptyList()
+            val c = HashMap<Int, Int>()
+            var done = true
+            try {
+                if (q.isBlank()) {
+                    rows = dao.page(dbPage, 0)
+                    done = rows.size < dbPage
+                    val s = periodStarts()
+                    var upper = Long.MAX_VALUE
+                    for (p in 0..4) {
+                        c[p] = dao.countBetween(s[p], upper)
+                        upper = s[p]
+                    }
+                } else {
+                    rows = dao.searchLimited(q, 500)
+                    for (h in rows) { val p = periodOf(h.visitedAt); c[p] = (c[p] ?: 0) + 1 }
+                }
+            } catch (_: Exception) {}
+            withContext(Dispatchers.Main) {
+                if (gen != generation) return@withContext
+                all = rows
+                counts = c
+                dbDone = done
+                dbLoading = false
+                rebuild()
+            }
+        }
+    }
+
+    /** Fetches the next DB page when the user scrolls past what is loaded. */
+    private fun loadMore() {
+        if (dbDone || dbLoading || query.isNotBlank()) return
+        val app = context?.applicationContext ?: return
+        val gen = generation
+        val offset = all.size
+        dbLoading = true
+        io.launch {
+            val more = try { AppDb.get(app).historyDao().page(dbPage, offset) } catch (_: Exception) { emptyList() }
+            withContext(Dispatchers.Main) {
+                dbLoading = false
+                if (gen != generation) return@withContext
+                if (more.size < dbPage) dbDone = true
+                if (more.isNotEmpty()) {
+                    all = all + more
+                    filtered = all
+                    appendPage()
+                }
+            }
         }
     }
 
@@ -183,9 +266,9 @@ class HistoryPanelFragment : Fragment() {
     private fun rebuild() {
         val ctx = context ?: return
         list.removeAllViews()
-        val filtered = if (query.isBlank()) all else all.filter {
-            it.title.contains(query, true) || it.url.contains(query, true)
-        }
+        filtered = all
+        rendered = 0
+        lastPeriod = -1
         if (filtered.isEmpty()) {
             // v1.7.3: real empty state (tinted icon circle + title + gray subtext).
             // While searching, the old plain "Пусто" stays — the list filtered to nothing.
@@ -194,20 +277,17 @@ class HistoryPanelFragment : Fragment() {
             return
         }
 
-        // v1.7.3: per-period entry counters for the «Сегодня · N» headers.
-        val counts = HashMap<Int, Int>()
-        for (h in filtered) {
-            val p = periodOf(h.visitedAt)
-            counts[p] = (counts[p] ?: 0) + 1
-        }
+        // per-period counters («Сегодня · N») were computed in reload()
+        appendPage()
+    }
 
-        // v1.7.3: light fade-in for freshly (re)built cards — only outside active
-        // search (per-keystroke rebuilds would flicker) and only for sane list sizes,
-        // so a 2000-entry history never spawns 2000 animators at once.
-        val animate = query.isBlank() && filtered.size <= 60
-
-        var lastPeriod = -1
-        for (h in filtered) {
+    /** Adds the next [pageSize] cards (called on rebuild and when scrolled near the end). */
+    private fun appendPage() {
+        val ctx = context ?: return
+        if (rendered >= filtered.size) { loadMore(); return }
+        val end = (rendered + pageSize).coerceAtMost(filtered.size)
+        for (i in rendered until end) {
+            val h = filtered[i]
             val period = periodOf(h.visitedAt)
             if (period != lastPeriod) {
                 lastPeriod = period
@@ -215,13 +295,7 @@ class HistoryPanelFragment : Fragment() {
             }
             list.addView(entryCard(ctx, h, period))
         }
-        if (animate) {
-            for (idx in 0 until list.childCount) {
-                val child = list.getChildAt(idx)
-                child.alpha = 0f
-                child.animate().alpha(1f).setDuration(150).start()
-            }
-        }
+        rendered = end
     }
 
     /** Premium v2 entry card: favicon tile + bold title + gray URL + time column + ⋮. */
@@ -240,7 +314,19 @@ class HistoryPanelFragment : Fragment() {
             addView(ImageView(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
                 scaleType = ImageView.ScaleType.FIT_CENTER
-            }.also { it.setImageBitmap(FaviconLoader.load(ctx, h.url, h.title)) })
+            }.also { iv ->
+                // memory hit → instant; otherwise decode from disk off the UI thread
+                val hit = FaviconLoader.cached(h.url)
+                if (hit != null && !FaviconLoader.isLetter(h.url)) iv.setImageBitmap(hit)
+                else {
+                    iv.setImageBitmap(FaviconLoader.letterAvatar(h.url, h.title))
+                    val app = ctx.applicationContext
+                    io.launch {
+                        val b = FaviconLoader.loadOrFetch(app, h.url, h.title)
+                        withContext(Dispatchers.Main) { if (b != null) iv.setImageBitmap(b) }
+                    }
+                }
+            })
         }
 
         // ⋮ button — the ANCHOR of the entry menu (v1.7.3 popup fix)
@@ -261,7 +347,9 @@ class HistoryPanelFragment : Fragment() {
             else dateFmt.format(Date(h.visitedAt))
             textSize = 12f
             gravity = Gravity.END
-            setPadding(dp(8), dp(2), dp(8), dp(0))
+            // v1.9.16: «12:2» — the time wrapped its last digit under the ⋮ button
+            setSingleLine(true)
+            setPadding(dp(4), dp(2), dp(6), dp(0))
             setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
         }
         val sideCol = LinearLayout(ctx).apply {
@@ -456,7 +544,7 @@ class HistoryPanelFragment : Fragment() {
 
     private fun confirmDeletePeriod(period: Int) {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.hist_delete_period)
             .setMessage(periodTitle(period))
             .setPositiveButton(R.string.delete) { _, _ ->
@@ -476,7 +564,7 @@ class HistoryPanelFragment : Fragment() {
 
     private fun confirmClearAll() {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.hist_clear_all)
             .setMessage(R.string.hist_clear_confirm)
             .setPositiveButton(R.string.delete) { _, _ ->

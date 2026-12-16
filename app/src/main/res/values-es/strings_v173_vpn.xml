@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.7.3: OpenVPN removed — WireGuard + Amnezia + Cloudflare WARP screen -->
+    <string name="warp_title">Cloudflare WARP</string>
+    <string name="warp_sub_off">VPN rápida y segura de Cloudflare</string>
+    <string name="warp_sub_ready">Lista para conectar</string>
+    <string name="warp_sub_on">Conectada</string>
+    <string name="warp_sub_connecting">Conectando…</string>
+    <string name="warp_activate">Activar WARP</string>
+    <string name="warp_activating">Activando…</string>
+    <string name="warp_connect">Conectar</string>
+    <string name="warp_disconnect">Desconectar</string>
+    <string name="warp_reactivate">Reactivar</string>
+    <string name="warp_delete">Eliminar WARP</string>
+    <string name="warp_delete_confirm">¿Eliminar el perfil de WARP? Puedes activarlo de nuevo en cualquier momento.</string>
+    <string name="warp_reactivate_confirm">¿Registrarse de nuevo con Cloudflare? El perfil de WARP actual se reemplazará.</string>
+    <string name="warp_err_net">Cloudflare no está disponible; comprueba tu conexión a Internet</string>
+    <string name="warp_err_http">Error de activación (HTTP %d)</string>
+    <string name="warp_err_parse">Respuesta inesperada de Cloudflare</string>
+    <string name="warp_ready_toast">WARP activado</string>
+    <string name="vpn_import_conf">Importar .conf</string>
+    <string name="warp_connected_name">Cloudflare WARP</string>
+</resources>

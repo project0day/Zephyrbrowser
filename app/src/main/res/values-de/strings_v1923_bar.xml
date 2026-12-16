@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_bar_layout">Browserleiste</string>
+    <string name="bar_editor_title">Browserleiste</string>
+    <string name="bar_item_field">Adressfeld</string>
+    <string name="bar_add_button">Schaltfläche hinzufügen</string>
+    <string name="bar_preset_classic">Klassisch</string>
+    <string name="bar_preset_thumb">Suche unten</string>
+    <string name="bar_move_left">Nach links</string>
+    <string name="bar_move_right">Nach rechts</string>
+    <string name="bar_remove">Entfernen</string>
+</resources>

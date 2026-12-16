@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_ai_flat">Risposte senza bolle</string>
+    <string name="set_ai_flat_sum">La risposta è testo a tutta larghezza; solo i tuoi messaggi restano nelle bolle</string>
+    <string name="set_ai_typewriter">Scrittura fluida della risposta</string>
+    <string name="set_ai_typewriter_sum">La risposta appare gradualmente, a ritmo costante, senza scatti</string>
+</resources>

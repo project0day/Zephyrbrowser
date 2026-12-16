@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tools">Tools</string>
+    <string name="home_continue">Continue</string>
+    <string name="home_variant_hub">Aurora</string>
+    <string name="home_variant_hub_desc">Continue card, your tools, live download</string>
+    <string name="home_tools_title">Home tools</string>
+    <string name="home_tools_edit">Customize</string>
+    <string name="home_tools_more">Available tools</string>
+    <string name="home_dl_more">+%d more</string>
+    <string name="menu_title_full">Menu</string>
+    <string name="menu_search_hint">Search menu</string>
+    <string name="menu_style">Menu style</string>
+    <string name="menu_style_list">Compact list</string>
+    <string name="menu_style_full">Full screen</string>
+    <string name="menu_custom_section">My items</string>
+    <string name="menu_custom_add">Add item</string>
+    <string name="menu_custom_title_hint">Name</string>
+    <string name="menu_custom_value_hint">Address or JavaScript</string>
+    <string name="menu_custom_link">Link</string>
+    <string name="menu_custom_script">Script</string>
+    <string name="menu_custom_delete">Delete</string>
+    <string name="home_tools_add">Add</string>
+    <string name="home_tools_change">Edit</string>
+    <string name="home_greet_morning">Good morning</string>
+    <string name="home_greet_day">Good afternoon</string>
+    <string name="home_greet_evening">Good evening</string>
+    <string name="home_greet_night">Good night</string>
+    <string name="home_protect_on">Protection on</string>
+    <string name="home_protect_off">Protection off</string>
+    <string name="home_blocked_n">%s blocked</string>
+    <string name="set_find_hint">Find a setting</string>
+    <string name="set_protect_high">Protection: high</string>
+    <string name="set_protect_off">Protection is off</string>
+    <string name="set_protect_sub">Ad blocker and anti-tracking</string>
+    <string name="set_protect_total">total</string>
+    <string name="set_protect_today">today</string>
+    <string name="pw_no_user">No username</string>
+    <string name="pw_show">Show password</string>
+    <string name="home_weather_query">weather</string>
+    <string name="home_weather_title">Weather on home</string>
+    <string name="home_weather_sum">Temperature and city next to the greeting (wttr.in)</string>
+    <string name="aurora_style">Aurora background</string>
+    <string-array name="aurora_styles">
+        <item>Aurora</item>
+        <item>Sunset</item>
+        <item>Ocean</item>
+        <item>Forest</item>
+        <item>Neon</item>
+        <item>Monochrome</item>
+        <item>No gradient</item>
+    </string-array>
+    <string name="weather_city">Weather city</string>
+    <string name="weather_city_auto">Automatic</string>
+    <string name="weather_city_hint">e.g. Moscow</string>
+    <string name="weather_city_msg">Leave empty to detect the city automatically (by network address; a VPN can make it wrong).</string>
+    <string name="nav_bar_style">Navigation bar color</string>
+    <string-array name="nav_bar_styles">
+        <item>Match the site</item>
+        <item>Match the toolbar</item>
+        <item>Background color</item>
+    </string-array>
+    <string name="popup_ad_blocked">Pop-up ad blocked</string>
+    <string name="media_channel">Media playback</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_back10">Back 10 s</string>
+    <string name="media_fwd10">Forward 10 s</string>
+    <string name="home_previews_title">Site previews</string>
+    <string name="home_previews_sum">Small page snapshots on the home cards instead of icons only</string>
+    <!-- v1.9.22 -->
+    <string name="set_crash_restore">Restore after a crash</string>
+    <string name="h_crash_restore">If the browser closed because of an error, offer to bring the tabs back</string>
+    <string name="set_instant_back">Instant return to pages</string>
+    <string name="h_instant_back">Back and Forward, and returning to a tab, show the page as it was instead of reloading it</string>
+    <string name="set_tab_sleep">Sleeping tabs</string>
+    <string name="h_tab_sleep">Tabs you have not used for a while free their memory; they come back with their history and scroll position</string>
+    <string name="set_tab_sleep_after">Put tabs to sleep after</string>
+    <string name="minutes_n">%d min</string>
+    <string name="set_media">Media</string>
+    <string name="set_bg_playback">Background playback</string>
+    <string name="h_bg_playback">Audio and video keep playing when you leave the browser or lock the screen</string>
+    <string name="set_auto_pip">Picture-in-picture</string>
+    <string name="h_auto_pip">Pressing Home while a video plays moves it to a small window over other apps</string>
+    <string name="set_cookie_banners">Cookie banners</string>
+    <string-array name="cookie_banner_modes">
+        <item>Show</item>
+        <item>Close and reject</item>
+        <item>Close and accept</item>
+    </string-array>
+    <string name="crash_restore_title">The browser closed unexpectedly</string>
+    <string name="crash_restore_msg">Restore the tabs that were open?</string>
+    <string name="crash_restore_yes">Restore</string>
+    <string name="crash_restore_no">No</string>
+    <string name="theme_group_mine">My themes</string>
+    <string name="theme_group_light">Light</string>
+    <string name="theme_group_dark">Dark</string>
+    <string name="theme_create">Create</string>
+    <string name="theme_editor_title">New theme</string>
+    <string name="theme_edit_title">Edit theme</string>
+    <string name="theme_name_hint">Name</string>
+    <string name="theme_my_default_name">My theme</string>
+    <string name="theme_c_bg">Background</string>
+    <string name="theme_c_bar">Bars</string>
+    <string name="theme_c_field">Address field</string>
+    <string name="theme_c_accent">Accent</string>
+    <string name="theme_delete">Delete</string>
+    <string name="theme_edit_hint">Hold a theme to change or delete it</string>
+    <string name="set_effects">Animations and effects</string>
+    <string name="set_tab_animations">Tab animations</string>
+    <string name="h_tab_animations">A tab card smoothly grows into the page when you open it</string>
+    <string name="set_site_color">Toolbar in the site\'s color</string>
+    <string name="h_site_color">The toolbar and status bar take the color the site declares for itself</string>
+    <string name="set_progress_glow">Animated loading bar</string>
+    <string name="h_progress_glow">A glowing bar in the accent color shows page loading</string>
+    <string name="set_haptics">Vibration feedback</string>
+    <string name="h_haptics">A light tick on swipe gestures, long presses and closing tabs</string>
+</resources>

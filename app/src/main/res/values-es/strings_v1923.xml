@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pwd_transfer">Importar y exportar</string>
+    <string name="pwd_import_csv">Importar desde CSV</string>
+    <string name="pwd_import_help">Desde Kiwi, Chrome, Edge o Brave: abre el navegador anterior → Ajustes → Contraseñas → ⋮ → Exportar contraseñas, guarda el archivo y elígelo aquí. También sirven los CSV de Firefox y Bitwarden.</string>
+    <string name="pwd_choose_file">Elegir archivo</string>
+    <string name="pwd_export_warn">El archivo tendrá TODAS tus contraseñas en texto plano: cualquiera que lo tenga podrá leerlas. Bórralo tras el traslado.</string>
+    <string name="pwd_export_go">Exportar</string>
+    <string name="pwd_exported_fmt">Exportadas: %1$d contraseñas</string>
+    <string name="pwd_imported_fmt">Añadidas: %1$d · actualizadas: %2$d · omitidas: %3$d</string>
+    <string name="pwd_import_bad_file">Este archivo no es un CSV de contraseñas</string>
+    <string name="set_ssl_quiet">Bloquear en silencio partes inseguras</string>
+    <string name="set_ssl_quiet_sum">Un reproductor o anuncio de otro sitio con certificado no válido no se carga y la página sigue funcionando (como en Chrome). El certificado del propio sitio sigue avisando</string>
+</resources>

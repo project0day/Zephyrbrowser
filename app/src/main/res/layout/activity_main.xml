@@ -87,12 +87,6 @@
                     android:selectAllOnFocus="false" />
             </LinearLayout>
 
-            <LinearLayout
-                android:id="@+id/toolbarSlots"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-
             <TextView
                 android:id="@+id/tabCounter"
                 android:layout_width="wrap_content"
@@ -121,19 +115,6 @@
                 android:padding="9dp"
                 android:contentDescription="@string/menu" />
         </LinearLayout>
-
-        <!-- v1.7.38: Chrome-style hairline page-load progress, directly under
-             the omnibox (user: «можно добавить очень тонкую линию процесса
-             загрузки как у Chrome, у нас просто нету этого») -->
-        <ProgressBar
-            android:id="@+id/pageProgress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="2.5dp"
-            android:max="100"
-            android:progress="0"
-            android:visibility="gone"
-            android:indeterminate="false" />
 
         <!-- ===== content stage ===== -->
         <FrameLayout
@@ -263,6 +244,22 @@
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_close" />
             </LinearLayout>
+
+            <!-- v1.7.38: Chrome-style hairline page-load progress (user: «можно
+                 добавить очень тонкую линию процесса загрузки как у Chrome»).
+                 v1.9.23 (user: «почему загрузка толкает сайт вниз, поверх нельзя?»):
+                 it OVERLAYS the page on the omnibox edge instead of taking a row of
+                 the layout; the gravity follows the bar (applyBottomSearchBarPosition). -->
+            <ProgressBar
+                android:id="@+id/pageProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="2.5dp"
+                android:layout_gravity="top"
+                android:max="100"
+                android:progress="0"
+                android:visibility="gone"
+                android:indeterminate="false" />
         </FrameLayout>
     </LinearLayout>
 

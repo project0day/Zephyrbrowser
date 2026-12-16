@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_action_sheets">Menus d’actions</string>
+    <string name="set_action_sheets_sum">Un seul style pour l’appui long sur liens et images, téléchargements et fichiers</string>
+    <string name="ctx_q_new_tab">Nouvel onglet</string>
+    <string name="ctx_q_background">Arrière-plan</string>
+    <string name="ctx_q_private">Privé</string>
+    <string name="ctx_q_copy">Copier</string>
+    <string name="ctx_q_share">Partager</string>
+    <string name="ctx_q_save">Enregistrer</string>
+    <string name="ctx_q_lens">Rechercher</string>
+    <string name="ctx_g_link">Lien</string>
+    <string name="ctx_g_image">Image</string>
+    <string name="ctx_image_title">Image</string>
+    <string name="ctx_open_image_tab">Ouvrir l’image dans un nouvel onglet</string>
+    <string name="ctx_copy_image">Copier l’image</string>
+    <string name="ctx_copy_image_url">Copier l’adresse de l’image</string>
+    <string name="ctx_copy_link_text">Copier le texte du lien</string>
+    <string name="ctx_open_external">Ouvrir dans une autre app</string>
+    <string name="ctx_download_link">Télécharger le lien</string>
+    <string name="ctx_image_copied">Image copiée</string>
+    <string name="ctx_image_failed">Impossible de récupérer l’image</string>
+    <string name="as_open_folder">Afficher dans le dossier</string>
+    <string name="as_copy_source">Copier le lien source</string>
+    <string name="as_open_source">Ouvrir la source</string>
+    <string name="as_open">Ouvrir</string>
+    <string name="as_rename">Renommer</string>
+    <string name="as_delete">Supprimer</string>
+    <string name="as_info">Détails</string>
+    <string name="as_open_with">Ouvrir avec</string>
+    <string name="as_more">Plus</string>
+</resources>

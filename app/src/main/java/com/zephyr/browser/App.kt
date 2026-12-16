@@ -41,6 +41,10 @@ class App : Application() {
         // can fail — see the Files screen crash report («файлы не открываются!»).
         installCrashLogger()
         Prefs.init(this)
+        // v1.9.23: Settings → Расширенные → «Отладка страниц»
+        if (Prefs.webDebug) try { android.webkit.WebView.setWebContentsDebuggingEnabled(true) } catch (_: Throwable) {}
+        // v1.9.22: the VPN's app-wide owner (widget, screen, kill-switch, journal)
+        com.zephyr.browser.proxy.VpnController.init(this)
         // v1.7.0: warm up the vault crypto (keystore key + file-fallback key location)
         // so password/card encryption never races a background insert.
         VaultCrypto.init(this)
@@ -55,6 +59,7 @@ class App : Application() {
     private fun installCrashLogger() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            CrashRecovery.markCrashed(this)   // v1.9.22: next start offers the tabs back
             try {
                 val file = File(filesDir, "last_crash.txt")
                 file.writeText(buildString {

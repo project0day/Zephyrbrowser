@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ht_group_browse">Navigation</string>
+    <string name="ht_group_search">Recherche</string>
+    <string name="ht_group_ai">Assistant</string>
+    <string name="ht_group_data">Mes données</string>
+    <string name="ht_group_protect">Protection</string>
+    <string name="ht_group_settings">Paramètres</string>
+    <string name="ht_hint">Touchez un outil ci-dessous pour l’ajouter. Les flèches changent l’ordre.</string>
+    <string name="ht_on_home">Sur l’accueil · %1$d</string>
+    <string name="ht_empty">Vide — ajoutez des outils ci-dessous</string>
+    <string name="ht_remove">Retirer</string>
+    <string name="ht_add_more">Ajouter</string>
+    <string name="ht_add_fmt">Ajouter : %1$s</string>
+</resources>

@@ -19,8 +19,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zephyr.browser.FaviconLoader
+import com.zephyr.browser.DownloadEngine
+import com.zephyr.browser.HomeTools
+import com.zephyr.browser.HomeToolsEditor
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.SearchEngines
@@ -286,6 +288,7 @@ class HomePageView @JvmOverloads constructor(
         super.onAttachedToWindow()
         // v1.7.14: a layout change may transiently detach/reattach this view — revive the clock
         if (lastBuiltVariant == 2) startClockTicker()
+        if (lastBuiltVariant == 5) startDlTicker()
     }
 
     override fun onDetachedFromWindow() {
@@ -294,6 +297,7 @@ class HomePageView @JvmOverloads constructor(
         // (MainActivity's homeView), so the single cached custom WebView is kept —
         // destroying it on a transient detach would blank the custom home page.
         stopClockTicker()
+        stopDlTicker()
     }
 
     /** Horizontally swipeable row (user request: "макеты двигать влево вправо"). */
@@ -366,6 +370,7 @@ class HomePageView @JvmOverloads constructor(
                 rebuildRecents()
                 rebuildBookmarks()
                 applySectionToggles()
+                rebuildHub()
             }
         }
     }
@@ -373,31 +378,46 @@ class HomePageView @JvmOverloads constructor(
     // ---------------- background (BEHIND content, non-interactive) ----------------
 
     private fun applyBackground() {
-        if (incognito) {
+        // v1.9.23 (user: «в приватной вкладке моя картинка гор сначала есть, а после
+        // «Домой» пропадает — фиолетовый»): a private home keeps the user's photo
+        // (Settings → Приватность); the purple stays for everything else
+        val privatePhoto = incognito && Prefs.incognitoWallpaper && Prefs.wallpaperUri.isNotEmpty()
+        if (incognito && !privatePhoto) {
             bgColorView.setBackgroundResource(R.drawable.bg_incognito_root)
             bgLayer.setImageDrawable(null)
             scrimView.visibility = View.GONE
             return
         }
-        bgColorView.setBackgroundColor(if (Prefs.homeBgColor != 0) Prefs.homeBgColor else surfaceColor())
-        // v1.4.2 FIX 8: photo/HEX background → the readability scrim comes on
-        scrimView.visibility =
-            if (Prefs.homeBgColor != 0 || Prefs.wallpaperUri.isNotEmpty()) View.VISIBLE else View.GONE
+        if (privatePhoto) {
+            // the purple under the photo, while it decodes
+            bgColorView.setBackgroundResource(R.drawable.bg_incognito_root)
+            scrimView.visibility = View.VISIBLE
+            loadWallpaper(Prefs.wallpaperUri)
+            return
+        }
+        // v1.9.23: plain color or gradient (HomeBackground), else the theme surface
+        bgColorView.background = HomeBackground.drawable() ?: android.graphics.drawable.ColorDrawable(surfaceColor())
+        applyAuroraIfHub()   // v1.9.16: «Аврора» background for the hub home
+        // v1.4.2 FIX 8: a photo background → the readability scrim comes on.
+        // v1.9.23 (user: «одиночный цвет идёт с градиентом — сверху тёмный, снизу
+        // мой»): only for a photo. A colour (or gradient) is exactly what the user
+        // picked; the scrim darkened its top and turned one colour into two.
+        scrimView.visibility = if (Prefs.wallpaperUri.isNotEmpty()) View.VISIBLE else View.GONE
         val path = Prefs.wallpaperUri
-        if (path.isNotEmpty()) {
-            // v1.3.2 white-bg fix: decode OFF the main thread, from the local copy in filesDir
-            io.launch {
-                // v1.4.1 QUALITY fix: decode at up to 2× screen width — CENTER_CROP consumes
-                // only ~55% of the width for portrait photos, so 1080-target decodes looked
-                // blurry (user report: "качество ухудшается")
-                val target = (resources.displayMetrics.widthPixels * 2).coerceAtLeast(1440)
-                val bmp = decodeSampled(path, target)
-                withContext(kotlinx.coroutines.Dispatchers.Main) {
-                    if (Prefs.wallpaperUri == path) bgLayer.setImageBitmap(bmp)
-                }
+        if (path.isNotEmpty()) loadWallpaper(path) else bgLayer.setImageDrawable(null)
+    }
+
+    /** Decodes the photo background off the main thread, from the local copy in filesDir (v1.3.2). */
+    private fun loadWallpaper(path: String) {
+        io.launch {
+            // v1.4.1 QUALITY fix: decode at up to 2× screen width — CENTER_CROP consumes
+            // only ~55% of the width for portrait photos, so 1080-target decodes looked
+            // blurry (user report: "качество ухудшается")
+            val target = (resources.displayMetrics.widthPixels * 2).coerceAtLeast(1440)
+            val bmp = decodeSampled(path, target)
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (Prefs.wallpaperUri == path) bgLayer.setImageBitmap(bmp)
             }
-        } else {
-            bgLayer.setImageDrawable(null)
         }
     }
 
@@ -470,35 +490,16 @@ class HomePageView @JvmOverloads constructor(
             ).apply { bottomMargin = dp(12); leftMargin = dp(2) }
         }
 
-        val (iconStr, gradColors) = when (titleRes) {
-            R.string.home_quick_access -> "⚡" to intArrayOf(0xFFFF8A65.toInt(), 0xFFFF5722.toInt())
-            R.string.home_recents -> "🕒" to intArrayOf(0xFF4DD0E1.toInt(), 0xFF009688.toInt())
-            R.string.home_bookmarks -> "🔖" to intArrayOf(0xFFB388FF.toInt(), 0xFF651FFF.toInt())
-            else -> "✨" to intArrayOf(accentColor(), accentColor())
-        }
-
-        // Vibrant rounded icon badge
-        val badge = TextView(context).apply {
-            text = iconStr
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setPadding(dp(6), dp(4), dp(6), dp(4))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                if (incognito) intArrayOf(0xFF9575CD.toInt(), 0xFF512DA8.toInt()) else gradColors
-            ).apply {
-                cornerRadius = dp(10).toFloat()
-            }
-        }
-        header.addView(badge)
-
+        // v1.9.16 redesign: clean uppercase label (no emoji badge), like the mockups
         header.addView(TextView(context).apply {
-            text = context.getString(titleRes)
-            textSize = 13.5f
-            letterSpacing = 0.04f
-            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            text = context.getString(titleRes).uppercase()
+            textSize = 12f
+            letterSpacing = 0.07f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(if (incognito) 0xFFB7A7DA.toInt() else onSurfaceVariantColor())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginStart = dp(10) }
+            ).apply { marginStart = dp(2) }
         })
         wrap.addView(header)
         return wrap
@@ -562,7 +563,7 @@ class HomePageView @JvmOverloads constructor(
 
     /** Effective variant: «custom» with a BLANK target falls back to the standard layout. */
     private fun currentVariant(): Int {
-        val v = Prefs.homeVariant.coerceIn(0, 4)
+        val v = Prefs.homeVariant.coerceIn(0, 5)
         return if (v == 4 && Prefs.homeCustomUrl.isBlank()) 0 else v
     }
 
@@ -588,6 +589,7 @@ class HomePageView @JvmOverloads constructor(
             if (variant == lastBuiltVariant) {
                 // revive the clock if a transient detach/reattach killed its ticker
                 if (variant == 2 && clockTicker == null) startClockTicker()
+                if (variant == 5 && dlHandler == null) startDlTicker()
                 return
             }
             stopClockTicker()
@@ -622,6 +624,9 @@ class HomePageView @JvmOverloads constructor(
                     scroll.visibility = View.GONE
                     customWeb?.visibility = View.VISIBLE   // v1.7.15: self-consistent even after a fallback
                 }
+                5 -> {   // hub: continue card + chosen tools + live download + feeds
+                    addHubViews()
+                }
                 else -> ensureVariant0()
             }
             if (variant != 4) {
@@ -630,6 +635,7 @@ class HomePageView @JvmOverloads constructor(
                 removeCustomErrorOverlay()   // v1.7.15: stale error card must not cover the native home
             }
             lastBuiltVariant = variant
+            if (variant == 5) startDlTicker() else stopDlTicker()
         } catch (t: Throwable) {
             // v1.7.15: no variant may EVER take the home screen down
             fallbackToVariant0(t)
@@ -960,7 +966,7 @@ class HomePageView @JvmOverloads constructor(
         }
         box.addView(name)
         box.addView(url)
-        MaterialAlertDialogBuilder(context)
+        ZDialogBuilder(context)
             .setTitle(R.string.home_add_site)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->
@@ -990,7 +996,7 @@ class HomePageView @JvmOverloads constructor(
         }
         box.addView(name)
         box.addView(url)
-        MaterialAlertDialogBuilder(context)
+        ZDialogBuilder(context)
             .setTitle(R.string.bm_edit)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->
@@ -1028,7 +1034,7 @@ class HomePageView @JvmOverloads constructor(
             if (items.isNotEmpty()) recentsSection.addView(feedFooter(R.string.home_recent_more, "history"))
         } else {
             recentsRow.removeAllViews()
-            for (h in items) recentsRow.addView(card(h.title.ifEmpty { Urls.domainOf(h.url) }, h.url))
+            for (h in items) recentsRow.addView(card(h.title.ifEmpty { Urls.domainOf(h.url) }, h.url, h.visitedAt))
             recentsSection.addView(recentsSwipe)
         }
         if (items.isEmpty()) recentsSection.visibility = View.GONE
@@ -1285,7 +1291,95 @@ class HomePageView @JvmOverloads constructor(
      * (1-line-clamped preview strip + 2-line title block + 1-line domain), so a
      * "YouTube" tile can never end up smaller/taller than a "Wikipedia" one.
      */
-    private fun card(title: String, url: String): View {
+    private fun card(title: String, url: String, visitedAt: Long = 0L): View =
+        if (Prefs.homeCardsBig) bigCard(title, url, visitedAt) else smallCard(title, url)
+
+    /**
+     * v1.9.23 (user picked variant B, «большое превью»): the page's snapshot
+     * across the whole top of the card, the site's icon in a white disc on its
+     * corner, then the title in two lines and «site · when». Without a
+     * snapshot (none yet, previews off, private) the top shows the icon large
+     * on a tint of the site's own colour.
+     */
+    private fun bigCard(title: String, url: String, visitedAt: Long): View {
+        val col = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBackground(radius = 20)
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(dp(148), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = dp(12)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { Anim.press(this); onNavigate(url) }
+        }
+        val icon = FaviconLoader.load(context, url, title)
+        val tint = try {
+            // the icon's average colour: the bitmap shrunk to one pixel
+            if (icon == null) 0xFF5F6368.toInt()
+            else android.graphics.Bitmap.createScaledBitmap(icon, 1, 1, true).getPixel(0, 0) or 0xFF000000.toInt()
+        } catch (_: Throwable) { 0xFF5F6368.toInt() }
+        val preview = FrameLayout(context).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(100))
+            background = GradientDrawable().apply { setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tint, 0x40)) }
+        }
+        val big = ImageView(context).apply {
+            setImageBitmap(icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER)
+        }
+        preview.addView(big)
+        col.addView(preview)
+        if (!incognito && Prefs.homeSitePreviews) com.zephyr.browser.SitePreviews.get(url) { shot ->
+            if (shot == null || shot.isRecycled) return@get
+            preview.removeView(big)
+            preview.addView(ImageView(context).apply {
+                setImageBitmap(shot)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            })
+            preview.addView(ImageView(context).apply {
+                setImageBitmap(icon)
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xF2FFFFFF.toInt()) }
+                elevation = dp(2).toFloat()
+                layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.BOTTOM or Gravity.START).apply {
+                    leftMargin = dp(8); bottomMargin = dp(8)
+                }
+            })
+        }
+        val texts = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(9), dp(10), dp(10))
+        }
+        texts.addView(TextView(context).apply {
+            text = title
+            textSize = 12.5f
+            maxLines = 2
+            minLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            setTextColor(onSurfaceColor())
+            setLineSpacing(dp(1).toFloat(), 1f)
+        })
+        val host = Urls.domainOf(url)
+        texts.addView(TextView(context).apply {
+            text = if (visitedAt > 0) host + " · " + android.text.format.DateUtils.getRelativeTimeSpanString(
+                visitedAt, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS,
+                android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE) else host
+            textSize = 11f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(onSurfaceVariantColor())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(3) }
+        })
+        col.addView(texts)
+        return col
+    }
+
+    private fun smallCard(title: String, url: String): View {
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(10), dp(10), dp(8))
@@ -1316,6 +1410,26 @@ class HomePageView @JvmOverloads constructor(
         iv.setImageBitmap(FaviconLoader.load(context, url, title))
         preview.addView(iv)
         col.addView(preview)
+        // v1.9.21: the site's snapshot fills the strip; the favicon shrinks into a
+        // badge in the corner (Settings → Главная → «Превью сайтов» turns it off)
+        if (!incognito && Prefs.homeSitePreviews) com.zephyr.browser.SitePreviews.get(url) { shot ->
+            if (shot == null || shot.isRecycled) return@get
+            preview.addView(ImageView(context).apply {
+                setImageBitmap(shot)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+            }, 0)
+            iv.layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.BOTTOM or Gravity.START).apply {
+                leftMargin = dp(5); bottomMargin = dp(5)
+            }
+            iv.setPadding(dp(2), dp(2), dp(2), dp(2))
+            iv.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xF2FFFFFF.toInt())
+            }
+            iv.elevation = dp(2).toFloat()
+        }
         col.addView(TextView(context).apply {
             text = title
             textSize = 12f
@@ -1395,13 +1509,11 @@ class HomePageView @JvmOverloads constructor(
         cornerRadius = dp(radius).toFloat()
         if (incognito) {
             setColor(0x803B2B5E.toInt())
-            setStroke(dp(1), 0x406E5A96)
         } else {
             if (Prefs.homeBgColor != 0 || Prefs.wallpaperUri.isNotEmpty()) {
                 // v1.4.2 FIX 8: NEVER hardcode white — theme surface at ~78% alpha works on
                 // light AND dark photos and follows all 12 themes; soft outline for edges.
                 setColor(surfaceColor() and 0x00FFFFFF or 0xC7000000.toInt())
-                setStroke(dp(1), outlineColor() and 0x00FFFFFF or 0x59000000)
             } else {
                 setColor(surfaceVariantColor())
             }
@@ -1423,7 +1535,7 @@ class HomePageView @JvmOverloads constructor(
     private fun onSurfaceVariantColor(): Int = themeColor(R.attr.colorOnSurfaceVariant, 0xFF5F6368.toInt())
     private fun outlineColor(): Int = themeColor(com.google.android.material.R.attr.colorOutline, 0xFF747775.toInt())
 
-    private fun themeColor(attr: Int, fallback: Int): Int = try {
+    private fun themeColor(attr: Int, fallback: Int): Int = com.zephyr.browser.ThemePalette.overrideFor(context, attr) ?: try {
         val ta = context.theme.obtainStyledAttributes(intArrayOf(attr))
         val c = ta.getColor(0, fallback)
         ta.recycle()
@@ -1431,4 +1543,635 @@ class HomePageView @JvmOverloads constructor(
     } catch (_: Exception) { fallback }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+    // ---------------- variant 5: «Аврора» hub home (v1.9.16 redesign) ----------------
+    //
+    // Mockup «Zephyr — редизайн v2»: aurora background, greeting + protection chips,
+    // «Продолжить» card with the page preview, the user's tools in gradient badges,
+    // the live download with a progress ring, then the classic feeds. No outlines:
+    // cards are separated by a soft tonal fill (dark) or a light shadow (light).
+
+    var onTool: (String) -> Unit = {}
+    var onContinue: (Long) -> Unit = {}
+    /** (tabId, title, host) of the tab to offer under «Продолжить», or null. */
+    var continueProvider: () -> Triple<Long, String, String>? = { null }
+    /** Preview bitmap of that tab (may be null → branded letter tile). */
+    var continueThumb: (Long) -> android.graphics.Bitmap? = { null }
+    /** v1.9.18: disk fallback — delivers a PRIVATE bitmap on the main thread. */
+    var continueThumbAsync: ((Long, (android.graphics.Bitmap?) -> Unit) -> Unit)? = null
+
+    private var hubHello: LinearLayout? = null
+    private var hubContinue: LinearLayout? = null
+    private var hubTools: LinearLayout? = null
+    private var hubDownload: LinearLayout? = null
+    private var dlTitle: TextView? = null
+    private var dlSub: TextView? = null
+    private var dlRing: RingView? = null
+    private var dlHandler: android.os.Handler? = null
+    private val dlTick = object : Runnable {
+        override fun run() {
+            if (lastBuiltVariant == 5 && isShown) refreshDownloadCard()
+            dlHandler?.postDelayed(this, 800L)
+        }
+    }
+
+    private fun startDlTicker() {
+        stopDlTicker()
+        dlHandler = android.os.Handler(android.os.Looper.getMainLooper()).also { it.postDelayed(dlTick, 400L) }
+    }
+
+    private fun stopDlTicker() {
+        dlHandler?.removeCallbacksAndMessages(null)
+        dlHandler = null
+    }
+
+    private fun isDarkSurface(): Boolean =
+        incognito || androidx.core.graphics.ColorUtils.calculateLuminance(surfaceColor()) < 0.4
+
+    private fun usesPlainBg(): Boolean = Prefs.homeBgColor == 0 && Prefs.wallpaperUri.isEmpty()
+
+    /** Soft aurora: three large blurred colour blobs over the theme surface. */
+    private fun auroraDrawable(): android.graphics.drawable.Drawable {
+        val dark = isDarkSurface()
+        val w = resources.displayMetrics.widthPixels.toFloat().coerceAtLeast(600f)
+        fun blob(color: Int, alpha: Int, cx: Float, cy: Float, r: Float) = GradientDrawable().apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            colors = intArrayOf((color and 0x00FFFFFF) or (alpha shl 24), color and 0x00FFFFFF)
+            setGradientCenter(cx, cy)
+            gradientRadius = r
+        }
+        val (c1, c2, c3) = auroraPalette(Prefs.auroraStyle)
+        return android.graphics.drawable.LayerDrawable(arrayOf(
+            android.graphics.drawable.ColorDrawable(surfaceColor()),
+            blob(c1, if (dark) 0x66 else 0x2E, 0f, 0f, w * 1.05f),
+            blob(c2, if (dark) 0x3A else 0x22, 1f, 0.22f, w * 0.95f),
+            blob(c3, if (dark) 0x2A else 0x16, 0.5f, 1.05f, w * 1.1f)
+        ))
+    }
+
+    /** v1.9.16 (user: «градиент не поменять уже фона?»): Aurora palettes (Settings → Главная). */
+    private fun auroraPalette(style: Int): Triple<Int, Int, Int> = when (style) {
+        1 -> Triple(0xFFFF7A3D.toInt(), 0xFFFFC14D.toInt(), 0xFFE83E8C.toInt())   // закат
+        2 -> Triple(0xFF1C8FE0.toInt(), 0xFF14C8B4.toInt(), 0xFF4F5BFF.toInt())   // океан
+        3 -> Triple(0xFF11A37F.toInt(), 0xFF9BD34D.toInt(), 0xFF0FA3A3.toInt())   // лес
+        4 -> Triple(0xFFD6409F.toInt(), 0xFF00E5FF.toInt(), 0xFF7A4DFF.toInt())   // неон
+        5 -> Triple(0xFF8A90A6.toInt(), 0xFF5D637A.toInt(), 0xFFB0B5C6.toInt())   // моно
+        else -> Triple(accentColor(), 0xFF14C8B4.toInt(), 0xFFFF50AA.toInt())     // аврора
+    }
+
+    /** Called from applyBackground(): aurora only for the hub on a plain (non-photo) background. */
+    private fun applyAuroraIfHub() {
+        if (incognito || !usesPlainBg() || currentVariant() != 5 || Prefs.auroraStyle == 6) return
+        bgColorView.background = auroraDrawable()
+    }
+
+    /** Hub card: tonal glass on dark, white + soft shadow on light; old style over photos. */
+    private fun hubCardBg(radius: Int): GradientDrawable {
+        if (incognito || !usesPlainBg()) return cardBackground(radius)
+        return GradientDrawable().apply {
+            cornerRadius = dp(radius).toFloat()
+            setColor(if (isDarkSurface()) 0x12FFFFFF else
+                androidx.core.graphics.ColorUtils.blendARGB(surfaceColor(), 0xFFFFFFFF.toInt(), 0.85f))
+        }
+    }
+
+    private fun applyCardShadow(v: View) {
+        if (incognito || !usesPlainBg() || isDarkSurface()) { v.elevation = 0f; return }
+        v.elevation = dp(2).toFloat()
+        v.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            v.outlineSpotShadowColor = 0x33141830
+            v.outlineAmbientShadowColor = 0x22141830
+        }
+    }
+
+    private fun hubCard(): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = hubCardBg(22)
+        applyCardShadow(this)
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(14) }
+    }
+
+    private fun hubTextColor(): Int = if (incognito) 0xFFEDE7FB.toInt() else onSurfaceColor()
+    private fun hubSubColor(): Int = if (incognito) 0xFFB7A7DA.toInt() else onSurfaceVariantColor()
+    private fun accent2(): Int = 0xFF14C8B4.toInt()
+
+    /** Gradient-filled text span (accent → teal) for the greeting's last word. */
+    private class GradientSpan(private val c1: Int, private val c2: Int) :
+        android.text.style.CharacterStyle(), android.text.style.UpdateAppearance {
+        override fun updateDrawState(tp: android.text.TextPaint) {
+            tp.shader = android.graphics.LinearGradient(0f, 0f, tp.textSize * 5f, 0f, c1, c2,
+                android.graphics.Shader.TileMode.CLAMP)
+        }
+    }
+
+    /** Uppercase section label used by the hub («ИНСТРУМЕНТЫ ……… Изменить»). */
+    private fun hubLabel(text: String, action: String? = null, onAction: (() -> Unit)? = null): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, dp(4), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(20) }
+            addView(TextView(context).apply {
+                this.text = text.uppercase()
+                textSize = 12f
+                letterSpacing = 0.07f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                tag = "accent"
+                setTextColor(hubSubColor())
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            if (action != null) addView(TextView(context).apply {
+                this.text = action
+                textSize = 13f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                tag = "accent"
+                setTextColor(if (incognito) 0xFFB7A7DA.toInt() else accentColor())
+                setPadding(dp(8), dp(4), dp(4), dp(4))
+                setOnClickListener { onAction?.invoke() }
+            })
+        }
+
+    /** Adds the hub blocks (once) in order: hello → continue → tools → download → feeds. */
+    private fun addHubViews() {
+        contentColumn.addView(privateBanner)
+        if (hubHello == null) hubHello = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(2), dp(4), 0)
+        }
+        if (hubContinue == null) hubContinue = hubCard().apply { visibility = View.GONE }
+        if (hubDownload == null) hubDownload = buildDownloadCard()
+        if (hubTools == null) hubTools = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        contentColumn.addView(hubHello)
+        contentColumn.addView(hubContinue)
+        contentColumn.addView(hubTools)
+        contentColumn.addView(hubDownload)
+        contentColumn.addView(quickSection)
+        contentColumn.addView(recentsSection)
+        contentColumn.addView(bookmarksSection)
+    }
+
+    private fun rebuildHub() {
+        if (lastBuiltVariant != 5) return
+        applyAuroraIfHub()
+        rebuildHello()
+        rebuildContinueCard()
+        rebuildToolsGrid()
+        hubDownload?.let { it.background = hubCardBg(22); applyCardShadow(it) }
+        refreshDownloadCard()
+    }
+
+    private fun rebuildHello() {
+        val box = hubHello ?: return
+        box.removeAllViews()
+        box.visibility = if (incognito) View.GONE else View.VISIBLE
+        if (incognito) return
+        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val greet = context.getString(when (h) {
+            in 5..11 -> R.string.home_greet_morning
+            in 12..16 -> R.string.home_greet_day
+            in 17..22 -> R.string.home_greet_evening
+            else -> R.string.home_greet_night
+        })
+        val sp = android.text.SpannableString(greet)
+        val cut = greet.lastIndexOf(' ').let { if (it < 0) 0 else it + 1 }
+        sp.setSpan(GradientSpan(accentColor(), accent2()), cut, greet.length,
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        box.addView(TextView(context).apply {
+            text = sp
+            textSize = 26f
+            tag = "accent"
+            letterSpacing = -0.02f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            setTextColor(hubTextColor())
+        })
+        val chips = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        // v1.9.16 (user: «защита и 8084 блок — две кнопки открывают одно и то же»):
+        // ONE protection chip (status + counter) → protection settings, and a
+        // weather chip next to it → the forecast.
+        val on = Prefs.adBlockMode > 0
+        val blocked = Prefs.blockedTotal
+        val protText = if (on && blocked > 0)
+            context.getString(R.string.home_protect_on) + " · " + java.text.NumberFormat.getIntegerInstance().format(blocked)
+        else context.getString(if (on) R.string.home_protect_on else R.string.home_protect_off)
+        chips.addView(chip(protText, dotColor = if (on) 0xFF2EE6A0.toInt() else 0xFFFF7B6B.toInt()) { onTool("privacy") })
+        if (Prefs.homeWeather) {
+            val wChip = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            chips.addView(wChip)
+            fun showWeather(w: com.zephyr.browser.Weather.Now?) {
+                wChip.removeAllViews()
+                if (w == null) return
+                val label = (w.icon + " " + w.temp + if (w.place.isNotEmpty()) "  " + w.place else "").trim()
+                wChip.addView(chip(label) {
+                    val q = context.getString(R.string.home_weather_query) + if (w.place.isNotEmpty()) " " + w.place else ""
+                    onNavigate(SearchEngines.searchUrl(Prefs.currentEngine().id, q))
+                })
+            }
+            val app = context.applicationContext
+            showWeather(com.zephyr.browser.Weather.cached(app))
+            // v1.9.18 (user: «погода не обновляется»): also re-checks every 15 min
+            // while the home screen stays open (the chip lived until the next reload)
+            fun refreshWeather() {
+                if (!com.zephyr.browser.Weather.isFresh()) io.launch {
+                    val w = com.zephyr.browser.Weather.fetch(app)
+                    withContext(kotlinx.coroutines.Dispatchers.Main) { if (wChip.isAttachedToWindow) showWeather(w) }
+                }
+            }
+            refreshWeather()
+            val tick = object : Runnable {
+                override fun run() {
+                    if (!wChip.isAttachedToWindow) return
+                    if (isShown) refreshWeather()
+                    wChip.postDelayed(this, 15 * 60 * 1000L)
+                }
+            }
+            wChip.postDelayed(tick, 15 * 60 * 1000L)
+        }
+        box.addView(android.widget.HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(chips)
+        })
+    }
+
+    private fun chip(text: String, dotColor: Int = 0, iconRes: Int = 0, click: () -> Unit): View =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(5), dp(11), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(99).toFloat()
+                setColor(if (isDarkSurface()) 0x16FFFFFF else
+                    (accentColor() and 0x00FFFFFF) or 0x14000000)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(8) }
+            isClickable = true
+            setOnClickListener { click() }
+            if (dotColor != 0) addView(View(context).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(dotColor) }
+                layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(6) }
+            })
+            if (iconRes != 0) addView(ImageView(context).apply {
+                setImageResource(iconRes)
+                imageTintList = android.content.res.ColorStateList.valueOf(hubTextColor())
+                layoutParams = LinearLayout.LayoutParams(dp(13), dp(13)).apply { marginEnd = dp(5) }
+            })
+            addView(TextView(context).apply {
+                this.text = text
+                textSize = 12f
+                tag = "accent"
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(hubTextColor())
+            })
+        }
+
+    private fun gradientBg(radius: Int, c1: Int, c2: Int) =
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2)).apply {
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    /** v1.9.22 (user: «можно чуть увеличить макет в Продолжить»): 74×58 → 104×78. */
+    private companion object ContinueCard {
+        const val THUMB_W = 104
+        const val THUMB_H = 78
+    }
+
+    private fun rebuildContinueCard() {
+        val card = hubContinue ?: return
+        card.removeAllViews()
+        card.background = hubCardBg(22)
+        applyCardShadow(card)
+        val info = try { continueProvider() } catch (_: Exception) { null }
+        if (info == null) { card.visibility = View.GONE; return }
+        val (id, title, host) = info
+        card.visibility = View.VISIBLE
+        card.setPadding(dp(10), dp(10), dp(12), dp(10))
+        card.isClickable = true
+        card.foreground = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x22888888), null,
+            GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(0xFF000000.toInt()) })
+        card.setOnClickListener { onContinue(id) }
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+
+        val thumbBox = android.widget.FrameLayout(context).apply {
+            background = gradientBg(14, 0xFF26305A.toInt(), 0xFF4A3590.toInt())
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(dp(THUMB_W), dp(THUMB_H))
+        }
+        // v1.9.18 CRASH FIX («Canvas: trying to use a recycled bitmap»): the tab's
+        // thumbnail is recycled when a new capture replaces it — the card used to
+        // draw that same object. It now owns a small private copy.
+        val bmp = try {
+            continueThumb(id)?.takeIf { !it.isRecycled }?.let { src ->
+                val w = dp(THUMB_W * 2).coerceAtMost(src.width)
+                val h = (src.height * w.toFloat() / src.width.coerceAtLeast(1)).toInt().coerceAtLeast(1)
+                android.graphics.Bitmap.createScaledBitmap(src, w, h, true).let { if (it === src) src.copy(src.config ?: android.graphics.Bitmap.Config.ARGB_8888, false) else it }
+            }
+        } catch (_: Exception) { null }
+        fun thumbView(b: android.graphics.Bitmap) = ImageView(context).apply {
+            setImageBitmap(b)
+            scaleType = ImageView.ScaleType.MATRIX
+            val s = dp(THUMB_W).toFloat() / b.width.coerceAtLeast(1)
+            imageMatrix = android.graphics.Matrix().apply { setScale(s, s) }
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
+        }
+        if (bmp != null && !bmp.isRecycled) {
+            thumbBox.addView(thumbView(bmp))
+        } else {
+            // v1.9.18: no preview in memory (after a restart / an evicted tab) →
+            // the one saved on disk replaces the letter as soon as it is decoded
+            continueThumbAsync?.invoke(id) { disk ->
+                if (disk != null && !disk.isRecycled && thumbBox.isAttachedToWindow) {
+                    thumbBox.removeAllViews()
+                    thumbBox.addView(thumbView(disk))
+                }
+            }
+            thumbBox.addView(TextView(context).apply {
+                text = (host.firstOrNull() ?: 'Z').uppercaseChar().toString()
+                textSize = 22f
+                tag = "accent"
+                gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(0xFFFFFFFF.toInt())
+                layoutParams = android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
+            })
+        }
+        row.addView(thumbBox)
+
+        val col = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { marginStart = dp(12); marginEnd = dp(10) }
+        }
+        col.addView(TextView(context).apply {
+            text = context.getString(R.string.home_continue).uppercase()
+            textSize = 11f; letterSpacing = 0.07f
+            tag = "accent"
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(if (incognito) 0xFFB7A7DA.toInt() else accentColor())
+        })
+        col.addView(TextView(context).apply {
+            text = title.ifBlank { host }
+            textSize = 15f; maxLines = 1
+            tag = "accent"
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(hubTextColor())
+            setPadding(0, dp(3), 0, 0)
+        })
+        col.addView(TextView(context).apply {
+            text = host; textSize = 12.5f; maxLines = 1
+            tag = "accent"
+            setTextColor(hubSubColor())
+            setPadding(0, dp(2), 0, 0)
+        })
+        row.addView(col)
+        row.addView(android.widget.FrameLayout(context).apply {
+            background = gradientBg(12, accentColor(), accent2())
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_forward)
+                imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+                layoutParams = android.widget.FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
+            })
+        })
+        card.addView(row)
+    }
+
+    /** Gradient pair per tool icon: a lighter top-left tone of the stable badge hue. */
+    private fun badgePair(iconRes: Int): Pair<Int, Int> {
+        val c = com.zephyr.browser.settings.SettingsUi.badgeColor(iconRes)
+        return androidx.core.graphics.ColorUtils.blendARGB(c, 0xFFFFFFFF.toInt(), 0.22f) to c
+    }
+
+    private fun rebuildToolsGrid() {
+        val sec = hubTools ?: return
+        sec.removeAllViews()
+        sec.addView(hubLabel(context.getString(R.string.home_tools), context.getString(R.string.home_tools_change)) {
+            HomeToolsEditor.show(context) { rebuildToolsGrid() }
+        })
+        val tools = HomeTools.selected()
+        // v1.9.23 (user: «чтобы в ряд ставить больше или меньше иконок, и иконки
+        // круглые, а не скруглённый квадрат»): both are settings now
+        val cols = Prefs.homeToolsColumns
+        val round = Prefs.homeToolsRound
+        // v1.9.23 (user: «макет взади иконок, прозрачный серый — добавь круглые»):
+        // the translucent plate behind each tool can be a circle around the icon
+        val plateRound = Prefs.homeToolsPlateRound
+        // v1.9.23 (user: «на 8-10 в ряд иконки очень мелкие, а макет взади больше —
+        // пусть подгоняются»): the plate is sized from the column and the icon from
+        // the plate, with a margin that shrinks with it — at 10 per row the plate
+        // hugs the icon instead of framing a dot
+        val cellDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density - 32f) / cols
+        val plateW = cellDp - 8f                                 // the cell's 4 dp margins
+        val plateD = plateW.coerceAtMost(78f)                    // a round plate's diameter
+        val inset = ((if (plateRound) plateD else plateW) * 0.16f).coerceIn(3f, 13f)
+        val badge = ((if (plateRound) plateD else plateW) - 2 * inset).toInt().coerceIn(14, 52)
+        val glyph = badge / 2
+        // too narrow for a readable word: the icon alone (its name stays for TalkBack)
+        val showLabel = cellDp >= 44f
+        val labelSize = when { cellDp >= 80f -> 12.5f; cellDp >= 60f -> 11.5f; else -> 10f }
+        var row: LinearLayout? = null
+        var n = 0
+        fun cell(iconRes: Int, label: String, click: () -> Unit): View {
+            val c = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                if (plateRound) {
+                    // the plate is drawn around the icon below; the cell itself is bare
+                    setPadding(dp(0), dp(6), dp(0), dp(4))
+                    foreground = android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(0x22888888), null, null)
+                } else {
+                    background = hubCardBg((plateW * 0.24f).toInt().coerceIn(8, 20))
+                    applyCardShadow(this)
+                    setPadding(0, dp(inset.toInt()), 0, dp(inset.toInt()))
+                    foreground = android.graphics.drawable.RippleDrawable(
+                        android.content.res.ColorStateList.valueOf(0x22888888), null,
+                        GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xFF000000.toInt()) })
+                }
+                setOnClickListener { click() }
+                contentDescription = label
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                }
+            }
+            val (c1, c2) = badgePair(iconRes)
+            val icon = android.widget.FrameLayout(context).apply {
+                background = gradientBg(badge / 3, c1, c2).apply { if (round) shape = GradientDrawable.OVAL }
+                addView(ImageView(context).apply {
+                    setImageResource(iconRes)
+                    imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+                    layoutParams = android.widget.FrameLayout.LayoutParams(dp(glyph), dp(glyph), Gravity.CENTER)
+                })
+            }
+            if (plateRound) {
+                // never wider than the column (10 per row leaves ~30 dp)
+                val plate = plateD.toInt()
+                c.addView(android.widget.FrameLayout(context).apply {
+                    background = hubCardBg(plate / 2).apply { shape = GradientDrawable.OVAL }
+                    applyCardShadow(this)
+                    layoutParams = LinearLayout.LayoutParams(dp(plate), dp(plate))
+                    addView(icon, android.widget.FrameLayout.LayoutParams(dp(badge), dp(badge), Gravity.CENTER))
+                })
+            } else {
+                c.addView(icon, LinearLayout.LayoutParams(dp(badge), dp(badge)))
+            }
+            c.addView(TextView(context).apply {
+                text = label; textSize = labelSize; maxLines = 1; gravity = Gravity.CENTER
+                visibility = if (showLabel) View.VISIBLE else View.GONE
+                tag = "accent"
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                setTextColor(hubTextColor())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(if (plateRound) 5 else 7) }
+            })
+            return c
+        }
+        fun place(v: View) {
+            if (n % cols == 0) {
+                row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    setPadding(dp(-4), 0, dp(-4), 0)
+                }
+                sec.addView(row)
+            }
+            row?.addView(v)
+            n++
+        }
+        // no «Добавить» tile: «Изменить» in the section label opens the same editor
+        for (t in tools) place(cell(t.icon, context.getString(t.label)) { onTool(t.id) })
+        // pad the last row so tiles keep their column width
+        while (n % cols != 0) place(View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+        })
+    }
+
+    /** Circular progress ring with the percentage in the middle (indeterminate = spinning arc). */
+    private inner class RingView(ctx: Context) : View(ctx) {
+        var fraction = -1f
+            set(v) { field = v; invalidate() }
+        private val track = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(4).toFloat()
+        }
+        private val arc = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(4).toFloat()
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+        private val txt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = 11f * resources.displayMetrics.scaledDensity
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        private val rect = android.graphics.RectF()
+        private var spin = 0f
+        override fun onDraw(c: android.graphics.Canvas) {
+            val sw = arc.strokeWidth
+            rect.set(sw / 2, sw / 2, width - sw / 2, height - sw / 2)
+            track.color = if (isDarkSurface()) 0x1AFFFFFF else 0x14000000
+            c.drawOval(rect, track)
+            arc.shader = android.graphics.SweepGradient(width / 2f, height / 2f,
+                intArrayOf(accentColor(), accent2(), accentColor()), null)
+            txt.color = hubTextColor()
+            if (fraction < 0f) {
+                spin = (spin + 9f) % 360f
+                c.drawArc(rect, spin - 90f, 90f, false, arc)
+                postInvalidateOnAnimation()
+            } else {
+                c.drawArc(rect, -90f, 360f * fraction.coerceIn(0f, 1f), false, arc)
+                val y = height / 2f - (txt.descent() + txt.ascent()) / 2f
+                c.drawText("${(fraction * 100).toInt()}%", width / 2f, y, txt)
+            }
+        }
+    }
+
+    private fun buildDownloadCard(): LinearLayout = hubCard().apply {
+        visibility = View.GONE
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        isClickable = true
+        setOnClickListener { onTool("downloads") }
+        dlRing = RingView(context).apply { layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)) }
+        addView(dlRing)
+        val col = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { marginStart = dp(12) }
+        }
+        dlTitle = TextView(context).apply {
+            textSize = 14.5f
+            tag = "accent"
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+        }
+        dlSub = TextView(context).apply {
+            textSize = 12.5f
+            tag = "accent"
+            maxLines = 1
+            setPadding(0, dp(2), 0, 0)
+        }
+        col.addView(dlTitle); col.addView(dlSub)
+        addView(col)
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_chevron_right)
+            imageTintList = android.content.res.ColorStateList.valueOf(onSurfaceVariantColor())
+            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+        })
+    }
+
+    /** Polls the download engine and shows the active transfer (name, %, size) — hidden when idle. */
+    private fun refreshDownloadCard() {
+        val card = hubDownload ?: return
+        io.launch {
+            val rows = try {
+                com.zephyr.browser.db.AppDb.get(context.applicationContext).downloadDao().running()
+            } catch (_: Exception) { emptyList() }
+            var shown: com.zephyr.browser.db.DownloadEntry? = null
+            var live: DownloadEngine.Live? = null
+            var count = 0
+            for (r in rows) {
+                val l = DownloadEngine.progressOf(r.id) ?: continue
+                count++
+                if (shown == null || (live?.waiting == true && !l.waiting)) { shown = r; live = l }
+            }
+            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (shown == null || live == null) { card.visibility = View.GONE; return@withContext }
+                card.visibility = View.VISIBLE
+                val total = if (live.total > 0) live.total else shown.totalBytes
+                val done = live.downloaded
+                val sizeFmt = { b: Long -> android.text.format.Formatter.formatFileSize(context, b) }
+                val more = if (count > 1) "  ·  " + context.getString(R.string.home_dl_more, count - 1) else ""
+                dlTitle?.text = shown.fileName.ifBlank { context.getString(R.string.dl_title) }
+                dlTitle?.setTextColor(hubTextColor())
+                dlSub?.setTextColor(hubSubColor())
+                if (total > 0) {
+                    dlRing?.fraction = (done.toDouble() / total).coerceIn(0.0, 1.0).toFloat()
+                    dlSub?.text = sizeFmt(done) + " / " + sizeFmt(total) + more
+                } else {
+                    dlRing?.fraction = -1f
+                    dlSub?.text = (if (live.waiting && live.reason.isNotEmpty()) live.reason else sizeFmt(done)) + more
+                }
+            }
+        }
+    }
 }

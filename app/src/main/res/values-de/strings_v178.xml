@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.7.8 EN -->
+<resources>
+    <string name="adblock_master">Werbeblockung</string>
+    <string name="adblock_master_sum">Ein — aus. EasyList- und AdGuard-Filter, eigene Listen und eine Website-Whitelist</string>
+    <string name="adblock_how_title">So funktioniert es</string>
+    <string name="adblock_how_body">Der Blocker fängt Netzwerkanfragen der Seite ab und blendet Werbeelemente mit EasyList-/AdGuard-Filtern aus — so wie es leichtgewichtige Browser tun. Benutzerskripte (im Tampermonkey-Stil) laufen PARALLEL und unabhängig davon: Der Blocker entfernt Werbung auf Netzwerkebene, Skripte bauen oben drauf eigene Funktionen auf. Sie stehen sich nie im Weg. Funktioniert eine Website nicht, nimm sie in die Whitelist auf oder schalte die Blockierung aus.</string>
+    <string name="adblock_whitelist_empty">Websites auf der Whitelist öffnen ohne Blockierung</string>
+    <string name="adblock_disabled">aus</string>
+    <string name="adblock_catalog_hint">Mehrere Listen können aktiviert sein — Regeln werden alle 3 Tage automatisch aktualisiert</string>
+
+    <string name="files_view_toggle">Raster / Liste</string>
+    <string name="files_sort">Sortieren nach</string>
+    <string name="files_sort_name">Name</string>
+    <string name="files_sort_new">Neueste zuerst</string>
+    <string name="files_sort_old">Älteste zuerst</string>
+    <string name="files_sort_size">Größe</string>
+    <string name="files_sort_type">Typ</string>
+    <string name="files_folder_missing">Ordner nicht gefunden</string>
+    <string name="files_pictures">Bilder</string>
+    <string name="files_movies">Filme</string>
+    <string name="files_music">Musik</string>
+    <string name="files_image">Foto</string>
+    <string name="files_video">Video</string>
+
+    <string name="files_dm_hint_title">Download-Manager</string>
+    <string name="files_dm_hint_body">Jeder Browser-Download erscheint hier: pausieren und fortsetzen, abbrechen, nach Fehlern erneut versuchen und Priorität in der Warteschlange. Tippe auf einen abgeschlossenen Download, um die Datei zu öffnen.</string>
+    <string name="files_dm_folder">Download-Ordner</string>
+    <string name="files_dm_change">Ändern</string>
+    <string name="files_dm_default_folder">Standard — Gallery/Zephyr und Downloads</string>
+    <string name="files_dm_custom_folder">Ausgewählt: %s</string>
+    <string name="files_dm_empty">Noch keine Downloads</string>
+    <string name="dm_download">Herunterladen</string>
+    <string name="dm_progress">%s von %s</string>
+    <string name="dm_running">Wird heruntergeladen…</string>
+    <string name="dm_queued">In Warteschlange</string>
+    <string name="dm_paused">Pausiert · %d%%</string>
+    <string name="dm_done">%s · %s</string>
+    <string name="dm_failed">Fehlgeschlagen — tippe auf ⟳, um es erneut zu versuchen</string>
+    <string name="dm_cancelled">Abgebrochen</string>
+    <string name="dm_pause">Pause</string>
+    <string name="dm_cancel">Abbrechen</string>
+    <string name="dm_resume">Fortsetzen</string>
+    <string name="dm_retry">Erneut versuchen</string>
+    <string name="dm_bump">Höhere Priorität</string>
+    <string name="dm_bumped">In der Warteschlange nach vorn verschoben</string>
+
+    <string name="sniff_menu">Video auf der Seite</string>
+    <string name="sniff_sheet_sub">Auf der Seite gefundene Videos und Streams</string>
+    <string name="sniff_sheet_sub_site">Video gefunden auf %s</string>
+    <string name="sniff_disabled_note">Der Video-Sniffer ist aus — aktiviere den Schalter unten, um Videos und HLS-Streams auf Seiten zu erkennen</string>
+    <string name="sniff_none_hint">Noch nichts gefunden. Öffne eine Seite mit einem Video und warte ein paar Sekunden — direkte Links und Streams erscheinen hier</string>
+    <string name="sniff_size">Größe ≈ %s</string>
+    <string name="sniff_open_player">In externem Player öffnen</string>
+    <string name="sniff_toggle">Video-Sniffer</string>
+
+    <string name="tg_icon">Gruppensymbol</string>
+    <string name="tg_color">Gruppenfarbe</string>
+
+    <string name="scr_hint_title">Was Skripte sind</string>
+    <string name="scr_hint_body">Benutzerskripte sind winzige Erweiterungen im Tampermonkey-Stil: Sie geben Websites einen neuen Look, fügen Schaltflächen hinzu oder räumen Oberflächen auf. Sie laufen parallel zum Werbeblocker und kommen ihm nie in die Quere. Füge eigene .user.js über Datei oder Link hinzu.</string>
+    <string name="reader_hint_title">Was die Artikelbibliothek ist</string>
+    <string name="reader_hint_body">Hier liegen Artikel, die aus dem Lesemodus gespeichert wurden. Öffne einen Artikel → Menü → „Lesemodus“ → „Speichern“ — er erscheint hier in sauberer Typografie und ist offline verfügbar.</string>
+    <string name="reader_empty_title">Die Bibliothek ist leer</string>
+    <string name="reader_empty_body">Öffne einen beliebigen Artikel, aktiviere den Lesemodus (Menü → „Lesemodus“) und tippe auf „Speichern“ — der Artikel bleibt hier, auch offline.</string>
+    <string name="offline_hint_title">Was Offline-Seiten sind</string>
+    <string name="offline_hint_body">Vollständige Seiten-Schnappschüsse zum Lesen ohne Internet. Auf jeder Seite: Menü → „Offline speichern“.</string>
+    <string name="downloads_hint_title">Browser-Downloads</string>
+    <string name="downloads_hint_body">Alle heruntergeladenen Dateien und das Link-Protokoll. Der vollständige Manager mit Pause, Fortsetzen und Prioritäten: Dateien → Downloads.</string>
+</resources>

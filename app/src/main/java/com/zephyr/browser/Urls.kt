@@ -80,8 +80,53 @@ object Urls {
 
     fun guessName(url: String): String {
         val clean = url.substringBefore('#').substringBefore('?')
-        val seg = clean.substringAfterLast('/')
-        return if (seg.length > 25) seg.take(25) else (seg.ifEmpty { domainOf(url).ifEmpty { "file" } })
+        val raw = clean.substringAfterLast('/')
+        val seg = try { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") } catch (_: Exception) { raw }
+        return if (seg.isEmpty()) domainOf(url).ifEmpty { "file" } else truncateKeepExt(seg, 100)
+    }
+
+    /** Shortens [name] to [max] chars without losing the extension (the old
+     *  take(25) turned "report_2024_final.pdf" into an extension-less file). */
+    fun truncateKeepExt(name: String, max: Int): String {
+        if (name.length <= max) return name
+        val dot = name.lastIndexOf('.')
+        val ext = if (dot > 0 && name.length - dot <= 10) name.substring(dot) else ""
+        return name.take(max - ext.length) + ext
+    }
+
+    private val CD_EXT = Regex("filename\\*\\s*=\\s*([^']*)'[^']*'([^;]+)", RegexOption.IGNORE_CASE)
+    private val CD_QUOTED = Regex("filename\\s*=\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOption.IGNORE_CASE)
+    private val CD_BARE = Regex("filename\\s*=\\s*([^;]+)", RegexOption.IGNORE_CASE)
+
+    private fun pctDecode(v: String, cs: String = "UTF-8"): String =
+        try { java.net.URLDecoder.decode(v.replace("+", "%2B"), cs) } catch (_: Exception) { v }
+
+    /** RFC 6266 / 5987 Content-Disposition filename: prefers filename*=charset''pct-encoded,
+     *  then quoted, then bare filename=. Null when absent. */
+    fun parseContentDisposition(cd: String?): String? {
+        if (cd.isNullOrBlank()) return null
+        CD_EXT.find(cd)?.let { m ->
+            val v = pctDecode(m.groupValues[2].trim().trim('"'), m.groupValues[1].trim().ifEmpty { "UTF-8" })
+            if (v.isNotBlank()) return v
+        }
+        CD_QUOTED.find(cd)?.let {
+            val v = fixMojibake(pctDecode(it.groupValues[1].replace(Regex("\\\\(.)"), "$1")))
+            if (v.isNotBlank()) return v
+        }
+        CD_BARE.find(cd)?.let {
+            val v = fixMojibake(pctDecode(it.groupValues[1].trim()))
+            if (v.isNotBlank()) return v
+        }
+        return null
+    }
+
+    /** Servers often put raw UTF-8 bytes in a header read as Latin-1 ("Ð¤Ð°Ð¹Ð»"). */
+    private fun fixMojibake(s: String): String {
+        if (s.none { it.code in 0x80..0xFF } || s.any { it.code > 0xFF }) return s
+        return try {
+            val fixed = String(s.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
+            if (fixed.contains('\uFFFD')) s else fixed
+        } catch (_: Exception) { s }
     }
 
     fun isHttp(url: String?): Boolean = url != null && (url.startsWith("http://") || url.startsWith("https://"))

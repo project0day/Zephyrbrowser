@@ -1,7 +1,7 @@
 package com.zephyr.browser.ai
 
 import android.content.Context
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
@@ -65,7 +65,7 @@ object AiPromptPresets {
         val items = all(ctx)
         val cur = current(ctx)
         val labels = items.map { it.title }.toTypedArray()
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.preset_title)
             .setSingleChoiceItems(labels, items.indexOf(cur)) { d, which ->
                 Prefs.setAiSettings(

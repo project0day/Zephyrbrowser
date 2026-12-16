@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_yt_light">Быстрый старт видео</string>
+    <string name="set_yt_light_sum">Удаление рекламы YouTube трогает только плеер — видео запускается без ожидания</string>
+</resources>

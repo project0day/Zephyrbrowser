@@ -8,7 +8,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.ai.AiModelDialogs
@@ -69,7 +69,7 @@ class AiPrefsFragment : Fragment() {
                 mark + p.name,
                 p.model
             ) {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(p.name)
                     .setItems(
                         arrayOf(
@@ -170,6 +170,14 @@ class AiPrefsFragment : Fragment() {
             getString(R.string.ai_streaming_sub), Prefs.aiStreaming
         ) { on -> Prefs.setAiStreaming(on) })
         card4.addView(SettingsUi.switchRow(
+            ctx, R.drawable.ic_text_file, getString(R.string.set_ai_flat),
+            getString(R.string.set_ai_flat_sum), Prefs.aiFlatAnswers
+        ) { on -> Prefs.setAiFlatAnswers(on) })
+        card4.addView(SettingsUi.switchRow(
+            ctx, R.drawable.ic_edit, getString(R.string.set_ai_typewriter),
+            getString(R.string.set_ai_typewriter_sum), Prefs.aiTypewriter
+        ) { on -> Prefs.setAiTypewriter(on) })
+        card4.addView(SettingsUi.switchRow(
             ctx, R.drawable.ic_info, getString(R.string.ai_show_usage),
             getString(R.string.ai_show_usage_sub), Prefs.aiShowUsage
         ) { on -> Prefs.setAiShowUsage(on) })
@@ -214,6 +222,11 @@ class AiPrefsFragment : Fragment() {
             ctx, R.drawable.ic_key, getString(R.string.ai_tools_models),
             getString(R.string.ai_tools_models_sub), Prefs.aiToolsModels
         ) { on -> Prefs.setAiToolsModels(on) })
+        // v1.9.23: themes and home backgrounds made to order, applied from a card
+        card6.addView(SettingsUi.switchRow(
+            ctx, R.drawable.ic_palette, getString(R.string.ai_tools_design),
+            getString(R.string.ai_tools_design_sub), Prefs.aiToolsDesign
+        ) { on -> Prefs.setAiToolsDesign(on) })
         // v1.7.54: writing files, and the fence around it
         card6.addView(SettingsUi.switchRow(
             ctx, R.drawable.ic_file, getString(R.string.ai_tools_write),
@@ -225,7 +238,7 @@ class AiPrefsFragment : Fragment() {
         ) { on ->
             // leaving the workspace is the one write setting worth a warning
             if (on) {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(R.string.ai_write_anywhere)
                     .setMessage(R.string.ai_write_anywhere_warn)
                     .setPositiveButton(R.string.ok) { _, _ -> Prefs.setAiWriteAnywhere(true) }
@@ -246,7 +259,7 @@ class AiPrefsFragment : Fragment() {
             ctx, R.drawable.ic_folder, getString(R.string.ai_workspace),
             AiWorkspace.rootPath()
         ) {
-            MaterialAlertDialogBuilder(ctx)
+            ZDialogBuilder(ctx)
                 .setTitle(R.string.ai_workspace)
                 .setMessage(AiWorkspace.rootPath() + "\n\n" + getString(R.string.ai_workspace_note))
                 .setPositiveButton(R.string.ok, null)
@@ -257,7 +270,7 @@ class AiPrefsFragment : Fragment() {
             getString(R.string.ai_trust_actions_sub), Prefs.aiTrustActions
         ) { on ->
             if (on) {
-                MaterialAlertDialogBuilder(ctx)
+                ZDialogBuilder(ctx)
                     .setTitle(R.string.ai_trust_actions)
                     .setMessage(R.string.ai_trust_actions_warn)
                     .setPositiveButton(R.string.ok) { _, _ -> Prefs.setAiTrustActions(true) }
@@ -364,7 +377,7 @@ class AiPrefsFragment : Fragment() {
         card5.addView(SettingsUi.clickRow(
             ctx, R.drawable.ic_delete, getString(R.string.ai_clear_all_chats), null
         ) {
-            MaterialAlertDialogBuilder(ctx)
+            ZDialogBuilder(ctx)
                 .setTitle(R.string.ai_clear_all_chats)
                 .setMessage(R.string.ai_clear_all_chats_msg)
                 .setPositiveButton(R.string.delete) { _, _ ->
@@ -390,7 +403,7 @@ class AiPrefsFragment : Fragment() {
         val labels = presets.map { v ->
             if (isTemp) String.format(java.util.Locale.US, "%.2f", v / 100.0) else v.toString()
         }.toTypedArray()
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             // v1.7.98: the hint must ride in the title — a dialog cannot show a
             // message AND a list, and setMessage was silently winning, leaving
             // these settings with nothing to choose from.
@@ -484,7 +497,7 @@ class AiPrefsFragment : Fragment() {
             })
         }
 
-        dialog = MaterialAlertDialogBuilder(ctx).setView(root).create()
+        dialog = ZDialogBuilder(ctx).setView(root).create()
 
         root.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -537,7 +550,7 @@ class AiPrefsFragment : Fragment() {
             setPadding(dp(22), dp(8), dp(22), dp(8))
             addView(field)
         }
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(title)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ -> onSave(field.text.toString().trim()) }
@@ -592,7 +605,7 @@ class AiPrefsFragment : Fragment() {
         }
         box.addView(keysCb); box.addView(chatsCb); box.addView(pwField); box.addView(warn)
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.ai_bk_export)
             .setView(android.widget.ScrollView(ctx).apply { addView(box) })
             .setPositiveButton(R.string.save) { _, _ ->
@@ -638,7 +651,7 @@ class AiPrefsFragment : Fragment() {
                 setSingleLine(true)
                 transformationMethod = android.text.method.PasswordTransformationMethod()
             }
-            MaterialAlertDialogBuilder(ctx)
+            ZDialogBuilder(ctx)
                 .setTitle(R.string.ai_bk_password)
                 .setView(LinearLayout(ctx).apply {
                     setPadding(dp(22), dp(10), dp(22), dp(4)); addView(field)
@@ -653,7 +666,7 @@ class AiPrefsFragment : Fragment() {
 
     private fun askMergeMode(raw: String, password: String) {
         val ctx = context ?: return
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.ai_bk_import)
             .setMessage(R.string.ai_bk_import_mode)
             .setPositiveButton(R.string.ai_bk_merge) { _, _ -> applyImport(raw, password, false) }
@@ -674,7 +687,7 @@ class AiPrefsFragment : Fragment() {
         parts.add(getString(R.string.ai_bk_done_models, res.profiles))
         if (res.chats > 0) parts.add(getString(R.string.ai_bk_done_chats, res.chats))
         if (!res.hadKeys) parts.add(getString(R.string.ai_bk_no_keys))
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.ai_bk_imported)
             .setMessage(parts.joinToString("\n"))
             .setPositiveButton(R.string.close, null)
@@ -721,7 +734,7 @@ class AiPrefsFragment : Fragment() {
                 if (com.zephyr.browser.ai.AiVosk.ready(ctx)) "" else "  —  " + getString(R.string.voice_engine_absent),
             getString(R.string.voice_engine_cloud)
         )
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.voice_engine)
             .setSingleChoiceItems(labels, codes.indexOf(Prefs.voiceEngine).coerceAtLeast(0)) { d, which ->
                 Prefs.setVoiceEngine(codes[which])
@@ -757,12 +770,12 @@ class AiPrefsFragment : Fragment() {
             }
         }.toTypedArray()
 
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.voice_offline_models)
             .setItems(labels) { _, which ->
                 val l = langs[which]
                 if (com.zephyr.browser.ai.AiVosk.installed(ctx, l.code)) {
-                    MaterialAlertDialogBuilder(ctx)
+                    ZDialogBuilder(ctx)
                         .setTitle(l.title)
                         .setItems(
                             arrayOf(

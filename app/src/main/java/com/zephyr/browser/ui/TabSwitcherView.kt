@@ -37,7 +37,10 @@ class TabSwitcherView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
 
-    var onSelect: ((TabManager.Tab) -> Unit)? = null
+    /** The tapped card comes along (null when not from a card), for the open animation. */
+    var onSelect: ((TabManager.Tab, View?) -> Unit)? = null
+    /** Corner radius of a tab card, px (the open animation starts from it). */
+    val cardRadius: Float get() = dp(18).toFloat()
     var onClose: ((TabManager.Tab) -> Unit)? = null
     var onNewTab: ((Boolean) -> Unit)? = null
     var onCloseAll: ((Boolean) -> Unit)? = null
@@ -77,6 +80,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private lateinit var btnSearch: ImageButton
     private lateinit var groupActionRow: LinearLayout
     private lateinit var list: LinearLayout
+    private lateinit var scroll: ScrollView
     private lateinit var emptyView: LinearLayout
     private lateinit var fab: ImageButton
 
@@ -259,7 +263,7 @@ class TabSwitcherView @JvmOverloads constructor(
         root.addView(groupActionRow)
 
         // ---- scrollable card grid ----
-        val scroll = ScrollView(context).apply {
+        scroll = ScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             isVerticalScrollBarEnabled = false
@@ -324,6 +328,9 @@ class TabSwitcherView @JvmOverloads constructor(
         setBackgroundColor(sectionBg(incognitoSection))
     }
 
+    /** v1.9.20: set by MainActivity.openTabSwitcher — the next refresh plays the cascade */
+    var playEntrance = false
+
     fun refresh() {
         val mgr = tabManager() ?: return
         var tabs = if (incognitoSection) mgr.privateTabs() else mgr.regularTabs()
@@ -341,7 +348,16 @@ class TabSwitcherView @JvmOverloads constructor(
         searchBox.visibility = if (searchBox.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         groupActionRow.visibility =
             if (!incognitoSection && searchQuery.isEmpty()) View.VISIBLE else View.GONE
+        // v1.9.20 (user: «закрытие вкладки — чёрное мерцание»): a rebuild keeps
+        // the list height for one layout pass, so the ScrollView does not snap to
+        // the top while the grid is re-created
+        if (list.height > 0) {
+            list.minimumHeight = list.height
+            list.post { list.minimumHeight = 0 }
+        }
         list.removeAllViews()
+        var currentCard: View? = null
+        val currentId = mgr.current?.id
         emptyView.visibility = if (tabs.isEmpty()) View.VISIBLE else View.GONE
 
         // v1.5.0 FIX 1: TRUE 2-column grid (was 42%-width cards in CENTER_HORIZONTAL rows —
@@ -357,7 +373,10 @@ class TabSwitcherView @JvmOverloads constructor(
         val hostW = if (width > 0) width else resources.displayMetrics.widthPixels
         val cardW = ((hostW - 2 * sidePad - gap) / 2)
             .coerceAtLeast(dp(96))
-        val thumbH = (cardW * 0.62f).toInt()
+        // v1.9.16 (user: «вкладки сплющенные»): portrait phone → tall Chrome-like
+        // cards that show a real chunk of the page; landscape keeps the low card.
+        val portrait = resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val thumbH = (cardW * if (portrait) 1.25f else 0.62f).toInt()
 
         // v1.7.6 (user: «Группы вкладок — папки в переключателе»): ungrouped tabs
         // first, then one section per named group with a folder header. Long-press
@@ -382,6 +401,7 @@ class TabSwitcherView @JvmOverloads constructor(
                     true
                 }
                 val wrap = swipeClose(card, tab)
+                if (tab.id == currentId) currentCard = wrap
                 wrap.layoutParams = LinearLayout.LayoutParams(cardW, thumbH).apply {
                     if (i % 2 == 0) marginEnd = gap
                 }
@@ -419,7 +439,30 @@ class TabSwitcherView @JvmOverloads constructor(
         styleFab()
         // v1.5.1 motion: cards cascade in as a row-major wave (only when actually on
         // screen; openTabSwitcher() already plays its own container pop-in).
-        if (isShown) Anim.cascade(list, columns = 2)
+        // v1.9.20: only when the switcher OPENS — replaying it after every close
+        // blanked the whole grid and faded it back in (the «black flicker»)
+        if (playEntrance && com.zephyr.browser.Prefs.tabsOpenAtCurrent) revealOnOpen(currentCard)
+        if (isShown && playEntrance) Anim.cascade(list, columns = 2)
+        playEntrance = false
+    }
+
+    /**
+     * v1.9.23 (user: «при открытии вкладок должна открываться последняя, а не
+     * первые — так в Kiwi и Chrome»): the switcher opens scrolled to the tab on
+     * screen (newest tabs are at the end, so that is normally the bottom); when
+     * this section does not hold it (private section, filtered out), to the end.
+     */
+    private fun revealOnOpen(card: View?) {
+        androidx.core.view.OneShotPreDrawListener.add(list) {
+            val viewport = scroll.height - scroll.paddingTop - scroll.paddingBottom
+            val maxY = (list.height - viewport).coerceAtLeast(0)
+            val row = card?.parent as? View
+            val y = if (row != null && row.parent === list)
+                // the current card's row in the middle of the viewport
+                row.top + row.height / 2 - viewport / 2
+            else maxY
+            scroll.scrollTo(0, y.coerceIn(0, maxY))
+        }
     }
 
     /** v1.7.7: slim section label row (Закреплённые / Вкладки). */
@@ -554,7 +597,7 @@ class TabSwitcherView @JvmOverloads constructor(
         }
         colorScroll.addView(colorRow)
         col.addView(colorScroll)
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(titleRes)
             .setView(col)
             .setPositiveButton(R.string.save) { _, _ ->
@@ -598,13 +641,13 @@ class TabSwitcherView @JvmOverloads constructor(
             context.getString(R.string.tg_rename),
             context.getString(R.string.tg_empty_group),
             context.getString(R.string.tg_close_group) + " (" + count + ")")
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+        ZDialogBuilder(context)
             .setTitle(name)
             .setItems(options.toTypedArray()) { d, which ->
                 when (which) {
                     0 -> showRenameGroupDialog(name)
                     1 -> { mgr.deleteGroup(name, closeTabs = false); refresh() }
-                    2 -> com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                    2 -> ZDialogBuilder(context)
                         .setTitle(name)
                         .setMessage(context.getString(R.string.tg_close_confirm, count))
                         .setPositiveButton(R.string.delete) { _, _ ->
@@ -857,6 +900,7 @@ class TabSwitcherView @JvmOverloads constructor(
                                     (if (card.translationX > 0) width.toFloat() else -width.toFloat()) * 1.2f)
                                     .alpha(0f).setDuration(180)
                                     .withEndAction { onClose?.invoke(tab) }.start()
+                                Haptics.confirm(card)
                             } else {
                                 card.animate().translationX(0f).alpha(1f).setDuration(160).start()
                             }
@@ -874,16 +918,24 @@ class TabSwitcherView @JvmOverloads constructor(
 
     // ---------------- card ----------------
 
+    /** v1.9.16: scale the preview to the card width and anchor it to the TOP of the page. */
+    private fun topCrop(iv: ImageView, bmp: Bitmap, cardW: Int) {
+        iv.scaleType = ImageView.ScaleType.MATRIX
+        val s = cardW.toFloat() / bmp.width.coerceAtLeast(1)
+        iv.imageMatrix = android.graphics.Matrix().apply { setScale(s, s) }
+    }
+
     private fun tabCard(tab: TabManager.Tab, cardW: Int, thumbH: Int): View {
         val isCurrent = tabManager()?.current?.id == tab.id
         val inc = incognitoSection
-        val shot: Bitmap? = tab.thumbnail
+        // v1.9.22: home tabs all show the one shared picture of the home screen
+        val shot: Bitmap? = if (tab.isHome) tabManager()?.homePreviewFor(tab.incognito) else tab.thumbnail
 
         val card = FrameLayout(context).apply {
             layoutParams = FrameLayout.LayoutParams(cardW, thumbH)
             elevation = dp(3).toFloat()
             isClickable = true
-            setOnClickListener { onSelect?.invoke(tab) }
+            setOnClickListener { v -> onSelect?.invoke(tab, v) }
         }
 
         // full-bleed background: rounded + (thumbnail | branded placeholder | home mock)
@@ -924,7 +976,7 @@ class TabSwitcherView @JvmOverloads constructor(
             val shown = if (inc) blurredShot(shot) else shot
             card.addView(ImageView(context).apply {
                 setImageBitmap(shown)
-                scaleType = ImageView.ScaleType.CENTER_CROP
+                topCrop(this, shown, cardW)
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
             })
@@ -951,12 +1003,18 @@ class TabSwitcherView @JvmOverloads constructor(
             val placeholder: View = if (tab.isHome) homeMock(inc, cardW) else faviconPlaceholder(tab, inc)
             card.addView(placeholder)
             val mgr = tabManager()
-            if (mgr != null) mgr.loadPersistedThumbnail(tab) { bmp ->
+            if (mgr != null && !tab.isHome) mgr.loadPersistedThumbnail(tab) { bmp ->
                 // the switcher may have been rebuilt/closed meanwhile — only touch a card
                 // that is still attached and whose tab has no newer in-memory preview
-                if (bmp != null && !bmp.isRecycled && card.isAttachedToWindow &&
-                    (tab.thumbnail == null || tab.thumbnail?.isRecycled == true)) {
+                // v1.9.22 (user: «сменил тему — во вкладках превью пропали, видны
+                // логотипы»): the loader keeps the decoded preview as tab.thumbnail
+                // BEFORE this callback — the old «thumbnail == null» test then turned
+                // the very bitmap away. The card may also not be attached yet (built
+                // during the activity re-creation): a detached ImageView takes it fine.
+                val newer = tab.thumbnail?.takeIf { !it.isRecycled && it !== bmp }
+                if (bmp != null && !bmp.isRecycled && newer == null) {
                     asyncShot.setImageBitmap(bmp)
+                    topCrop(asyncShot, bmp, cardW)
                     asyncShot.visibility = View.VISIBLE
                     placeholder.visibility = View.GONE
                 }
@@ -1034,7 +1092,13 @@ class TabSwitcherView @JvmOverloads constructor(
             imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
             elevation = dp(4).toFloat()
             contentDescription = context.getString(R.string.close)
-            setOnClickListener { onClose?.invoke(tab) }
+            // v1.9.20 (user: «вкладка закрывается с чёрным мерцанием»): the card
+            // fades/shrinks away first; the grid is rebuilt only after that
+            setOnClickListener {
+                isEnabled = false
+                card.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(150)
+                    .withEndAction { onClose?.invoke(tab) }.start()
+            }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(if (inc) 0xCC3B2B5E.toInt() else 0x8A000000.toInt())
@@ -1110,7 +1174,12 @@ class TabSwitcherView @JvmOverloads constructor(
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(0xFFEDE7FB.toInt())
             gravity = Gravity.CENTER
+            maxLines = 1
             setPadding(dp(10), dp(8), dp(10), dp(4))
+            // its own width — a default (match-parent) child of this wrap-content
+            // column was cut to the 74dp ring above it («Прива»)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         })
     }
 
@@ -1353,7 +1422,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private fun onSurfaceColor(): Int = themeColor(R.attr.colorOnSurface, 0xFF202124.toInt())
     private fun onSurfaceVariantColor(): Int = themeColor(R.attr.colorOnSurfaceVariant, 0xFF5F6368.toInt())
 
-    private fun themeColor(attr: Int, fallback: Int): Int = try {
+    private fun themeColor(attr: Int, fallback: Int): Int = com.zephyr.browser.ThemePalette.overrideFor(context, attr) ?: try {
         val ta = context.theme.obtainStyledAttributes(intArrayOf(attr))
         val c = ta.getColor(0, fallback)
         ta.recycle()

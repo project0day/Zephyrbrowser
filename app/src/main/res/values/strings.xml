@@ -573,4 +573,5 @@
     <string name="theme_nord">Nord Frost</string>
     <string name="theme_emerald">Emerald Forest</string>
     <string name="theme_amber">Amber Gold</string>
+    <string name="autofill_bio_subtitle">%1$s · %2$s</string>
 </resources>

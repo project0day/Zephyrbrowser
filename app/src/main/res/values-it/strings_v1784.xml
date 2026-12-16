@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_favicon_net">Carica icone dei siti</string>
+    <string name="set_favicon_net_sum">Icone corrette su schede e segnalibri. Un servizio di icone di terze parti viene a conoscere del nome di dominio nel processo. Mai usato nelle schede private.</string>
+
+    <string name="about_legal">Documenti</string>
+    <string name="about_privacy">Informativa sulla privacy</string>
+    <string name="about_privacy_sum">Cosa resta sul dispositivo e cosa ne esce</string>
+    <string name="about_terms">Termini di utilizzo</string>
+    <string name="about_terms_sum">Cosa acquisti e di cosa sei responsabile</string>
+    <string name="about_licenses">Licenze open source</string>
+    <string name="about_licenses_sum">Le librerie su cui si basa questa applicazione</string>
+    <string name="about_support">Assistenza</string>
+    <string name="about_engine_unknown">non è stato possibile determinarlo</string>
+    <string name="about_doc_missing">Documento non trovato</string>
+    <string name="crash_report_sum">Invia i dettagli dell\'ultimo arresto anomalo a mano, tramite un\'app a tua scelta</string>
+</resources>

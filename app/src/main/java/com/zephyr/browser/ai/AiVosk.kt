@@ -6,7 +6,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 import com.zephyr.browser.ui.GenerativeWaveView
 import org.json.JSONObject
@@ -153,7 +153,7 @@ object AiVosk {
         }
 
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
-        val dialog = MaterialAlertDialogBuilder(ctx)
+        val dialog = ZDialogBuilder(ctx)
             .setTitle(ctx.getString(R.string.voice_dl_title_fmt, l.title))
             .setView(box)
             .setCancelable(false)
@@ -290,7 +290,7 @@ object AiVosk {
         var service: SpeechService? = null
         var finished = false
 
-        val dialog = MaterialAlertDialogBuilder(ctx)
+        val dialog = ZDialogBuilder(ctx)
             .setView(box)
             .setPositiveButton(R.string.voice_stop, null)
             .setNegativeButton(R.string.cancel, null)

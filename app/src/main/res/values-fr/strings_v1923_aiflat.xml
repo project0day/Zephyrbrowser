@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_ai_flat">Réponses sans bulles</string>
+    <string name="set_ai_flat_sum">La réponse de l\'assistant est du texte pleine largeur ; seuls vos messages restent en bulles</string>
+    <string name="set_ai_typewriter">Saisie fluide de la réponse</string>
+    <string name="set_ai_typewriter_sum">La réponse apparaît progressivement, à rythme régulier, sans à-coups</string>
+</resources>

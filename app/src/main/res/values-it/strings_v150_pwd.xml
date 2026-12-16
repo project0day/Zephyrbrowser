@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.5.0 password vault + security (agent 1-c). en. -->
+<resources>
+    <!-- sections -->
+    <string name="vault_section">Cassaforte delle password</string>
+    <string name="vault_section_other">Altro</string>
+
+    <!-- gate: biometric -->
+    <string name="vault_biometric_title">Accesso alla cassaforte</string>
+    <string name="vault_biometric_subtitle">Conferma la tua identità per aprire le tue password</string>
+
+    <!-- gate: PIN -->
+    <string name="vault_gate_title">La cassaforte è bloccata</string>
+    <string name="vault_gate_message">Inserisci il PIN della cassaforte</string>
+    <string name="vault_locked_hint">Inserisci il PIN o conferma la tua identità per aprire le password salvate</string>
+    <string name="vault_unlock">Sblocca</string>
+    <string name="vault_pin_label">Codice PIN</string>
+    <string name="vault_wrong_pin">PIN errato</string>
+    <string name="vault_locked_out">Troppi tentativi. Chiudi la cassaforte e riaprila.</string>
+
+    <!-- first-run offer -->
+    <string name="vault_offer_title">Configurare un PIN per la cassaforte?</string>
+    <string name="vault_offer_message">Un PIN o la biometria proteggono le tue password salvate. Puoi cambiarlo in qualsiasi momento nelle impostazioni di Sicurezza.</string>
+    <string name="vault_offer_set">Configura</string>
+    <string name="vault_offer_skip">Salta</string>
+
+    <!-- PIN setup / change -->
+    <string name="vault_setup_title">Nuovo PIN</string>
+    <string name="vault_setup_message">Inserisci da 4 a 8 cifre</string>
+    <string name="vault_confirm_title">Conferma PIN</string>
+    <string name="vault_pin_too_short">Il PIN deve avere da 4 a 8 cifre</string>
+    <string name="vault_pin_mismatch">I PIN non corrispondono, riprova</string>
+    <string name="vault_pin_set_done">PIN impostato</string>
+    <string name="vault_pin_removed">PIN rimosso</string>
+    <string name="vault_pin_changed">PIN cambiato</string>
+    <string name="vault_change_pin">Cambia PIN</string>
+
+    <!-- biometrics settings -->
+    <string name="vault_biometrics">Biometria</string>
+    <string name="vault_sum_pin">Un codice PIN protegge l\'accesso alla cassaforte delle password</string>
+    <string name="vault_sum_biometrics">Impronta o volto al posto del PIN</string>
+    <string name="vault_biometrics_unavailable">Biometria non disponibile su questo dispositivo</string>
+    <string name="vault_need_pin_first">Configura prima un PIN per la cassaforte</string>
+
+    <!-- autolock -->
+    <string name="vault_autolock">Blocco automatico</string>
+    <string name="vault_autolock_immediately">Subito all\'uscita</string>
+    <string name="vault_autolock_30s">Dopo 30 secondi</string>
+    <string name="vault_autolock_1m">Dopo 1 minuto</string>
+    <string name="vault_autolock_5m">Dopo 5 minuti</string>
+
+    <!-- saving / autofill / entry -->
+    <string name="vault_sum_save">Proponi di salvare le password nei moduli di accesso</string>
+    <string name="vault_sum_autofill">Compila i moduli di accesso con i dati salvati</string>
+    <string name="vault_open">Apri la cassaforte</string>
+
+    <!-- panel -->
+    <string name="vault_search_hint">Cerca password</string>
+    <string name="vault_add_title">Aggiungi password</string>
+    <string name="vault_edit_title">Modifica password</string>
+    <string name="vault_add_first">Aggiungi password</string>
+    <string name="vault_empty_hint">La cassaforte è vuota. Aggiungi una password a mano o salva le credenziali dai moduli di accesso: compariranno qui.</string>
+    <string name="vault_field_site">Sito</string>
+    <string name="vault_field_login">Nome utente</string>
+    <string name="vault_field_password">Password</string>
+    <string name="vault_generate_short">Genera</string>
+    <string name="vault_need_site_login">Compila sito, nome utente e password</string>
+    <string name="vault_saved">Password salvata</string>
+    <string name="vault_deleted">Password eliminata</string>
+    <string name="vault_open_site">Apri sito</string>
+    <string name="vault_encrypt_error">Impossibile cifrare la password</string>
+    <string name="vault_export_error">Impossibile esportare il CSV</string>
+</resources>

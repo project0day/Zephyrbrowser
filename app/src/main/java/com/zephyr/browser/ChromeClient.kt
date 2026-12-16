@@ -108,12 +108,15 @@ class ChromeClient(private val activity: MainActivity) : WebChromeClient() {
     // ---------------- misc ----------------
 
     override fun onReceivedIcon(view: WebView?, icon: android.graphics.Bitmap?) {
-        icon?.let { FaviconLoader.store(activity.currentTabForThreads()?.pageUrlSnapshot ?: "", it) }
+        // v1.9.20: the icon belongs to THIS WebView's page — not to whatever tab
+        // is current (a background/floating tab stamped its logo on other sites)
+        val u = view?.url ?: return
+        if (u.startsWith("http")) icon?.let { FaviconLoader.store(u, it) }
     }
 
     /** v1.7.38: drive the hairline progress bar under the omnibox. */
     override fun onProgressChanged(view: WebView?, newProgress: Int) {
-        activity.onPageProgress(newProgress)
+        if (view != null) activity.onPageProgress(view, newProgress)
         super.onProgressChanged(view, newProgress)
     }
 

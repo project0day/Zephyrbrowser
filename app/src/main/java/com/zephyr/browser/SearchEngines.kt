@@ -9,36 +9,43 @@ object SearchEngines {
         val urlTemplate: String,      // %s = encoded query
         val imageSearchUrl: String,   // page to open for "search by image"
         val aiChatUrl: String,        // engine-consistent AI assistant
-        val suggestTemplate: String? = null
+        val suggestTemplate: String? = null,
+        /** v1.9.23: search by an image's address (%s = encoded image URL); null → Google Lens */
+        val imageByUrlTemplate: String? = null
     )
 
     val google = Engine("google", R.string.engine_google,
         "https://www.google.com/search?q=%s",
         "https://lens.google.com/",
         "https://gemini.google.com/app",
-        "https://suggestqueries.google.com/complete/search?client=firefox&q=%s")
+        "https://suggestqueries.google.com/complete/search?client=firefox&q=%s",
+        "https://lens.google.com/uploadbyurl?url=%s")
 
     val yandex = Engine("yandex", R.string.engine_yandex,
         "https://yandex.ru/search/?text=%s",
         "https://yandex.ru/images/",
         "https://alice.yandex.ru/",
-        "https://suggest.yandex.ru/suggest/ff?part=%s")
+        "https://suggest.yandex.ru/suggest/ff?part=%s",
+        "https://yandex.ru/images/search?rpt=imageview&url=%s")
 
     val duckduckgo = Engine("duckduckgo", R.string.engine_duckduckgo,
         "https://duckduckgo.com/?q=%s",
         "https://duckduckgo.com/?q=&iax=images&ia=images",
-        "https://duck.ai/?origin=funnel_home_searchresults")
+        "https://duck.ai/?origin=funnel_home_searchresults",
+        "https://duckduckgo.com/ac/?q=%s&type=list")
 
     val bing = Engine("bing", R.string.engine_bing,
         "https://www.bing.com/search?q=%s",
         "https://www.bing.com/images?q=",
         "https://copilot.microsoft.com/",
-        "https://api.bing.com/osjson.aspx?query=%s")
+        "https://api.bing.com/osjson.aspx?query=%s",
+        "https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:%s")
 
     val brave = Engine("brave", R.string.engine_brave,
         "https://search.brave.com/search?q=%s",
         "https://search.brave.com/images?q=",
-        "https://search.brave.com/chat")
+        "https://search.brave.com/chat",
+        "https://search.brave.com/api/suggest?q=%s")
 
     val startpage = Engine("startpage", R.string.engine_startpage,
         "https://www.startpage.com/sp/search?query=%s",
@@ -48,7 +55,8 @@ object SearchEngines {
     val ecosia = Engine("ecosia", R.string.engine_ecosia,
         "https://www.ecosia.org/search?q=%s",
         "https://www.ecosia.org/images?q=",
-        "https://www.ecosia.org/chat")
+        "https://www.ecosia.org/chat",
+        "https://ac.ecosia.org/autocomplete?q=%s&type=list")
 
     val builtIn = listOf(google, yandex, duckduckgo, bing, brave, startpage, ecosia)
 
@@ -56,6 +64,15 @@ object SearchEngines {
 
     fun searchUrl(engineId: String, query: String): String =
         byId(engineId).urlTemplate.replace("%s", java.net.URLEncoder.encode(query, "UTF-8").replace("+", "%20"))
+
+    /** «Найти похожее» for a page image: the engine's own reverse search, or Google Lens;
+     *  an image with no public address (data:, blob:) opens the engine's image page. */
+    fun imageSearchByUrl(engineId: String, imageUrl: String): String {
+        val e = byId(engineId)
+        if (!imageUrl.startsWith("http://", true) && !imageUrl.startsWith("https://", true)) return e.imageSearchUrl
+        val t = e.imageByUrlTemplate ?: google.imageByUrlTemplate!!
+        return t.replace("%s", java.net.URLEncoder.encode(imageUrl, "UTF-8"))
+    }
 
     fun searchUrlTemplate(engineId: String): (String) -> String = { q -> searchUrl(engineId, q) }
 }

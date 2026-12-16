@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v1.5.0 (agent 1-d): new gallery themes, ids 12-17 -->
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_crimson">Cremisi</string>
+    <string name="theme_mono">Mono</string>
+    <string name="theme_mint">Menta</string>
+    <string name="theme_sunset">Tramonto</string>
+    <string name="theme_violet_night">Notte violetta</string>
+
+    <!-- v1.5.0 (agent 1-d): custom accent («Свой стиль») -->
+    <string name="accent_section">Stile personalizzato</string>
+    <string name="accent_color">Colore accento</string>
+    <string name="accent_default">Predefinito</string>
+    <string name="accent_hex_hint">Formato: #RRGGBB o #AARRGGBB</string>
+    <string name="accent_hex_bad">Codice colore non valido</string>
+</resources>

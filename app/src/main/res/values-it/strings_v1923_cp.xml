@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cp_was">Prima</string>
+    <string name="cp_palette">Tavolozza</string>
+    <string name="cp_spectrum">Spettro</string>
+    <string name="cp_recent">Recenti</string>
+    <string name="cp_default">Predefinito</string>
+    <string name="cp_hex">Codice HEX</string>
+    <string name="cp_hex_bad">Inserisci 6 caratteri, es. 1A73E8</string>
+    <string name="cp_apply">Applica</string>
+    <string name="set_color_sheet">Nuovo selettore colore</string>
+    <string name="set_color_sheet_sum">Tavolozza, spettro e codice HEX in un\'unica finestra: tocca un colore o scrivi un codice</string>
+    <string name="set_adblock_v2">Nuova schermata del blocco</string>
+    <string name="set_adblock_v2_sum">Pagina «Blocco pubblicità» ridisegnata con statistiche e controlli rapidi</string>
+    <string name="ab2_today">bloccati oggi</string>
+    <string name="ab2_total">in totale</string>
+    <string name="ab2_trackers">tracker</string>
+    <string name="ab2_rules">regole</string>
+    <string name="ab2_chip_on">Attiva</string>
+    <string name="ab2_chip_off">Disattivata</string>
+    <string name="ab2_power_off">Disattiva il blocco</string>
+    <string name="ab2_protection">Protezione</string>
+    <string name="ab2_youtube_sum">Salta gli annunci video e nasconde i banner nel player</string>
+    <string name="ab2_add_site">Aggiungi sito</string>
+    <string name="ab2_site_removed">%s rimosso dalle eccezioni</string>
+    <string name="ab2_undo">Annulla</string>
+    <string name="ab2_site_bad">Inserisci un dominio, es. example.com</string>
+    <string name="ab2_lists_summary">%1$d su %2$d attive · %3$s regole</string>
+    <string name="ab2_update_all">Aggiorna tutto</string>
+    <string name="ab2_cat_privacy">Tracker</string>
+    <string name="ab2_cat_ads">Pubblicità</string>
+    <string name="ab2_loading">Download…</string>
+    <string name="ab2_not_loaded">non scaricata</string>
+    <string name="ab2_from_url">Da link</string>
+    <string name="ab2_from_file">Da file</string>
+    <string name="ab2_updated_all">%1$d elenchi aggiornati · %2$d regole</string>
+    <string name="ab2_url_bad">Il link deve iniziare con http</string>
+</resources>

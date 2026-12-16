@@ -7,7 +7,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.ai.AgentLink
@@ -137,7 +137,7 @@ class SwarmPrefsFragment : Fragment() {
             getString(R.string.swarm_mode_chain) + "\n" + getString(R.string.swarm_mode_chain_sub),
             getString(R.string.swarm_mode_council) + "\n" + getString(R.string.swarm_mode_council_sub)
         )
-        MaterialAlertDialogBuilder(ctx)
+        ZDialogBuilder(ctx)
             .setTitle(R.string.swarm_mode)
             .setSingleChoiceItems(labels, Prefs.swarmMode) { d, which ->
                 Prefs.setSwarmMode(which)

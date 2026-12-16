@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dns_status">Estado</string>
+    <string name="dns_provider">Servidor DNS</string>
+    <string name="dns_protocol">Protocolo</string>
+    <string name="dns_proto_plain">Sin cifrar (UDP 53)</string>
+    <string name="dns_proto_dot">DNS-over-TLS (853)</string>
+    <string name="dns_proto_doh">DNS-over-HTTPS (443)</string>
+    <string name="dns_custom">Servidor personalizado…</string>
+    <string name="dns_custom_ip">Dirección IP del DNS</string>
+    <string name="dns_leak">Protección contra fugas de DNS</string>
+    <string name="dns_leak_sum">Intercepta las consultas a resolvedores públicos conocidos (8.8.8.8 etc.) y las envía a través del servidor seleccionado</string>
+    <string name="dns_state_active">DNS privado activo</string>
+    <string name="dns_state_inactive">DNS privado desactivado</string>
+    <string name="dns_turn_on">Activar</string>
+    <string name="dns_turn_off">Desactivar</string>
+    <string name="dns_pick_provider_first">Elige primero un servidor DNS</string>
+    <string name="dns_queries_fmt">Consultas: %1$d · fallidas: %2$d</string>
+    <string name="dns_provider_line">Seleccionado: %s</string>
+    <string name="dns_bad_ip">Dirección IP no válida</string>
+    <string name="dns_apply_note">Cómo funciona</string>
+    <string name="dns_apply_note_sum">El modo privado levanta un túnel local solo para DNS: todo el demás tráfico circula directamente, sin pérdida de velocidad. Las consultas se cifran (DoT/DoH) y se envían al servidor seleccionado. Con OpenVPN/WireGuard activo, el DNS seleccionado se fuerza a través del túnel.</string>
+    <string name="dns_notif_title">Zephyr DNS</string>
+    <string name="dns_notif_text">DNS privado activo: sin fugas</string>
+    <string name="dns_desc_system_title">Sistema</string>
+    <string name="dns_desc_system">El DNS de tu red actual (predeterminado)</string>
+    <string name="dns_desc_cloudflare">Rápido; los registros de IP se conservan 25 horas</string>
+    <string name="dns_desc_cf_family">Bloquea malware y sitios para adultos</string>
+    <string name="dns_desc_google">Rápido; guarda estadísticas de consultas</string>
+    <string name="dns_desc_quad9">Bloquea dominios maliciosos, sin registros de IP</string>
+    <string name="dns_desc_adguard">Bloquea anuncios y rastreadores a nivel de DNS</string>
+    <string name="dns_desc_adguard_family">Anuncios + malware + sitios para adultos</string>
+    <string name="dns_desc_opendns">Filtrado configurable de Cisco</string>
+    <string name="dns_desc_comodo">Bloquea dominios maliciosos</string>
+    <string name="dns_desc_yandex">Rápido en la CEI; filtrado de fraude</string>
+    <string name="dns_desc_mullvad">Sin registros de ningún tipo; bloquea anuncios</string>
+    <string name="dns_desc_custom">Tu propio resolvedor</string>
+</resources>

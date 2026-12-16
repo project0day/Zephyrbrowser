@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_action_sheets">Menu azioni</string>
+    <string name="set_action_sheets_sum">Un unico stile per pressione lunga su link e immagini, download e file</string>
+    <string name="ctx_q_new_tab">Nuova scheda</string>
+    <string name="ctx_q_background">In background</string>
+    <string name="ctx_q_private">Privata</string>
+    <string name="ctx_q_copy">Copia</string>
+    <string name="ctx_q_share">Condividi</string>
+    <string name="ctx_q_save">Salva</string>
+    <string name="ctx_q_lens">Cerca</string>
+    <string name="ctx_g_link">Link</string>
+    <string name="ctx_g_image">Immagine</string>
+    <string name="ctx_image_title">Immagine</string>
+    <string name="ctx_open_image_tab">Apri immagine in nuova scheda</string>
+    <string name="ctx_copy_image">Copia immagine</string>
+    <string name="ctx_copy_image_url">Copia indirizzo immagine</string>
+    <string name="ctx_copy_link_text">Copia testo del link</string>
+    <string name="ctx_open_external">Apri in un’altra app</string>
+    <string name="ctx_download_link">Scarica link</string>
+    <string name="ctx_image_copied">Immagine copiata</string>
+    <string name="ctx_image_failed">Impossibile ottenere l’immagine</string>
+    <string name="as_open_folder">Mostra nella cartella</string>
+    <string name="as_copy_source">Copia link di origine</string>
+    <string name="as_open_source">Apri origine</string>
+    <string name="as_open">Apri</string>
+    <string name="as_rename">Rinomina</string>
+    <string name="as_delete">Elimina</string>
+    <string name="as_info">Dettagli</string>
+    <string name="as_open_with">Apri con</string>
+    <string name="as_more">Altro</string>
+</resources>
