@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_order_title">Reorder bookmarks</string>
+    <string name="bm_order_hint">Drag by ≡ or long-press a row</string>
+    <string name="set_home_bookmark_order">Bookmark order on Home</string>
+    <string name="set_home_bookmark_order_sum">Long-press a bookmark on the home screen → Reorder bookmarks</string>
+</resources>

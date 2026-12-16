@@ -146,6 +146,7 @@ object Prefs {
         val tabsOpenAtCurrent = booleanPreferencesKey("tabs_open_at_current")
         val backToApp = booleanPreferencesKey("back_to_app")
         val backToPanel = booleanPreferencesKey("back_to_panel")
+        val homeBookmarkOrder = booleanPreferencesKey("home_bookmark_order")
         val translateBar = booleanPreferencesKey("translate_bar")
         val translateLang = stringPreferencesKey("translate_lang")
         val aiFlatAnswers = booleanPreferencesKey("ai_flat_answers")
@@ -394,6 +395,7 @@ object Prefs {
     var aiTypewriter: Boolean = true; private set      // v1.9.23: a streamed answer is typed in at a steady pace
     var translateBar: Boolean = true; private set        // v1.9.23: the floating translate bar over a translated page
     var translateLang: String = ""; private set          // v1.9.23: the language last translated into ("" = the app's)
+    var homeBookmarkOrder: Boolean = true; private set  // v1.9.25: «Изменить порядок» on the home bookmarks
     var backToPanel: Boolean = true; private set       // v1.9.23: Back from a page opened in History / Bookmarks shows that panel again
     var backToApp: Boolean = true; private set         // v1.9.23: Back from a link's first page returns to the app that sent it
     var tabsOpenAtCurrent: Boolean = true; private set // v1.9.23: tab switcher opens scrolled to the current tab
@@ -663,6 +665,7 @@ object Prefs {
             tabsOpenAtCurrent = p[K.tabsOpenAtCurrent] ?: true
             backToApp = p[K.backToApp] ?: true
             backToPanel = p[K.backToPanel] ?: true
+            homeBookmarkOrder = p[K.homeBookmarkOrder] ?: true
             translateBar = p[K.translateBar] ?: true
             translateLang = p[K.translateLang] ?: ""
             aiFlatAnswers = p[K.aiFlatAnswers] ?: true
@@ -1051,6 +1054,7 @@ object Prefs {
     fun setTabsOpenAtCurrent(on: Boolean) { tabsOpenAtCurrent = on; mutate(K.tabsOpenAtCurrent, on) }
     fun setBackToApp(on: Boolean) { backToApp = on; mutate(K.backToApp, on) }
     fun setBackToPanel(on: Boolean) { backToPanel = on; mutate(K.backToPanel, on) }
+    fun setHomeBookmarkOrder(on: Boolean) { homeBookmarkOrder = on; mutate(K.homeBookmarkOrder, on) }
     fun setTranslateBar(on: Boolean) { translateBar = on; mutate(K.translateBar, on) }
     fun setTranslateLang(code: String) { translateLang = code; mutate(K.translateLang, code) }
     fun setWebDebug(on: Boolean) {

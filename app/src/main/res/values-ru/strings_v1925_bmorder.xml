@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_order_title">Изменить порядок</string>
+    <string name="bm_order_hint">Перетащите за ≡ или долгим нажатием</string>
+    <string name="set_home_bookmark_order">Порядок закладок на главной</string>
+    <string name="set_home_bookmark_order_sum">Долгое нажатие на закладку на главной → Изменить порядок</string>
+</resources>

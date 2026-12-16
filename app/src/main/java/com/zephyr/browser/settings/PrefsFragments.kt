@@ -900,6 +900,8 @@ class HomePrefsFragment : Fragment() {
             Prefs.FEED_COLUMNS_MIN, Prefs.FEED_COLUMNS_MAX, Prefs.homeFeedColumns) { Prefs.setHomeFeedColumns(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_image, getString(R.string.home_cards_big),
             getString(R.string.home_cards_big_sum), Prefs.homeCardsBig) { Prefs.setHomeCardsBig(it) })
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_sort, getString(R.string.set_home_bookmark_order),
+            getString(R.string.set_home_bookmark_order_sum), Prefs.homeBookmarkOrder) { Prefs.setHomeBookmarkOrder(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_grid, getString(R.string.home_quick_access), getString(R.string.h_home_quick_access),
             Prefs.homeQuick) { Prefs.setHomeToggles(it, Prefs.homeRecents, Prefs.homeBookmarks) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_history, getString(R.string.home_recents), getString(R.string.h_home_recents),

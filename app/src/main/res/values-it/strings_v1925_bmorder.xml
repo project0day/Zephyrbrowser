@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_order_title">Riordina segnalibri</string>
+    <string name="bm_order_hint">Trascina da ≡ o tieni premuta una riga</string>
+    <string name="set_home_bookmark_order">Ordine dei segnalibri nella Home</string>
+    <string name="set_home_bookmark_order_sum">Tieni premuto un segnalibro nella Home → Riordina segnalibri</string>
+</resources>

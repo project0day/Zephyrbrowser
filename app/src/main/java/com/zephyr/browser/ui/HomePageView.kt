@@ -1035,7 +1035,7 @@ class HomePageView @JvmOverloads constructor(
         val items = recents.filter { it.url != Urls.DEFAULT_HOME }.take(Prefs.homeFeedCount)
         if (Prefs.homeFeedMode == 1) {
             buildWideGrid(recentsSection, items.map { h ->
-                FeedItem(h.title.ifEmpty { Urls.domainOf(h.url) }, h.url, h.visitedAt) { it.historyDao().deleteUrl(h.url) }
+                FeedItem(h.title.ifEmpty { Urls.domainOf(h.url) }, h.url, h.visitedAt, { it.historyDao().deleteUrl(h.url) })
             })
             if (items.isNotEmpty()) recentsSection.addView(feedFooter(R.string.home_recent_more, "history"))
         } else {
@@ -1057,11 +1057,11 @@ class HomePageView @JvmOverloads constructor(
         val items = if (Prefs.homeFeedMode == 1) bookmarks else bookmarks.take(Prefs.homeFeedCount)
         if (Prefs.homeFeedMode == 1) {
             buildWideGrid(bookmarksSection, items.map { b ->
-                FeedItem(b.title.ifEmpty { Urls.domainOf(b.url) }, b.url, 0L) { it.bookmarkDao().delete(b) }
+                FeedItem(b.title.ifEmpty { Urls.domainOf(b.url) }, b.url, 0L, { it.bookmarkDao().delete(b) }, reorderable = true)
             })
         } else {
             bookmarksRow.removeAllViews()
-            for (b in items) bookmarksRow.addView(card(b.title.ifEmpty { Urls.domainOf(b.url) }, b.url) {
+            for (b in items) bookmarksRow.addView(card(b.title.ifEmpty { Urls.domainOf(b.url) }, b.url, reorderable = true) {
                 it.bookmarkDao().delete(b)
             })
             if (items.size >= Prefs.homeFeedCount) bookmarksRow.addView(moreCard(R.string.panel_bookmarks, "bookmarks"))
@@ -1089,7 +1089,8 @@ class HomePageView @JvmOverloads constructor(
      */
     /** One card of a home feed, with what «Delete» in its long-press menu removes. */
     private class FeedItem(val title: String, val url: String, val visitedAt: Long,
-                           val remove: suspend (com.zephyr.browser.db.AppDb) -> Unit)
+                           val remove: suspend (com.zephyr.browser.db.AppDb) -> Unit,
+                           val reorderable: Boolean = false)
 
     /**
      * v1.9.23 (user: «карточки закладок с превью красиво, и сетку — сколько в ряд —
@@ -1117,7 +1118,7 @@ class HomePageView @JvmOverloads constructor(
             }
             val cell = withMenu(
                 if (columns == 1) listCard(item) else bigCard(item.title, item.url, item.visitedAt, previewDp, compact),
-                item.url, item.remove)
+                item.url, item.remove, item.reorderable)
             row?.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = if (index % columns == columns - 1) 0 else dp(gap)
             })
@@ -1391,26 +1392,31 @@ class HomePageView @JvmOverloads constructor(
      * (1-line-clamped preview strip + 2-line title block + 1-line domain), so a
      * "YouTube" tile can never end up smaller/taller than a "Wikipedia" one.
      */
-    private fun card(title: String, url: String, visitedAt: Long = 0L,
+    private fun card(title: String, url: String, visitedAt: Long = 0L, reorderable: Boolean = false,
                      remove: suspend (com.zephyr.browser.db.AppDb) -> Unit): View =
-        withMenu(if (Prefs.homeCardsBig) bigCard(title, url, visitedAt) else smallCard(title, url), url, remove)
+        withMenu(if (Prefs.homeCardsBig) bigCard(title, url, visitedAt) else smallCard(title, url), url, remove, reorderable)
 
-    private fun withMenu(v: View, url: String, remove: suspend (com.zephyr.browser.db.AppDb) -> Unit): View = v.apply {
+    private fun withMenu(v: View, url: String, remove: suspend (com.zephyr.browser.db.AppDb) -> Unit,
+                         reorderable: Boolean = false): View = v.apply {
         isLongClickable = true
-        setOnLongClickListener { cardMenu(it, url, remove); true }
+        setOnLongClickListener { cardMenu(it, url, remove, reorderable); true }
     }
 
     /** v1.9.23 (user: «при долгом нажатии на карточки могу ли я их удалить»):
      *  open in a new tab, or delete — the page's visits from history (Recent) or
      *  the bookmark (Bookmarks); the section is rebuilt from the database. */
-    private fun cardMenu(anchor: View, url: String, remove: suspend (com.zephyr.browser.db.AppDb) -> Unit) {
+    private fun cardMenu(anchor: View, url: String, remove: suspend (com.zephyr.browser.db.AppDb) -> Unit,
+                         reorderable: Boolean = false) {
         anchor.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         val menu = android.widget.PopupMenu(context, anchor)
         menu.menu.add(0, 1, 0, R.string.bm_open_new_tab)
-        menu.menu.add(0, 2, 1, R.string.delete)
+        // v1.9.25: bookmarks can be put in the user's own order (BookmarkOrderSheet)
+        if (reorderable && Prefs.homeBookmarkOrder) menu.menu.add(0, 3, 1, R.string.bm_order_title)
+        menu.menu.add(0, 2, 2, R.string.delete)
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> onOpenInNewTab(url)
+                3 -> BookmarkOrderSheet.show(context) { reload() }
                 2 -> io.launch {
                     try { remove(com.zephyr.browser.db.AppDb.get(context.applicationContext)) } catch (_: Exception) {}
                     withContext(kotlinx.coroutines.Dispatchers.Main) { reload() }

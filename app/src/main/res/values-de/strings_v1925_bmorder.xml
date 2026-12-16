@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_order_title">Lesezeichen anordnen</string>
+    <string name="bm_order_hint">Am ≡ ziehen oder lange drücken</string>
+    <string name="set_home_bookmark_order">Lesezeichen-Reihenfolge auf der Startseite</string>
+    <string name="set_home_bookmark_order_sum">Lesezeichen auf der Startseite lange drücken → Lesezeichen anordnen</string>
+</resources>

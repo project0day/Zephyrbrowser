@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_order_title">Reordenar marcadores</string>
+    <string name="bm_order_hint">Arrastra por ≡ o mantén pulsada una fila</string>
+    <string name="set_home_bookmark_order">Orden de marcadores en Inicio</string>
+    <string name="set_home_bookmark_order_sum">Mantén pulsado un marcador en Inicio → Reordenar marcadores</string>
+</resources>

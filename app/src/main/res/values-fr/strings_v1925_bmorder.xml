@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bm_order_title">Réorganiser les favoris</string>
+    <string name="bm_order_hint">Faites glisser par ≡ ou par un appui long</string>
+    <string name="set_home_bookmark_order">Ordre des favoris sur l\'accueil</string>
+    <string name="set_home_bookmark_order_sum">Appui long sur un favori de l\'accueil → Réorganiser les favoris</string>
+</resources>
