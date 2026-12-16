@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_black">Negro (AMOLED)</string>
+    <string name="appearance_night_blue">Azul noche</string>
+    <string name="appearance_forest">Bosque</string>
+    <string name="appearance_mint">Menta</string>
+    <string name="appearance_sky">Cielo</string>
+    <string name="appearance_custom">Color propio</string>
+    <string name="appearance_custom_bg">Fondo</string>
+    <string name="appearance_custom_fg">Texto</string>
+    <string name="appearance_custom_auto">Auto</string>
+</resources>

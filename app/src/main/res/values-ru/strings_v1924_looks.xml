@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_black">Чёрный (AMOLED)</string>
+    <string name="appearance_night_blue">Ночной синий</string>
+    <string name="appearance_forest">Лесной</string>
+    <string name="appearance_mint">Мятный</string>
+    <string name="appearance_sky">Небесный</string>
+    <string name="appearance_custom">Свой цвет</string>
+    <string name="appearance_custom_bg">Фон</string>
+    <string name="appearance_custom_fg">Текст</string>
+    <string name="appearance_custom_auto">Авто</string>
+</resources>

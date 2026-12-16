@@ -114,6 +114,28 @@ object FaviconLoader {
         return b
     }
 
+    /** v1.9.24: the icon a page itself declares (`<link rel=icon>`), stored for
+     *  the PAGE's site — the icon file often lives on another host (a CDN), so
+     *  keying it by its own address showed some other site's icon or a letter.
+     *  Background thread only. Returns true when a real icon was stored. */
+    fun fetchDeclared(pageUrl: String, iconUrl: String): Boolean {
+        if (!isLetter(pageUrl) && cached(pageUrl) != null) return false
+        val key = keyFor(pageUrl)
+        if (!fetching.add(key)) return false
+        try {
+            val conn = URL(iconUrl).openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 6000
+            conn.readTimeout = 8000
+            if (conn.responseCode != 200) return false
+            val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) } ?: return false
+            if (bmp.width < 8 || bmp.height < 8) return false
+            store(pageUrl, bmp)
+            return true
+        } catch (_: Exception) {
+            return false
+        } finally { fetching.remove(key) }
+    }
+
     /** Fetch favicon via Google S2 (colored originals). Background thread only. */
     fun fetchNetwork(url: String): Bitmap? {
         val host = Urls.domainOf(url)

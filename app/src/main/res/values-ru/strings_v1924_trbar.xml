@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trbar_translating">Перевожу: %1$s…</string>
+    <string name="trbar_translated">Переведено: %1$s</string>
+    <string name="trbar_original">Оригинал</string>
+    <string name="trbar_original_shown">Показан оригинал</string>
+    <string name="trbar_translate">Перевести</string>
+    <string name="set_translate_bar">Панель перевода</string>
+    <string name="set_translate_bar_sum">После перевода страницы внизу появляется панель: оригинал ↔ перевод одним тапом и смена языка</string>
+</resources>

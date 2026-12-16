@@ -58,7 +58,9 @@ object Prefs {
         val alwaysIncognito = booleanPreferencesKey("always_incognito")
         val desktopDefault = booleanPreferencesKey("desktop_default")
         val restoreTabs = booleanPreferencesKey("restore_tabs")
-        val pageAppearance = intPreferencesKey("page_appearance")       // 0 system 1 light 2 dark 3 sepia 4 gray 5 contrast
+        val pageAppearance = intPreferencesKey("page_appearance")       // PageTheme ids (0 system 1 light 2 dark 3 sepia 4 gray 5 contrast 6..11)
+        val pageCustomBg = intPreferencesKey("page_custom_bg")
+        val pageCustomFg = intPreferencesKey("page_custom_fg")
         val proxyType = intPreferencesKey("proxy_type")                 // 0 none 1 http 2 orbot 3 i2p
         val proxyHost = stringPreferencesKey("proxy_host")
         val proxyPort = intPreferencesKey("proxy_port")
@@ -144,6 +146,8 @@ object Prefs {
         val tabsOpenAtCurrent = booleanPreferencesKey("tabs_open_at_current")
         val backToApp = booleanPreferencesKey("back_to_app")
         val backToPanel = booleanPreferencesKey("back_to_panel")
+        val translateBar = booleanPreferencesKey("translate_bar")
+        val translateLang = stringPreferencesKey("translate_lang")
         val aiFlatAnswers = booleanPreferencesKey("ai_flat_answers")
         val menuSmart = booleanPreferencesKey("menu_smart")
         val customTabs = booleanPreferencesKey("custom_tabs")
@@ -310,6 +314,8 @@ object Prefs {
     var desktopDefault: Boolean = false; private set
     var restoreTabs: Boolean = true; private set
     var pageAppearance: Int = 0; private set
+    var pageCustomBg: Int = 0xFF1E2230.toInt(); private set   // v1.9.24: «Свой цвет» page background
+    var pageCustomFg: Int = 0; private set                    // v1.9.24: its text (0 = picked for the background)
     var proxyType: Int = 0; private set
     var proxyHost: String = ""; private set
     var proxyPort: Int = 8118; private set
@@ -386,6 +392,8 @@ object Prefs {
     var menuUsage: String = ""; private set            // v1.9.23: "id:count,…" — how often each menu action runs
     var aiFlatAnswers: Boolean = true; private set     // v1.9.23: assistant answers as plain text on the panel, no bubble
     var aiTypewriter: Boolean = true; private set      // v1.9.23: a streamed answer is typed in at a steady pace
+    var translateBar: Boolean = true; private set        // v1.9.23: the floating translate bar over a translated page
+    var translateLang: String = ""; private set          // v1.9.23: the language last translated into ("" = the app's)
     var backToPanel: Boolean = true; private set       // v1.9.23: Back from a page opened in History / Bookmarks shows that panel again
     var backToApp: Boolean = true; private set         // v1.9.23: Back from a link's first page returns to the app that sent it
     var tabsOpenAtCurrent: Boolean = true; private set // v1.9.23: tab switcher opens scrolled to the current tab
@@ -546,6 +554,8 @@ object Prefs {
             desktopDefault = p[K.desktopDefault] ?: false
             restoreTabs = p[K.restoreTabs] ?: true
             pageAppearance = p[K.pageAppearance] ?: 0
+            pageCustomBg = p[K.pageCustomBg] ?: 0xFF1E2230.toInt()
+            pageCustomFg = p[K.pageCustomFg] ?: 0
             proxyType = p[K.proxyType] ?: 0
             proxyHost = p[K.proxyHost] ?: ""
             proxyPort = p[K.proxyPort] ?: 8118
@@ -653,6 +663,8 @@ object Prefs {
             tabsOpenAtCurrent = p[K.tabsOpenAtCurrent] ?: true
             backToApp = p[K.backToApp] ?: true
             backToPanel = p[K.backToPanel] ?: true
+            translateBar = p[K.translateBar] ?: true
+            translateLang = p[K.translateLang] ?: ""
             aiFlatAnswers = p[K.aiFlatAnswers] ?: true
             menuSmart = p[K.menuSmart] ?: false
             customTabs = p[K.customTabs] ?: true
@@ -826,6 +838,8 @@ object Prefs {
     fun setDesktopDefault(on: Boolean) { desktopDefault = on; mutate(K.desktopDefault, on) }
     fun setRestoreTabs(on: Boolean) { restoreTabs = on; mutate(K.restoreTabs, on) }
     fun setPageAppearance(a: Int) { pageAppearance = a; mutate(K.pageAppearance, a) }
+    fun setPageCustomBg(c: Int) { pageCustomBg = c; mutate(K.pageCustomBg, c) }
+    fun setPageCustomFg(c: Int) { pageCustomFg = c; mutate(K.pageCustomFg, c) }
     fun setProxy(type: Int, host: String, port: Int) {
         proxyType = type; proxyHost = host; proxyPort = port
         edit { it[K.proxyType] = type; it[K.proxyHost] = host; it[K.proxyPort] = port }
@@ -1037,6 +1051,8 @@ object Prefs {
     fun setTabsOpenAtCurrent(on: Boolean) { tabsOpenAtCurrent = on; mutate(K.tabsOpenAtCurrent, on) }
     fun setBackToApp(on: Boolean) { backToApp = on; mutate(K.backToApp, on) }
     fun setBackToPanel(on: Boolean) { backToPanel = on; mutate(K.backToPanel, on) }
+    fun setTranslateBar(on: Boolean) { translateBar = on; mutate(K.translateBar, on) }
+    fun setTranslateLang(code: String) { translateLang = code; mutate(K.translateLang, code) }
     fun setWebDebug(on: Boolean) {
         webDebug = on; mutate(K.webDebug, on)
         try { android.webkit.WebView.setWebContentsDebuggingEnabled(on) } catch (_: Throwable) {}

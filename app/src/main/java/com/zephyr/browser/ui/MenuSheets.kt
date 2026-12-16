@@ -48,7 +48,6 @@ import org.json.JSONObject
 object MenuSheets {
 
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private const val APPEARANCES = 6
 
     // =====================================================================
     // Main menu
@@ -1031,21 +1030,34 @@ object MenuSheets {
         col.addView(scopeRow)
         if (onSite) renderScope()
 
-        // ---- 3×2 preview grid ----
-        val names = listOf(
-            R.string.appearance_system, R.string.appearance_light, R.string.appearance_dark,
-            R.string.appearance_sepia, R.string.appearance_gray, R.string.appearance_contrast)
-        val previews = listOf(0xFFE8EAED.toInt(), 0xFFFFFFFF.toInt(), 0xFF16181D.toInt(),
-            0xFFF3E7D3.toInt(), 0xFFB9BEC6.toInt(), 0xFF000000.toInt())
-        val lineColors = listOf(0xFF9AA0A6.toInt(), 0xFFC4C7C5.toInt(), 0xFF5B616E.toInt(),
-            0xFFC4B49A.toInt(), 0xFFE7EAEE.toInt(), 0xFF3B3F45.toInt())
+        // ---- preview grid: 3 per row (v1.9.24: palettes + «Свой цвет») ----
+        val ids = com.zephyr.browser.PageTheme.ORDER
+        fun previewOf(id: Int): Int = com.zephyr.browser.PageTheme.palette(id)?.bg ?: when (id) {
+            com.zephyr.browser.PageTheme.SYSTEM -> 0xFFE8EAED.toInt()
+            com.zephyr.browser.PageTheme.GRAY -> 0xFFB9BEC6.toInt()
+            com.zephyr.browser.PageTheme.CONTRAST -> 0xFF000000.toInt()
+            else -> 0xFFFFFFFF.toInt()
+        }
+        fun lineOf(id: Int): Int = com.zephyr.browser.PageTheme.palette(id)?.let {
+            com.zephyr.browser.ThemePalette.mix(it.bg, it.fg, 0.55f)
+        } ?: when (id) {
+            com.zephyr.browser.PageTheme.SYSTEM -> 0xFF9AA0A6.toInt()
+            com.zephyr.browser.PageTheme.GRAY -> 0xFFE7EAEE.toInt()
+            com.zephyr.browser.PageTheme.CONTRAST -> 0xFF3B3F45.toInt()
+            else -> 0xFFC4C7C5.toInt()
+        }
+        fun choose(id: Int) {
+            if (scopeSite) activity.setSiteAppearance(id)   // per-site override
+            else { com.zephyr.browser.Prefs.setPageAppearance(id); activity.applyAppearanceLive() }
+        }
         val grid = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val customRows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val cards = mutableListOf<LinearLayout>()
         fun currentSelection(): Int {
             return if (scopeSite) {
                 activity.tabs.domainSettingFor(host)?.appearance ?: -1   // -1 = no card selected
             } else {
-                com.zephyr.browser.Prefs.pageAppearance.coerceIn(0, 5)
+                com.zephyr.browser.Prefs.pageAppearance.coerceIn(0, com.zephyr.browser.PageTheme.COUNT - 1)
             }
         }
         fun renderCards() {
@@ -1053,13 +1065,13 @@ object MenuSheets {
             cards.clear()
             val sel = currentSelection()
             var row: LinearLayout? = null
-            for ((i, nameRes) in names.withIndex()) {
+            for ((i, id) in ids.withIndex()) {
                 if (i % 3 == 0) {
                     row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
                     grid.addView(row)
                 }
-                val idx = i
-                val selected = i == sel
+                val nameRes = com.zephyr.browser.PageTheme.nameRes(id)
+                val selected = id == sel
                 val card = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
@@ -1073,17 +1085,17 @@ object MenuSheets {
                         background = com.zephyr.browser.settings.SettingsUi.roundedFillAttr(activity, dp(activity, 12),
                             if (selected) R.attr.colorPrimaryContainer else R.attr.colorSurfaceVariant)
                         addView(View(activity).apply {
-                            setBackgroundColor(lineColors[idx])
+                            setBackgroundColor(lineOf(id))
                             layoutParams = LinearLayout.LayoutParams(
                                 LinearLayout.LayoutParams.MATCH_PARENT, dp(activity, 5)).apply { bottomMargin = dp(activity, 4) }
                         })
                         addView(View(activity).apply {
-                            setBackgroundColor(previews[idx])
+                            setBackgroundColor(previewOf(id))
                             layoutParams = LinearLayout.LayoutParams(
                                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
                         })
                         addView(View(activity).apply {
-                            setBackgroundColor(lineColors[idx])
+                            setBackgroundColor(lineOf(id))
                             layoutParams = LinearLayout.LayoutParams(dp(activity, 34), dp(activity, 5)).apply {
                                 topMargin = dp(activity, 4)
                             }
@@ -1101,17 +1113,34 @@ object MenuSheets {
                         setPadding(0, dp(activity, 6), 0, 0)
                     })
                     setOnClickListener {
-                        if (scopeSite) activity.setSiteAppearance(idx)   // per-site override
-                        else { com.zephyr.browser.Prefs.setPageAppearance(idx); activity.applyAppearanceLive() }
-                        renderCards()
+                        // «Свой цвет» the first time: its color is chosen right away
+                        if (id == com.zephyr.browser.PageTheme.CUSTOM && sel != id) {
+                            pickCustomColor(activity, background = true) { choose(id); renderCards() }
+                        } else { choose(id); renderCards() }
                     }
                 }
                 cards.add(card)
                 row?.addView(card)
             }
+            // fill the last row so the cards keep their width
+            while ((row?.childCount ?: 3) % 3 != 0) row?.addView(View(activity),
+                LinearLayout.LayoutParams(0, 1, 1f))
+            // the own color's background and text, while it is the chosen look
+            customRows.removeAllViews()
+            if (sel == com.zephyr.browser.PageTheme.CUSTOM) {
+                val p = com.zephyr.browser.PageTheme.palette(com.zephyr.browser.PageTheme.CUSTOM)!!
+                customRows.addView(customColorRow(activity, activity.getString(R.string.appearance_custom_bg), p.bg, null) {
+                    pickCustomColor(activity, background = true) { activity.applyAppearanceLive(); renderCards() }
+                })
+                customRows.addView(customColorRow(activity, activity.getString(R.string.appearance_custom_fg), p.fg,
+                    if (com.zephyr.browser.Prefs.pageCustomFg == 0) activity.getString(R.string.appearance_custom_auto) else null) {
+                    pickCustomColor(activity, background = false) { activity.applyAppearanceLive(); renderCards() }
+                })
+            }
         }
         renderCards()
         col.addView(grid)
+        col.addView(customRows)
 
         // reset row (per-site override present)
         val override = if (onSite) activity.tabs.domainSettingFor(host)?.appearance else null
@@ -1137,6 +1166,50 @@ object MenuSheets {
         sheet.setContentView(col)
         sheet.show()
     }
+
+    /** v1.9.24: the «Свой цвет» page look — its background, or its text
+     *  ([background] false; «По умолчанию» = picked for the background). */
+    private fun pickCustomColor(activity: MainActivity, background: Boolean, done: () -> Unit) {
+        val P = com.zephyr.browser.Prefs
+        if (background) {
+            ColorPickerSheet.show(activity, activity.getString(R.string.appearance_custom_bg), P.pageCustomBg) { c ->
+                if (c != null) { P.setPageCustomBg(c or 0xFF000000.toInt()); done() }
+            }
+        } else {
+            val auto = com.zephyr.browser.PageTheme.autoText(P.pageCustomBg)
+            ColorPickerSheet.show(activity, activity.getString(R.string.appearance_custom_fg), P.pageCustomFg, auto) { c ->
+                P.setPageCustomFg(c?.let { it or 0xFF000000.toInt() } ?: 0)
+                done()
+            }
+        }
+    }
+
+    private fun customColorRow(activity: Context, label: String, color: Int, note: String?, onClick: () -> Unit): View =
+        LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(activity, 8), dp(activity, 10), dp(activity, 8), dp(activity, 10))
+            background = roundedRipple(activity, 14)
+            isClickable = true
+            setOnClickListener { onClick() }
+            addView(View(activity).apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(color)
+                    setStroke(dp(activity, 1), themedColor(activity, com.google.android.material.R.attr.colorOutline))
+                }
+            }, LinearLayout.LayoutParams(dp(activity, 26), dp(activity, 26)).apply { marginEnd = dp(activity, 12) })
+            addView(TextView(activity).apply {
+                text = label
+                textSize = 14.5f
+                setTextColor(themedColor(activity, R.attr.colorOnSurface))
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            if (note != null) addView(TextView(activity).apply {
+                text = note
+                textSize = 13f
+                setTextColor(themedColor(activity, R.attr.colorOnSurfaceVariant))
+            })
+        }
 
     // =====================================================================
     // shared helpers

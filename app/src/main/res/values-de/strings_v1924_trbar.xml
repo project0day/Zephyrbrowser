@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trbar_translating">Übersetze: %1$s…</string>
+    <string name="trbar_translated">Übersetzt: %1$s</string>
+    <string name="trbar_original">Original</string>
+    <string name="trbar_original_shown">Original wird angezeigt</string>
+    <string name="trbar_translate">Übersetzen</string>
+    <string name="set_translate_bar">Übersetzungsleiste</string>
+    <string name="set_translate_bar_sum">Nach der Übersetzung wechselt eine Leiste unten mit einem Tipp zwischen Original und Übersetzung und ändert die Sprache</string>
+</resources>

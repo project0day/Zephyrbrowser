@@ -57,6 +57,11 @@ class TabManager(private val context: Context) {
         // v1.7.7: inline page-translation state (originals are kept page-side)
         var translated: Boolean = false
         var translationTarget: String = ""
+        /** v1.9.23: a translation is running (percent in [translateProgress], -1 = starting) */
+        var translating: Boolean = false
+        var translateProgress: Int = -1
+        /** v1.9.23: the user closed the translate bar on this page */
+        var translateBarClosed: Boolean = false
         // v1.4.2 FIX 5: WebView session snapshot — saved on LRU eviction, restored on select,
         // so switching back NEVER reloads the page (back/forward history is preserved too).
         var savedState: Bundle? = null
@@ -329,6 +334,10 @@ class TabManager(private val context: Context) {
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, COOKIE_HOOK, setOf("*"))
                 // v1.9.22: the site's theme-color for the toolbar (SiteColor.kt)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, SiteColor.HOOK, setOf("*"))
+                // v1.9.24: the page's bottom color for the navigation bar (NavColor.kt)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, NavColor.HOOK, setOf("*"))
+                // v1.9.24: page looks by palette (PageTheme.kt) — before the first paint
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, PageTheme.HOOK, setOf("*"))
             }
         } catch (_: Throwable) {}
         // v1.9.22: back/forward cache — Back and Forward show the page exactly
@@ -339,15 +348,6 @@ class TabManager(private val context: Context) {
             }
         } catch (_: Throwable) {}
         applySettingsFor(wv, tab)
-        // appearance: algorithmic darkening for "dark page" look
-        val appearance = effectiveAppearance(tab)
-        val wantDark = when (appearance) {
-            2 -> true   // dark
-            else -> false
-        }
-        if (wantDark && WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
-            try { WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, true) } catch (_: Exception) {}
-        }
         return wv
     }
 
@@ -362,17 +362,14 @@ class TabManager(private val context: Context) {
         // stayed in the DOM forever — that was the leak).
         tab.appearance = ds?.appearance ?: -1
         val eff = effectiveAppearance(tab)
+        // v1.9.24: dark looks are PageTheme palettes now — WebView's own darkening
+        // stacked on top of them (and on the old invert filter) undid each other
         try {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
-                WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, eff == 2)
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, false)
             }
         } catch (_: Exception) {}
-        wv.setBackgroundColor(when {
-            tab.incognito -> 0xFF241A3D.toInt()
-            eff == 2 -> 0xFF16181D.toInt()
-            eff == 3 -> 0xFFF3E7D3.toInt()
-            else -> 0xFFFFFFFF.toInt()
-        })
+        wv.setBackgroundColor(PageTheme.baseColor(eff, tab.incognito))
         val js = ds?.javaScript ?: Prefs.jsEnabled
         val images = ds?.images ?: Prefs.imagesEnabled
         val popups = ds?.popups ?: Prefs.popupsEnabled
@@ -669,6 +666,9 @@ class TabManager(private val context: Context) {
     }
 
     fun effectiveAppearance(tab: Tab): Int = if (tab.appearance >= 0) tab.appearance else Prefs.pageAppearance
+
+    /** v1.9.24: the look of [host] — its own setting, else the global one (any thread). */
+    fun appearanceFor(host: String): Int = runBlockingDomain(host)?.appearance ?: Prefs.pageAppearance
 
     /** v1.9.22: called for every finished main-frame load of [view]. */
     fun onPageFinished(view: WebView) {

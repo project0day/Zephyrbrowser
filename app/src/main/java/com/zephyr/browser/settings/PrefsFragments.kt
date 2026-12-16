@@ -118,6 +118,8 @@ class GeneralPrefsFragment : Fragment() {
             getString(R.string.set_back_to_panel_sum), Prefs.backToPanel) { Prefs.setBackToPanel(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_external, getString(R.string.set_custom_tabs),
             getString(R.string.set_custom_tabs_sum), Prefs.customTabs) { Prefs.setCustomTabs(it) })
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_translate, getString(R.string.set_translate_bar),
+            getString(R.string.set_translate_bar_sum), Prefs.translateBar) { Prefs.setTranslateBar(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_tabs, getString(R.string.set_tabs_open_current),
             getString(R.string.h_tabs_open_current), Prefs.tabsOpenAtCurrent) { Prefs.setTabsOpenAtCurrent(it) })
         val sleepMinutes = intArrayOf(15, 30, 60, 120)
@@ -335,27 +337,27 @@ class AppearancePrefsFragment : Fragment() {
 
         // ---- page appearance (applies LIVE to the open page) ----
         col.addView(SettingsUi.sectionHeader(ctx, getString(R.string.set_page_appearance)))
-        fun appearanceValue(): String = when (Prefs.pageAppearance) {
-            1 -> getString(R.string.appearance_light)
-            2 -> getString(R.string.appearance_dark)
-            3 -> getString(R.string.appearance_sepia)
-            4 -> getString(R.string.appearance_gray)
-            5 -> getString(R.string.appearance_contrast)
-            else -> getString(R.string.appearance_system)
-        }
+        fun appearanceValue(): String = getString(com.zephyr.browser.PageTheme.nameRes(Prefs.pageAppearance))
         val appearanceRow = SettingsUi.clickRow(ctx, R.drawable.ic_palette, getString(R.string.set_page_appearance), appearanceValue()) {
-            val names = arrayOf(
-                getString(R.string.appearance_system), getString(R.string.appearance_light),
-                getString(R.string.appearance_dark), getString(R.string.appearance_sepia),
-                getString(R.string.appearance_gray), getString(R.string.appearance_contrast))
+            // v1.9.24: palettes and «Свой цвет» (com.zephyr.browser.PageTheme)
+            val ids = com.zephyr.browser.PageTheme.ORDER
+            val names = ids.map { getString(com.zephyr.browser.PageTheme.nameRes(it)) }.toTypedArray()
+            fun set(id: Int) {
+                Prefs.setPageAppearance(id)
+                // v1.4.1 fix: apply IMMEDIATELY to the already-loaded page
+                (activity as? com.zephyr.browser.MainActivity)?.applyPageAppearance(id)
+                appearanceValueView?.text = appearanceValue()
+            }
             ZDialogBuilder(ctx)
                 .setTitle(R.string.set_page_appearance)
-                .setSingleChoiceItems(names, Prefs.pageAppearance) { d, which ->
-                    Prefs.setPageAppearance(which)
+                .setSingleChoiceItems(names, ids.indexOf(Prefs.pageAppearance)) { d, which ->
                     d.dismiss()
-                    // v1.4.1 fix: apply IMMEDIATELY to the already-loaded page
-                    (activity as? com.zephyr.browser.MainActivity)?.applyPageAppearance(which)
-                    appearanceValueView?.text = appearanceValue()
+                    val id = ids[which]
+                    if (id == com.zephyr.browser.PageTheme.CUSTOM) {
+                        com.zephyr.browser.ui.ColorPickerSheet.show(ctx, getString(R.string.appearance_custom_bg), Prefs.pageCustomBg) { c ->
+                            if (c != null) { Prefs.setPageCustomBg(c or 0xFF000000.toInt()); set(id) }
+                        }
+                    } else set(id)
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()

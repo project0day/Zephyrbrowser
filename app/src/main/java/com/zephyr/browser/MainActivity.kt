@@ -129,6 +129,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorOverlay: LinearLayout
     private lateinit var fullscreenContainer: FrameLayout
     private lateinit var findBar: LinearLayout
+    private lateinit var translateBar: com.zephyr.browser.ui.TranslateBar
     private lateinit var findInput: EditText
     private lateinit var findCount: TextView
 
@@ -538,6 +539,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         onScreen = true
+        takeStepUnderPanel()   // the panel did not open: the step is still owed
         // v1.9.22: the «toolbar in the site's color» switch may have changed in Settings
         refreshSiteColor(animate = false)
         // the answer is in front of the user now; the status bar copy is stale
@@ -663,6 +665,13 @@ class MainActivity : AppCompatActivity() {
         errorOverlay = findViewById(R.id.errorOverlay)
         fullscreenContainer = findViewById(R.id.fullscreenContainer)
         findBar = findViewById(R.id.findBar)
+        translateBar = com.zephyr.browser.ui.TranslateBar(this).apply {
+            onPickLanguage = { pickTranslateLanguage() }
+            onToggle = { toggleTranslation() }
+            onClose = { tabs.current?.translateBarClosed = true; updateTranslateBar() }
+        }
+        findViewById<FrameLayout>(R.id.contentStage).addView(translateBar,
+            com.zephyr.browser.ui.TranslateBar.layoutParams(this))
         findInput = findViewById(R.id.findInput)
         findCount = findViewById(R.id.findCount)
         findViewById<ImageButton>(R.id.btnHome).setOnClickListener { goHome() }
@@ -1167,6 +1176,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onTabSwitched(tab: TabManager.Tab?) {
+        // every tab has its own translation state (and the home screen none)
+        if (::translateBar.isInitialized) updateTranslateBar()
         // v1.7.17 floating player, guard 1: the floating tab was CLOSED somewhere
         // (switcher, close-all, group delete) — closeTab already destroyed its
         // WebView, so only the overlay window remains to clean up.
@@ -1217,13 +1228,7 @@ class MainActivity : AppCompatActivity() {
             // the WebView paints ITS OWN background before any page content — a
             // white base flashed through on every dark-page navigation and during
             // translation. The base now follows the effective page appearance.
-            val appAppearance = tabs.effectiveAppearance(tab)
-            wv.setBackgroundColor(when {
-                tab.incognito -> 0xFF241A3D.toInt()
-                appAppearance == 2 -> 0xFF16181D.toInt()
-                appAppearance == 3 -> 0xFFF3E7D3.toInt()
-                else -> 0xFFFFFFFF.toInt()
-            })
+            wv.setBackgroundColor(PageTheme.baseColor(tabs.effectiveAppearance(tab), tab.incognito))
             // v1.7.14 (user: «долгий тап по слову в Гугле не выделяет текст»):
             // on editable fields hitTestResult returns EDIT_TYPE (not UNKNOWN),
             // so the old "type != UNKNOWN → consume" branch returned true while
@@ -1317,10 +1322,24 @@ class MainActivity : AppCompatActivity() {
         // главную, а не в историю»): as in Chrome, the panel is the step before
         // the page opened from it. The usual step is taken underneath, and the
         // panel slides up over it.
-        val panel = panelBehind(tab)
-        val moved = historyStep(tab)
-        if (panel != null) openPanel(panel)
-        return moved || panel != null
+        val panel = panelBehind(tab) ?: return historyStep(tab)
+        // v1.9.24 (user: «жму назад — до того как попаду в историю, мелькает
+        // главный экран»): the step was taken first, so the home screen (the step
+        // before a tab's first page) showed while the panel was still opening.
+        // The panel opens now; the step is taken once this screen is hidden.
+        stepUnderPanel = tab
+        openPanel(panel)
+        return true
+    }
+
+    /** The tab whose Back step waits until the panel covers the browser. */
+    private var stepUnderPanel: TabManager.Tab? = null
+
+    /** Takes the step [historyBack] left for when the browser is out of sight. */
+    private fun takeStepUnderPanel() {
+        val tab = stepUnderPanel ?: return
+        stepUnderPanel = null
+        if (tab in tabs.tabs) historyStep(tab)
     }
 
     /** The panel the current page was opened from, when Back leaves that page. */
@@ -1399,6 +1418,7 @@ class MainActivity : AppCompatActivity() {
         pauseAllMedia(except = floatingTab)
         chromeClient.hideCustomViewIfShown()
         navigate(Urls.DEFAULT_HOME)
+        updateTranslateBar()   // the home screen has no translation; the page keeps it for Back
     }
 
     /** v1.7.4: pauses every <video>/<audio> element in every live tab. Runs from
@@ -1808,6 +1828,13 @@ class MainActivity : AppCompatActivity() {
         autofillPromptKey = null
         val tab = tabs.current ?: return
         tab.pageUrlSnapshot = url
+        // v1.9.23: a new page has no translation — the flag used to outlive the
+        // page, and «Перевести» on the next page tried to restore instead
+        tab.translated = false
+        tab.translating = false
+        tab.translationTarget = ""
+        tab.translateBarClosed = false
+        updateTranslateBar()
         if (url != Urls.DEFAULT_HOME) {
             tab.homeLink = TabManager.HOME_NONE   // v1.9.22: a page replaced the home entry
             // v1.7.10 FIX 1c: back/forward from the home screen drives the current
@@ -1877,10 +1904,12 @@ class MainActivity : AppCompatActivity() {
         updateSecurityIcon()
         loadFaviconFor(url)
         AdBlockManager.flushBlocked()
-        // v1.9.17: nav bar takes the site's bottom color (again later for SPAs
-        // that paint after load)
-        sampleSiteColor(view, tab)
-        view.postDelayed({ if (tabs.current === tab) sampleSiteColor(view, tab) }, 1500)
+        // v1.9.24: the page reports its bottom color itself (NavColor.HOOK, at
+        // document start); this only covers WebViews without document-start scripts
+        if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            view.evaluateJavascript(NavColor.HOOK, null)
+            view.evaluateJavascript(PageTheme.HOOK, null)
+        }
         // v1.9.21: snapshot for the home cards — only while the page is really on
         // screen (not under home / the switcher / fullscreen), never private
         // v1.9.23 (user: «на google … в превю нету, стоит буква G»): SPA sites
@@ -2772,17 +2801,27 @@ class MainActivity : AppCompatActivity() {
         //   · never when the user has turned it off.
         // The letter avatar and whatever WebView itself reports still work, so
         // switching this off costs appearance, not function.
+        // v1.9.24: the letter drawn above is cached too — it used to count as "an
+        // icon is there", so the real one was never fetched for that site again
         val privateTab = tabs.current?.incognito == true || Prefs.alwaysIncognito
-        if (FaviconLoader.cached(url) == null && Prefs.faviconNetwork && !privateTab) {
+        if (FaviconLoader.isLetter(url) && !privateTab) {
             ioScope.launch {
-                val net = FaviconLoader.fetchNetwork(url)
-                if (net != null) FaviconLoader.store(url, net)
-                main.post {
-                    if (tabs.current?.pageUrlSnapshot == url && displayedFaviconKey == key) {
-                        imgFavicon.setImageBitmap(FaviconLoader.load(this@MainActivity, url, tabs.current?.title ?: ""))
-                    }
-                }
+                FaviconLoader.loadOrFetch(this@MainActivity, url, tabs.current?.title)
+                main.post { refreshFavicon(url) }
             }
+        }
+    }
+
+    /** Shows the stored icon of [url] if the address bar still shows that site. */
+    private fun refreshFavicon(url: String) {
+        if (tabs.current?.pageUrlSnapshot != url || displayedFaviconKey != FaviconLoader.keyFor(url)) return
+        imgFavicon.setImageBitmap(FaviconLoader.load(this, url, tabs.current?.title ?: ""))
+    }
+
+    /** v1.9.24: WebView reported the icon of [view]'s page (ChromeClient). */
+    fun onFaviconChanged(view: WebView) {
+        main.post {
+            if (tabs.current?.webView === view) tabs.current?.pageUrlSnapshot?.let { refreshFavicon(it) }
         }
     }
 
@@ -3378,6 +3417,8 @@ class MainActivity : AppCompatActivity() {
      *  setting is on and a normal page is on screen (never home, private, fullscreen). */
     private fun siteColorFor(tab: TabManager.Tab?): Int {
         if (!Prefs.siteColor || tab == null || tab.incognito || tab.isHome) return 0
+        // v1.9.24: under a page palette the site's declared color is not what shows
+        if (PageTheme.palette(tabs.effectiveAppearance(tab)) != null) return 0
         if (homeView.visibility == View.VISIBLE || fullscreenContainer.visibility == View.VISIBLE) return 0
         return tab.themeColor
     }
@@ -4249,28 +4290,74 @@ class MainActivity : AppCompatActivity() {
             restoreOriginalText()
             return
         }
+        pickTranslateLanguage()
+    }
+
+    /** v1.7.14: tapping a language only SELECTS it; «Перевести» starts the work.
+     *  v1.9.23: the last language is preselected (else the app's own). */
+    private fun pickTranslateLanguage() {
+        val tab = tabs.current ?: return
         val langs = resources.getStringArray(R.array.translate_langs)
         val codes = resources.getStringArray(R.array.translate_lang_codes)
-        val def = codes.indexOf("ru").let { if (it < 0) 0 else it }
-        // v1.7.14 (user: «перевод срабатывает при тапе по языку — топорно,
-        // добавь кнопку Перевести»): tapping a language now only SELECTS it;
-        // translation starts from the «Перевести» confirm button.
+        val wanted = Prefs.translateLang.ifEmpty { java.util.Locale.getDefault().language }
+        val def = codes.indexOf(wanted).takeIf { it >= 0 } ?: codes.indexOf("en").coerceAtLeast(0)
         var sel = def
         ZDialogBuilder(this)
             .setTitle(R.string.translate)
             .setSingleChoiceItems(langs, def) { _, which -> sel = which }
-            .setPositiveButton(R.string.translate_do) { _, _ -> startInlineTranslation(codes[sel]) }
+            .setPositiveButton(R.string.translate_do) { _, _ ->
+                Prefs.setTranslateLang(codes[sel])
+                // another language over a translation: back to the original text first
+                if (tab.translated) restoreOriginalText()
+                startInlineTranslation(codes[sel])
+            }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
+    /** v1.9.23: the bar's button — original ↔ translation, in one tap. */
+    private fun toggleTranslation() {
+        val tab = tabs.current ?: return
+        when {
+            tab.translating -> Unit
+            tab.translated -> restoreOriginalText()
+            tab.translationTarget.isNotEmpty() -> startInlineTranslation(tab.translationTarget)
+            else -> pickTranslateLanguage()
+        }
+    }
+
+    private fun languageName(code: String): String {
+        val l = java.util.Locale.getDefault()
+        return java.util.Locale.forLanguageTag(code).getDisplayLanguage(l).replaceFirstChar { it.titlecase(l) }
+    }
+
+    /** The bar shows the current tab's translation state (nothing on the home screen). */
+    private fun updateTranslateBar() {
+        if (!::translateBar.isInitialized) return
+        val tab = tabs.current
+        if (!Prefs.translateBar || tab == null || tab.isHome || tab.translationTarget.isEmpty() || tab.translateBarClosed) {
+            translateBar.hide(); return
+        }
+        val name = languageName(tab.translationTarget)
+        when {
+            tab.translating -> translateBar.showProgress(name, tab.translateProgress)
+            tab.translated -> translateBar.showTranslated(name)
+            else -> translateBar.showOriginal(name)
+        }
+    }
+
     /** v1.7.7: injects the collector; chunks arrive via the bridge. */
     private fun startInlineTranslation(target: String) {
-        val wv = tabs.current?.webView ?: return
-        tabs.current?.translationTarget = target
+        val tab = tabs.current ?: return
+        val wv = tab.webView ?: return
+        tab.translationTarget = target
+        tab.translating = true
+        tab.translateProgress = -1
+        tab.translateBarClosed = false
         wv.evaluateJavascript("(function(){try{window.__zephyrTranslate&&window.__zephyrTranslate(" +
             JSONObject.quote(target) + ");}catch(e){}})();", null)
-        Toast.makeText(this, R.string.translating, Toast.LENGTH_SHORT).show()
+        if (Prefs.translateBar) updateTranslateBar()
+        else Toast.makeText(this, R.string.translating, Toast.LENGTH_SHORT).show()
     }
 
     /** v1.7.10 REWORK (user: «Перевод плохо работает и вообще переводит пару
@@ -4310,8 +4397,13 @@ class MainActivity : AppCompatActivity() {
     private var trProgressToast: Toast? = null
     private fun translationProgressInternal(done: Int, total: Int) {
         if (total <= 0) return
+        val pct = (done * 100 / total).coerceIn(0, 100)
+        if (Prefs.translateBar) {
+            tabs.current?.translateProgress = pct
+            updateTranslateBar()
+            return
+        }
         try {
-            val pct = (done * 100 / total).coerceIn(0, 100)
             val t = trProgressToast ?: Toast.makeText(this, "", Toast.LENGTH_SHORT).also { trProgressToast = it }
             t.setText(getString(R.string.translate_progress_fmt, pct))
             t.show()
@@ -4320,16 +4412,18 @@ class MainActivity : AppCompatActivity() {
 
     /** v1.7.7: the last chunk reported done → mark the tab translated. */
     fun translationFinished() {
-        tabs.current?.translated = true
+        tabs.current?.let { it.translated = true; it.translating = false }
         trProgressToast?.cancel(); trProgressToast = null
-        Toast.makeText(this, R.string.translated_done, Toast.LENGTH_SHORT).show()
+        if (Prefs.translateBar) updateTranslateBar()
+        else Toast.makeText(this, R.string.translated_done, Toast.LENGTH_SHORT).show()
     }
 
     /** v1.7.7: restores the original page text (originals kept by the injected script). */
     fun restoreOriginalText() {
         val wv = tabs.current?.webView ?: return
         wv.evaluateJavascript("(function(){try{window.__zephyrTrRestore&&window.__zephyrTrRestore();}catch(e){}})();", null)
-        tabs.current?.translated = false
+        tabs.current?.let { it.translated = false; it.translating = false }
+        updateTranslateBar()
     }
 
     // ---------------- v1.7.15: text-selection actions (SelWebView) ----------------
@@ -5377,6 +5471,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        takeStepUnderPanel()
         // The window is gone: the app was left, or the PiP window was closed.
         // Media stops unless «background playback» keeps the playing tab.
         val keep = mediaKeepAliveTab()
@@ -5635,31 +5730,12 @@ class MainActivity : AppCompatActivity() {
                 Prefs.navBarStyle == 1 || Prefs.bottomSearchBar -> resolveThemeColor(R.attr.zToolbar)
                 Prefs.navBarStyle == 2 -> bg
                 tab == null || homeView.visibility == View.VISIBLE || tab.isHome -> bg
-                tab.siteColor != 0 && tabs.effectiveAppearance(tab) == 0 -> tab.siteColor
+                tab.siteColor != 0 && !PageTheme.isFilter(tabs.effectiveAppearance(tab)) -> tab.siteColor
                 else -> bg
             } or 0xFF000000.toInt()
             window.navigationBarColor = color
             setLightNavIcons(androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.5)
         } catch (_: Exception) {}
-    }
-
-    /** v1.9.17: reads the background right above the page's bottom edge (walks up
-     *  from the element there to the first opaque background). */
-    private fun sampleSiteColor(view: WebView, tab: TabManager.Tab) {
-        if (tab.incognito || Prefs.navBarStyle != 0) return
-        view.evaluateJavascript(NAV_COLOR_JS) { raw ->
-            val c = parseCssColor(raw?.trim('"') ?: "")
-            if (c != 0 && c != tab.siteColor) {
-                tab.siteColor = c
-                if (tab === tabs.current) applyNavBarColor()
-            }
-        }
-    }
-
-    private fun parseCssColor(s: String): Int {
-        val m = Regex("""rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)""").find(s) ?: return 0
-        val (r, g, b) = m.destructured
-        return android.graphics.Color.rgb(r.toInt(), g.toInt(), b.toInt())
     }
 
     fun exitFullscreen() {
@@ -6384,6 +6460,23 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun cookieMode(): Int = Prefs.cookieBanners
 
+        /** v1.9.24: the palette PageTheme.HOOK paints [host] in ("" = none). */
+        @JavascriptInterface
+        fun pageTheme(host: String?): String = PageTheme.config(tabs.appearanceFor(host.orEmpty()))
+
+        /** v1.9.24: the color above the page's bottom edge (NavColor.HOOK). */
+        @JavascriptInterface
+        fun onBottomColor(css: String?) {
+            if (tab.incognito) return
+            val c = SiteColor.parse(css)
+            if (c == 0) return
+            main.post {
+                if (c == tab.siteColor) return@post
+                tab.siteColor = c
+                if (tab === tabs.current) applyNavBarColor()
+            }
+        }
+
         /** v1.9.22: the page's theme-color (SiteColor.HOOK); "" = none. */
         @JavascriptInterface
         fun onThemeColor(css: String?) {
@@ -6450,8 +6543,16 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun notifyFavicon(href: String) {
-            if (href.startsWith("http")) {
-                main.post { loadFaviconFor(href) }
+            // v1.9.24: [href] is the ICON's address (often a CDN host) — it was
+            // shown as if it were the site, i.e. another host's icon or letter.
+            // It is now stored for the page's own site. Private tabs keep no icons.
+            if (!href.startsWith("http") || tab.incognito || Prefs.alwaysIncognito) return
+            main.post {
+                val page = tab.pageUrlSnapshot
+                if (!page.startsWith("http") || !FaviconLoader.isLetter(page)) return@post
+                ioScope.launch {
+                    if (FaviconLoader.fetchDeclared(page, href)) main.post { refreshFavicon(page) }
+                }
             }
         }
 
@@ -7480,10 +7581,12 @@ class MainActivity : AppCompatActivity() {
         val wv = tab.webView ?: return
         val eff = tabs.effectiveAppearance(tab)
         val js = Scripts.appearanceCss(eff).ifEmpty {
-            // appearance "system/light" → REMOVE the style tag so the page resets
+            // no filter → REMOVE the style tag so the page resets
             "(function(){try{var s=document.getElementById('__zephyrLook');if(s)s.remove();}catch(e){}})();"
         }
         wv.evaluateJavascript(js, null)
+        // v1.9.24: the palette (or none) switches on the open page at once
+        wv.evaluateJavascript(PageTheme.liveJs(eff), null)
         try { tabs.applySettingsFor(wv, tab) } catch (_: Exception) {}
     }
 
@@ -7584,13 +7687,3 @@ class MainActivity : AppCompatActivity() {
 
 val Context.db: com.zephyr.browser.db.AppDb get() = com.zephyr.browser.db.AppDb.get(this)
 
-/** v1.9.17: color just above the page's bottom edge → nav bar. Transparent chains
- *  fall back to body/html; a page with no background at all is the white canvas
- *  (dark only when the page itself declares a dark color-scheme). */
-private const val NAV_COLOR_JS = """(function(){try{
-function bg(e){for(;e&&e.nodeType===1;e=e.parentElement){var c=getComputedStyle(e).backgroundColor;
-if(c&&c!=='transparent'&&!/rgba\([^)]*,\s*0(\.0+)?\)$/.test(c))return c;}return '';}
-var x=innerWidth/2,y=innerHeight-2,el=document.elementFromPoint(x,y);
-var c=bg(el)||bg(document.body)||bg(document.documentElement);
-if(!c){var cs=getComputedStyle(document.documentElement).colorScheme||'';c=(cs.indexOf('dark')>=0&&cs.indexOf('light')<0)?'rgb(18,18,18)':'rgb(255,255,255)';}
-return c;}catch(e){return '';}})()"""

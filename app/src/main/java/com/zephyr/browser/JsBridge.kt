@@ -1741,15 +1741,13 @@ object Scripts {
      *  error inside try/catch → silently dead. Unquoted values are valid CSS identifiers. */
     fun appearanceCss(appearance: Int): String {
         val css = when (appearance) {
-            3 -> "filter:sepia(0.62) brightness(0.96) saturate(0.9);"
+            // v1.9.24: dark, sepia and the other colors are PageTheme palettes;
+            // only the two whole-page filters stay CSS filters
             4 -> "filter:grayscale(1);"
             5 -> "filter:contrast(1.14) brightness(1.06) saturate(1.05);"
-            2 -> "filter:invert(1) hue-rotate(180deg);background-color:#fff!important;"
             else -> return ""
         }
-        val extra = if (appearance == 2) {
-            "html img,html video,html picture,html canvas,html [style*=background-image]{filter:invert(1) hue-rotate(180deg);}"
-        } else ""
+        val extra = ""
         val js = """
         (function(){
           try{

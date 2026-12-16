@@ -262,6 +262,8 @@ object BackupManager {
         put("themeId", Prefs.themeId)
         put("customAccent", Prefs.userAccent)
         put("pageAppearance", Prefs.pageAppearance)
+        put("pageCustomBg", Prefs.pageCustomBg)
+        put("pageCustomFg", Prefs.pageCustomFg)
         put("homeQuick", Prefs.homeQuick)
         put("homeRecents", Prefs.homeRecents)
         put("homeBookmarks", Prefs.homeBookmarks)
@@ -451,6 +453,8 @@ object BackupManager {
         try { if (s.has("themeId")) Prefs.setTheme(s.getInt("themeId")) } catch (_: Exception) {}
         try { if (s.has("customAccent")) Prefs.setCustomAccent(s.getInt("customAccent")) } catch (_: Exception) {}
         try { if (s.has("pageAppearance")) Prefs.setPageAppearance(s.getInt("pageAppearance")) } catch (_: Exception) {}
+        try { if (s.has("pageCustomBg")) Prefs.setPageCustomBg(s.getInt("pageCustomBg")) } catch (_: Exception) {}
+        try { if (s.has("pageCustomFg")) Prefs.setPageCustomFg(s.getInt("pageCustomFg")) } catch (_: Exception) {}
         try { if (s.has("homeQuick") || s.has("homeRecents") || s.has("homeBookmarks")) Prefs.setHomeToggles(
             s.optBoolean("homeQuick", true), s.optBoolean("homeRecents", true), s.optBoolean("homeBookmarks", true)) } catch (_: Exception) {}
         try { if (s.has("homeSearchBar")) Prefs.setHomeSearchBar(s.getBoolean("homeSearchBar")) } catch (_: Exception) {}
