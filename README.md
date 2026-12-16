@@ -97,7 +97,7 @@ The release build picks it up automatically. The `keystore/` folder is ignored b
 | Storage | Room (with KSP), DataStore |
 | Build | Android Gradle Plugin 9.5 · Gradle wrapper included · R8 |
 | SDK | minSdk 24 · targetSdk 34 · compileSdk 37 |
-| Version | 1.9.23 (versionCode 148) |
+| Version | 1.9.24 (versionCode 149) |
 
 ## Project layout
 

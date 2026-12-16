@@ -15,8 +15,8 @@ android {
         // v1.9.23: stays 34 on purpose — from 35 Android forces edge-to-edge and
         // ignores statusBarColor/navigationBarColor, which the themed bars rely on
         targetSdk = 34
-        versionCode = 148
-        versionName = "1.9.23"
+        versionCode = 149
+        versionName = "1.9.24"
     }
 
     val ksProps = Properties()
