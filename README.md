@@ -3,6 +3,7 @@
 <div align="center">
 
 [![GitHub release](https://img.shields.io/github/v/release/project0day/Zephyrbrowser)](https://github.com/project0day/Zephyrbrowser/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue)](./LICENSE)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-%233DDC84)](https://www.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.5-%237F52FF)](https://kotlinlang.org)
 [![Build](https://github.com/project0day/Zephyrbrowser/actions/workflows/build.yml/badge.svg)](https://github.com/project0day/Zephyrbrowser/actions/workflows/build.yml)
@@ -121,6 +122,11 @@ app/src/main/java/com/zephyr/browser/
 ├── viewer/             # photo, video and PDF viewers
 └── widget/             # home-screen widgets
 ```
+
+## License
+
+Zephyr Browser is free software under the **GNU General Public License v3.0** — see [LICENSE](./LICENSE).
+You may use, study, change and share it; versions you distribute must stay under GPL-3.0 with their source code available.
 
 ## Credits
 
