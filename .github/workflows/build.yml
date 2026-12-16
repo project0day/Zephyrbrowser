@@ -49,7 +49,19 @@ jobs:
             exit 0
           fi
           mkdir -p keystore
-          echo "$KEYSTORE_BASE64" | base64 -d > keystore/release.keystore
+          # a pasted secret often carries line breaks, spaces or a BOM: keep only base64 characters
+          printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' > keystore/key.b64
+          echo "KEYSTORE_BASE64: $(wc -c < keystore/key.b64) base64 characters"
+          if ! base64 -d keystore/key.b64 > keystore/release.keystore 2>/dev/null; then
+            echo "::error::KEYSTORE_BASE64 is not valid base64 — copy it again with the PowerShell command"
+            exit 1
+          fi
+          rm keystore/key.b64
+          echo "Key file: $(wc -c < keystore/release.keystore) bytes"
+          if ! keytool -list -keystore keystore/release.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::The key does not open with KEYSTORE_PASSWORD / KEY_ALIAS — check those two secrets"
+            exit 1
+          fi
           {
             echo "storeFile=keystore/release.keystore"
             echo "storePassword=$KEYSTORE_PASSWORD"
