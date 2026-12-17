@@ -89,26 +89,10 @@ object AdBlockManager {
                 if (pageHost == d || pageHost.endsWith(".$d")) return false
             }
         }
-        // ---------------- v1.6.0 / v1.7.2: YouTube ad endpoints (network layer) ----------------
-        // In-stream video ads are fetched via dedicated endpoints/hosts that NEVER
-        // overlap with googlevideo.com (the real video CDN) — so blocking them is
-        // playback-safe. This is the same approach Brave/AdGuard browsers use; the
-        // JS layer (Scripts.YT_ADBLOCK + Scripts.SPONSORBLOCK) only handles what
-        // slips through (skip-click, feed sponsored cards, overlay banners,
-        // in-video sponsored segments).
-        // v1.7.2: the endpoint check moved into isYouTubeAd() and grew —
-        // googlesyndication + doubleclick ad hosts, pubads/static/googleads4
-        // doubleclick variants, yt3 gtv-videos-bucket ad bundles, /ptrace and
-        // /pagead /api/stats/ads path keywords. googlevideo.com (the real video
-        // CDN) is matched ONLY by those three path keywords, never by host, so
-        // playback cannot break. Blocked YT requests now also feed the
-        // blocked-today counter (they were silently uncounted).
-        if (Prefs.youtubeAdBlock && isYouTubePage(pageHost)) {
-            if (isYouTubeAd(requestUrl)) {
-                pendingBlocked.incrementAndGet()
-                return true
-            }
-        }
+        // v1.9.26 (user: «видео долго грузится»): YouTube's own endpoints are no
+        // longer blocked here — measured, the player waited on them before starting
+        // the video. Ads are cut out of the player's answers (JsBridge.YT_ADBLOCK),
+        // as uBlock Origin does; ad hosts stay covered by the filter lists.
         val blocked = engine.shouldBlock(requestUrl, pageUrl)
         if (blocked) {
             pendingBlocked.incrementAndGet()
@@ -152,71 +136,6 @@ object AdBlockManager {
     private fun isYouTubePage(pageHost: String): Boolean =
         pageHost == "youtube.com" || pageHost.endsWith(".youtube.com") ||
             pageHost == "youtu.be" || pageHost == "music.youtube.com"
-
-    /**
-     * v1.7.2: ad/tracking request hosts + path keywords that are safe to block
-     * while a YouTube page is open — none of them ever serve real video content
-     * (googlevideo.com hosts are matched ONLY by the /pagead/, /ptrace/ and
-     * /api/stats/ads path keywords, which never appear on /videoplayback media
-     * URLs, so playback is untouchable).
-     * v1.7.3: the preroll ad servers are additionally pinned as exact hosts at
-     * the top of the function; the JS layer (Scripts.YT_ADBLOCK v3, injected at
-     * document-start) now answers ad fetches with an empty VAST instead of letting
-     * them fail — the network layer stays the first line of defense, the JS layer
-     * removes the black-screen timeout the pure network block caused in 1.7.2.
-     * Pure data, no I/O — safe from Chromium threads. Called ONLY when the page
-     * itself is a YouTube page, so the non-YouTube request path is untouched.
-     */
-    fun isYouTubeAd(requestUrl: String): Boolean {
-        try {
-            val u = requestUrl.lowercase()
-            val host = Urls.domainOf(requestUrl)
-            if (host.isEmpty()) return false
-            // v1.7.3: explicit whole-host pins for the preroll ad servers — they
-            // NEVER serve video content, so blocking them on YT pages is always
-            // playback-safe. Every one is also matched by the rules below
-            // (pagead2 via the googlesyndication suffix rule, www.googleadservices
-            // arrives here already www-stripped by Urls.domainOf); pinned so a
-            // future narrowing of those rules can never re-open the preroll flow.
-            if (host == "pagead2.googlesyndication.com" || host == "googleads.g.doubleclick.net" ||
-                host == "www.googleadservices.com" || host == "googleadservices.com" ||
-                host == "adservice.google.com" || host == "ads.youtube.com") return true
-            // whole-host ad servers (all paths are ads)
-            if (host == "googlesyndication.com" || host.endsWith(".googlesyndication.com")) return true
-            if (host == "googleadservices.com" || host.endsWith(".googleadservices.com")) return true
-            if (host == "ads.youtube.com" || host == "adservice.google.com") return true
-            if (host == "googleads.g.doubleclick.net" || host == "googleads4.g.doubleclick.net" ||
-                host == "ad.doubleclick.net" || host == "pubads.g.doubleclick.net" ||
-                host == "securepubads.g.doubleclick.net" || host == "static.doubleclick.net" ||
-                host == "pagead2.l.doubleclick.net") return true
-            // doubleclick hosts that also carry non-ad redirects: block ad paths only
-            if (host == "doubleclick.net" || host.endsWith(".doubleclick.net")) {
-                if (u.contains("/adj") || u.contains("/adi/") || u.contains("/adx") ||
-                    u.contains("/ad/") || u.contains("/ddm/") || u.contains("/jump/") ||
-                    u.contains("adserver") || u.contains("ad_type")) return true
-            }
-            // youtube ad/metrics endpoints + ad path keywords on youtube hosts
-            if (host == "youtube.com" || host.endsWith(".youtube.com")) {
-                if (u.contains("/api/stats/ads") || u.contains("/get_midroll_info") ||
-                    u.contains("/pagead/") || u.contains("/ptracking") ||
-                    u.contains("/ptrace/") || u.contains("/vast/") ||
-                    u.contains("/adx/") || u.contains("/adserver/") ||
-                    u.contains("video-ads")) return true
-            }
-            // yt3 ad bundles (gtv-videos-bucket ads)
-            if (host == "yt3.ggpht.com" && u.contains("gtv-videos-bucket") && u.contains("ads")) return true
-            // googlevideo.com is the REAL video CDN — block ONLY the ad/tracing
-            // path keywords that never occur on /videoplayback media URLs;
-            // anything host-wide here would break actual playback.
-            if (host == "googlevideo.com" || host.endsWith(".googlevideo.com")) {
-                if (u.contains("/pagead/") || u.contains("/ptrace/") ||
-                    u.contains("/api/stats/ads")) return true
-            }
-            return false
-        } catch (_: Exception) {
-            return false
-        }
-    }
 
     fun elementHideCss(pageUrl: String): String =
         if (Prefs.adBlockMode == 0) "" else engine.elementHideCss(Urls.domainOf(pageUrl))

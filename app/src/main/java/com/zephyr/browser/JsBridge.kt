@@ -1120,28 +1120,10 @@ object Scripts {
           // every API answer and every JSON.parse of the app, ten levels deep.
           var LIGHT=M===1;
           try{
-            // ===== A. ad-URL detector: exact ad hosts/paths only =====
-            var AD_PAT=['pagead2.googlesyndication.com','googleads.g.doubleclick.net',
-              'www.googleadservices.com','adservice.google.com','ads.youtube.com',
-              'doubleclick.net/pagead','doubleclick.net/pcs','youtube.com/pagead',
-              'youtube.com/api/stats/ads','youtube.com/ptracking','youtube.com/ptrace/',
-              'youtube.com/get_midroll_info_','/adx/','pagead/lve'];
-            function isAdUrl(u){
-              try{
-                if(!u||typeof u!=='string') return false;
-                var s=u.toLowerCase();
-                if(s.indexOf('/vast')===0||/^[a-z][a-z0-9+.\-]*:\/\/[^\/]+\/vast/.test(s)) return true;
-                if(s.charAt(0)==='/'&&s.charAt(1)!=='/'){
-                  try{ var h=location.hostname.toLowerCase(); if(h) s=h+s; }catch(e2){}
-                }
-                if(s.indexOf('googlevideo.com')>=0){
-                  return s.indexOf('/pagead')>=0||s.indexOf('/ptrace/')>=0||s.indexOf('/api/stats/ads')>=0;
-                }
-                for(var i=0;i<AD_PAT.length;i++){ if(s.indexOf(AD_PAT[i])>=0) return true; }
-                if(s.indexOf('googlesyndication.com')>=0&&s.indexOf('adunit')>=0) return true;
-                return false;
-              }catch(e){ return false; }
-            }
+            // v1.9.26 (user: «видео долго грузится»): no fake answers to the player's
+            // ad requests and no blocked YouTube endpoints any more — measured, the
+            // player waited on them before starting the video. As uBlock Origin does
+            // on YouTube, the ads are only cut out of the answers that carry them.
             // ===== B. the pruner: deletes ad scheduling from player responses =====
             var AD_KEYS=['adPlacements','adSlots','playerAds','adSlotsHeader','adBreakHeartbeatParams'];
             // the player response sits at the top (/player), or a few levels in
@@ -1198,20 +1180,12 @@ object Scripts {
                 set:function(v){ pruneObj(v); __ytipr=v; }
               });
             }catch(e){}
-            // ===== D. fetch hook: fake ad answers + PRUNE player API responses =====
+            // ===== D. fetch hook: PRUNE player API responses =====
             var origFetch=window.fetch&&window.fetch.bind(window);
             if(origFetch){
               window.fetch=function(input,init){
                 var u='';
                 try{ u=(typeof input==='string')?input:((input&&input.url)||''); }catch(e0){}
-                try{
-                  if(u&&isAdUrl(u)){
-                    var vast=/\/vast|pagead|adx|midroll/.test(u.toLowerCase());
-                    var body=vast?'<VAST version="4.0"></VAST>':'';
-                    return Promise.resolve(new Response(body,{status:200,
-                      headers:{'Content-Type':vast?'application/xml':'text/plain'}}));
-                  }
-                }catch(e){}
                 var p;
                 try{ p=origFetch.apply(this,arguments); }
                 catch(e1){ return Promise.reject(e1); }
@@ -1237,17 +1211,16 @@ object Scripts {
                 return p;
               };
             }
-            // ===== E. XHR hook: fake ad completion + PRUNE player responses =====
+            // ===== E. XHR hook: PRUNE player responses =====
             // The prototype getters are re-defined so BOTH responseText and
             // responseType:'json' requests hand the player a pruned payload
             // (lazy, cached per request — the uBO xml-prune technique).
-            var XO=XMLHttpRequest.prototype.open,XS=XMLHttpRequest.prototype.send;
+            var XO=XMLHttpRequest.prototype.open;
             var xTextDesc=null,xRespDesc=null;
             try{ xTextDesc=Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype,'responseText'); }catch(e5){}
             try{ xRespDesc=Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype,'response'); }catch(e6){}
             XMLHttpRequest.prototype.open=function(m,url){
-              this.__zu=url||''; this.__zad=false; this.__zytApi=isYtApi(url);
-              try{ this.__zad=isAdUrl(url); }catch(e7){}
+              this.__zytApi=isYtApi(url);
               return XO.apply(this,arguments);
             };
             if(xTextDesc&&xTextDesc.get){
@@ -1289,30 +1262,6 @@ object Scripts {
                 });
               }catch(e11){}
             }
-            XMLHttpRequest.prototype.send=function(){
-              if(this.__zad){
-                try{
-                  var x=this,u=this.__zu||'';
-                  try{Object.defineProperty(x,'responseText',{value:'',configurable:true});}catch(e12){}
-                  try{Object.defineProperty(x,'response',{value:'',configurable:true});}catch(e13){}
-                  try{Object.defineProperty(x,'status',{value:200,configurable:true});}catch(e14){}
-                  try{Object.defineProperty(x,'statusText',{value:'OK',configurable:true});}catch(e15){}
-                  try{Object.defineProperty(x,'readyState',{value:4,configurable:true});}catch(e16){}
-                  try{Object.defineProperty(x,'responseURL',{value:u,configurable:true});}catch(e17){}
-                  setTimeout(function(){
-                    try{
-                      if(typeof x.onreadystatechange==='function') x.onreadystatechange();
-                      if(typeof x.onload==='function') x.onload();
-                      try{ x.dispatchEvent(new Event('readystatechange')); }catch(e18){}
-                      try{ x.dispatchEvent(new Event('load')); }catch(e19){}
-                      try{ x.dispatchEvent(new Event('loadend')); }catch(e20){}
-                    }catch(e21){}
-                  },0);
-                  return;
-                }catch(e22){}
-              }
-              return XS.apply(this,arguments);
-            };
             // ===== F. JSON.parse surgery (page-side parses of ad payloads) =====
             var origParse=JSON.parse;
             if(!LIGHT) JSON.parse=function(text){

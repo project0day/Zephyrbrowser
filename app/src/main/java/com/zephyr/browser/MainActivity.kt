@@ -5460,6 +5460,22 @@ class MainActivity : AppCompatActivity() {
         enterPipIfPlaying()
     }
 
+    /**
+     * v1.9.26 (user: «видео играет, иду в настройки — мерцает, видео уходит в
+     * плавающий, потом открываются настройки»): Android reports a user leave
+     * also when the app opens a screen of its own, and the video was floated
+     * and sent to PiP on the way to Settings. The browser's own screens are not
+     * a leave — they are started as such (FLAG_ACTIVITY_NO_USER_ACTION), so
+     * only Home / another app brings the PiP window. Every start path
+     * (startActivity, result launchers) ends here.
+     */
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (intent.component?.packageName == packageName || intent.`package` == packageName) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        }
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
     /** Home pressed while a video plays → the video goes on in the system PiP window.
      *  v1.9.26 (user: «два плеера — оставь только плавающий»): there is ONE player.
      *  A video playing on the page (or in fullscreen) is floated first, exactly as
