@@ -521,8 +521,11 @@ class MainActivity : AppCompatActivity() {
         // picture-in-picture window, or with «background playback» on, the tab
         // that plays.
         val keep = mediaKeepAliveTab()
+        // v1.9.26: from now on that tab is told it is still on screen (BackgroundPlay)
+        keepPlayingTabId = keep?.id ?: -1L
+        for (t in tabs.tabs) (t.webView as? com.zephyr.browser.ui.SelWebView)?.keepVisible = t === keep
         pauseAllMedia(except = keep)
-        if (!isInPipMode()) chromeClient.hideCustomViewIfShown()
+        if (!isInPipMode() && pipTab == null) chromeClient.hideCustomViewIfShown()
         tabs.current?.let { if (it !== keep) it.webView?.onPause() }
         // v1.9.18 (user: «через минуты превью пропадают, заглушки с Z»): previews
         // lived only in memory until the switcher opened — Xiaomi unloads the app
@@ -539,6 +542,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         onScreen = true
+        keepPlayingTabId = -1L   // v1.9.26: pages see their real visibility again
+        for (t in tabs.tabs) (t.webView as? com.zephyr.browser.ui.SelWebView)?.keepVisible = false
         takeStepUnderPanel()   // the panel did not open: the step is still owed
         // v1.9.22: the «toolbar in the site's color» switch may have changed in Settings
         refreshSiteColor(animate = false)
@@ -1915,17 +1920,11 @@ class MainActivity : AppCompatActivity() {
             com.zephyr.browser.userscripts.ScriptInjector.injectFor(url, "document-start")
                 .takeIf { it.isNotEmpty() }?.let { wv.evaluateJavascript(it, null) }
         }
-        // v1.7.3: YT adblock v3 hooks MUST run before page scripts — inject at
-        // document-start (onPageStarted), not onPageFinished. The fetch/XHR
-        // empty-VAST responses + JSON.parse surgery only prevent the preroll
-        // black screen if they are installed before the player boots.
-        if (Prefs.adBlockMode > 0 && Prefs.youtubeAdBlock) {
-            val host = Urls.domainOf(url).removePrefix("www.")
-            val whitelisted = Prefs.adBlockWhitelist.any { host == it || host.endsWith(".$it") }
-            if (!whitelisted && (host == "youtube.com" || host.endsWith(".youtube.com") ||
-                host == "youtu.be" || host == "music.youtube.com")) {
-                wv.evaluateJavascript(Scripts.ytAdblock(), null)
-            }
+        // v1.7.3: YT adblock hooks MUST run before page scripts. v1.9.26: they are a
+        // document-start script (TabManager); this late copy only serves WebViews
+        // without document-start scripts. The script asks itself whether to run.
+        if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            wv.evaluateJavascript(Scripts.YT_ADBLOCK, null)
         }
     }
 
@@ -4522,10 +4521,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
         Toast.makeText(this, R.string.sel_translating, Toast.LENGTH_SHORT).show()
-        // target: the same default the page-translate flow starts from
-        // (translateCurrent's def — "ru", or the first code when absent)
-        val codes = resources.getStringArray(R.array.translate_lang_codes)
-        val target = codes.getOrNull(codes.indexOf("ru").let { if (it < 0) 0 else it }) ?: "ru"
+        // v1.9.26: the language the page translation uses — the last one chosen,
+        // else the app's own (it was always Russian)
+        val target = Prefs.translateLang.ifEmpty { java.util.Locale.getDefault().language }
         val src = text.take(2000)
         ioScope.launch {
             val translated = try {
@@ -5414,17 +5412,29 @@ class MainActivity : AppCompatActivity() {
      *  or to put it back. Used where the WebView is shown smaller than the page
      *  was laid out for: the floating player and the PiP window. */
     private fun setVideoFocus(wv: WebView, on: Boolean) {
-        val cmd = if (on) "focuson" else "focusoff"
-        try { wv.evaluateJavascript("window.__zMediaCmd&&window.__zMediaCmd('$cmd',0)", null) } catch (_: Exception) {}
+        // focus mode pins the video to the top of the page in the window's shape
+        // (the floating window shows that band — see FloatStage)
+        val js = if (on) "window.__zMediaCmd&&window.__zMediaCmd('focuson',$floatAspect)"
+                 else "window.__zMediaCmd&&window.__zMediaCmd('focusoff',0)"
+        try { wv.evaluateJavascript(js, null) } catch (_: Exception) {}
     }
 
     private fun isInPipMode(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
 
+    /** v1.9.26: the tab whose page keeps «seeing» itself visible while the browser
+     *  is away (read by the bridge from page threads; -1 = none). */
+    @Volatile private var keepPlayingTabId = -1L
+
     /** The tab whose media goes on while the browser is not in front: the
      *  video in the PiP window, or with «background playback» the tab that plays. */
     private fun mediaKeepAliveTab(): TabManager.Tab? {
-        if (isInPipMode()) return pipTab ?: tabs.current
+        // v1.9.26 (user: «при сворачивании появляется мини-плеер и ставится на
+        // паузу»): the PiP window is only REQUESTED in onUserLeaveHint — onPause
+        // comes before the system reports the mode, so the playing tab was paused
+        // on its way into the window. The tab the window was asked for counts now.
+        pipTab?.let { return it }
+        if (isInPipMode()) return tabs.current
         if (!Prefs.bgPlayback) return null
         return tabs.tabs.firstOrNull { it.id == MediaControls.tabId && it.mediaPlaying }
             ?: tabs.tabs.firstOrNull { it.mediaPlaying }
@@ -5442,9 +5452,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The tab shown in the PiP window (null when not in PiP). */
     private var pipTab: TabManager.Tab? = null
-    /** The page WebView moved into [fullscreenContainer] for the PiP window. */
-    private var pipWebView: WebView? = null
-    /** Fullscreen extras (the float button) hidden while in PiP. */
+    /** The floating window's controls (and the close target) hidden while in PiP. */
     private val pipHiddenViews = ArrayList<View>()
 
     override fun onUserLeaveHint() {
@@ -5452,16 +5460,26 @@ class MainActivity : AppCompatActivity() {
         enterPipIfPlaying()
     }
 
-    /** Home pressed while a video plays on screen → system PiP window. */
+    /** Home pressed while a video plays → the video goes on in the system PiP window.
+     *  v1.9.26 (user: «два плеера — оставь только плавающий»): there is ONE player.
+     *  A video playing on the page (or in fullscreen) is floated first, exactly as
+     *  the menu does, and the PiP window shows the floating player — the old
+     *  separate path, which moved the whole page into the window, is gone. */
     private fun enterPipIfPlaying() {
         if (!Prefs.autoPip || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
-        if (floatingTab != null) return   // the floating player already holds the video
-        val tab = tabs.current ?: return
-        if (!tab.mediaPlaying || tab.videoW <= 0) return
-        val fullscreen = chromeClient.activeCustomView() != null
-        if (!fullscreen && !isTabPageVisibleNow(tab)) return
-        val r = (tab.videoW.toFloat() / tab.videoH.coerceAtLeast(1)).coerceIn(1 / 2.39f, 2.39f)
+        // already in the window (Home pressed again while it shows): nothing to enter
+        if (isInPipMode()) return
+        if (floatingTab == null) {
+            val tab = tabs.current ?: return
+            if (!tab.mediaPlaying || tab.videoW <= 0) return
+            val fullscreen = chromeClient.activeCustomView() != null
+            if (!fullscreen && !isTabPageVisibleNow(tab)) return
+            floatCurrentTab()
+        }
+        val tab = floatingTab ?: return
+        if (!tab.mediaPlaying) return
+        val r = floatAspectOf(tab).coerceIn(1 / 2.39f, 2.39f)
         val ratio = android.util.Rational((r * 1000).toInt(), 1000)
         pipTab = tab
         try {
@@ -5475,44 +5493,41 @@ class MainActivity : AppCompatActivity() {
         if (inPip) showPipSurface() else hidePipSurface()
     }
 
-    /** Only the video is on screen in the PiP window. */
+    private class PipFloatPlace(val lp: ViewGroup.LayoutParams, val x: Float, val y: Float)
+    /** Where the floating window was before it filled the PiP window. */
+    private var pipFloatPlace: PipFloatPlace? = null
+
+    /** The floating window becomes the whole PiP window: only the video shows
+     *  (its stage keeps the page laid out at full size — see FloatStage).
+     *  v1.9.26 (user: «двигаю картинку в картинке — чёрный фон поверх видео»):
+     *  set up once per PiP session — a second call saved the window it had
+     *  itself made full-size as the place to return to. */
     private fun showPipSurface() {
-        val tab = pipTab ?: tabs.current ?: return
+        if (pipFloatPlace != null) return
+        val fw = floatingWindow ?: return
         pipHiddenViews.clear()
-        val cv = chromeClient.activeCustomView()
-        if (cv != null) {
-            // the fullscreen video already fills the container: hide its extras
-            for (i in 0 until fullscreenContainer.childCount) {
-                val c = fullscreenContainer.getChildAt(i)
-                if (c !== cv && c.visibility == View.VISIBLE) { c.visibility = View.GONE; pipHiddenViews += c }
-            }
-            return
+        pipFloatPlace = PipFloatPlace(fw.layoutParams, fw.translationX, fw.translationY)
+        for (i in 0 until fw.childCount) {
+            val c = fw.getChildAt(i)
+            if (c !== floatingStage && c.visibility == View.VISIBLE) { c.visibility = View.GONE; pipHiddenViews += c }
         }
-        val wv = tab.webView ?: return
-        (wv.parent as? ViewGroup)?.removeView(wv)
-        fullscreenContainer.removeAllViews()
-        fullscreenContainer.addView(wv, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        fullscreenContainer.visibility = View.VISIBLE
-        pipWebView = wv
-        setVideoFocus(wv, true)
+        floatCloseTarget?.takeIf { it.visibility == View.VISIBLE }?.let { it.visibility = View.GONE; pipHiddenViews += it }
+        fw.translationX = 0f
+        fw.translationY = 0f
+        fw.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
-    /** Back from PiP (expanded, or closed): the page returns to its place. */
+    /** Back from PiP (expanded, or closed): the floating player returns to its corner. */
     private fun hidePipSurface() {
         pipHiddenViews.forEach { it.visibility = View.VISIBLE }
         pipHiddenViews.clear()
-        val tab = pipTab
-        val wv = pipWebView
         pipTab = null
-        pipWebView = null
-        if (wv == null) return
-        setVideoFocus(wv, false)
-        fullscreenContainer.removeView(wv)
-        fullscreenContainer.visibility = View.GONE
-        if (tab != null && tab === tabs.current && tab.webView === wv) {
-            webContainer.removeAllViews()
-            attachPageView(wv)
+        val place = pipFloatPlace ?: return
+        pipFloatPlace = null
+        floatingWindow?.let { fw ->
+            fw.layoutParams = place.lp
+            fw.translationX = place.x
+            fw.translationY = place.y
         }
     }
 
@@ -5890,6 +5905,9 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             val wv = tab.webView ?: return
+            // the page keeps exactly this size in the floating window (FloatStage)
+            val pageW = wv.width
+            val pageH = wv.height
             // v1.9.23: moving the WebView detaches it for a moment, and YouTube
             // pauses a page that goes hidden — whatever played keeps playing
             rememberPlayback(wv)
@@ -5907,10 +5925,10 @@ class MainActivity : AppCompatActivity() {
             val width = size.first
             val height = size.second
             val win = buildFloatWindow(dm, width, height, marginX, topSafe, bottomSafe)
-            // v1.9.23: the page keeps a full-screen viewport and is shown scaled
-            // down — laid out at the mini size, YouTube took it for a PiP window
-            // and paused it every second (see FloatStage)
-            val stage = com.zephyr.browser.ui.FloatStage(this, floatAspect)
+            // v1.9.23 / v1.9.26: the page keeps its own size and is shown scaled
+            // down, cropped to the video — laid out at the mini size, YouTube
+            // took it for a PiP window and paused it (see FloatStage)
+            val stage = com.zephyr.browser.ui.FloatStage(this, pageW, pageH, floatAspect)
             win.addView(stage, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             stage.addView(wv)
@@ -5999,7 +6017,9 @@ class MainActivity : AppCompatActivity() {
             // browser it was detached by the switch-away below; the site took
             // that as hidden, paused and left fullscreen, and the window closed.
             val wv = tab.webView
-            val stage = com.zephyr.browser.ui.FloatStage(this, floatAspect)
+            // the fullscreen player keeps its size; the window shows the film
+            // in its middle (the page stays at its own size under it)
+            val stage = com.zephyr.browser.ui.FloatStage(this, cv.width, cv.height, floatAspect, centered = true)
             win.addView(stage, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             if (wv != null) {
@@ -6503,9 +6523,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** v1.9.26: BackgroundPlay.HOOK — whether this page keeps playing while the
+         *  browser is away (then it reads as visible). */
+        @JavascriptInterface
+        fun keepPlaying(): Boolean = keepPlayingTabId == tab.id
+
         /** v1.9.22: COOKIE_HOOK asks which answer to give (0 off, 1 reject, 2 accept). */
         @JavascriptInterface
         fun cookieMode(): Int = Prefs.cookieBanners
+
+        /** v1.9.26: whether / how JsBridge.YT_ADBLOCK runs in a document of [host]. */
+        @JavascriptInterface
+        fun ytAdMode(host: String?): Int = AdBlockManager.ytAdMode(host.orEmpty())
 
         /** v1.9.24: the palette PageTheme.HOOK paints [host] in ("" = none). */
         @JavascriptInterface

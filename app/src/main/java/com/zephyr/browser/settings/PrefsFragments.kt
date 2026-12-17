@@ -120,6 +120,8 @@ class GeneralPrefsFragment : Fragment() {
             getString(R.string.set_custom_tabs_sum), Prefs.customTabs) { Prefs.setCustomTabs(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_translate, getString(R.string.set_translate_bar),
             getString(R.string.set_translate_bar_sum), Prefs.translateBar) { Prefs.setTranslateBar(it) })
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_translate, getString(R.string.set_sel_translate),
+            getString(R.string.set_sel_translate_sum), Prefs.selTranslate) { Prefs.setSelTranslate(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_tabs, getString(R.string.set_tabs_open_current),
             getString(R.string.h_tabs_open_current), Prefs.tabsOpenAtCurrent) { Prefs.setTabsOpenAtCurrent(it) })
         val sleepMinutes = intArrayOf(15, 30, 60, 120)

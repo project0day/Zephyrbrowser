@@ -23,7 +23,6 @@ import java.util.ArrayDeque
 class TabManager(private val context: Context) {
 
     companion object {
-        const val MAX_TABS = 32
         // v1.4.2 FIX 5: more live tabs kept in memory (6 → 8) before LRU eviction;
         // evicted tabs are restorable from savedState instead of reloading.
         /** v1.9.22: where the home screen sits in a tab's history next to the page
@@ -134,8 +133,8 @@ class TabManager(private val context: Context) {
      *  flash like a reload. */
     var listChanged: (() -> Unit)? = null
     // v1.7.17: the FLOATING-PLAYER tab (set by MainActivity while its WebView is
-    // detached into the floating overlay window). LRU eviction and the MAX_TABS
-    // overflow below would destroy the playing WebView, killing the video/music
+    // detached into the floating overlay window). LRU eviction would destroy
+    // the playing WebView, killing the video/music
     // mid-playback — the floating tab is protected for as long as it floats.
     var evictProtected: Tab? = null
 
@@ -151,14 +150,9 @@ class TabManager(private val context: Context) {
     fun newTab(url: String, incognito: Boolean, select: Boolean = true): Tab {
         val tab = Tab(++seq, url, incognito)
         tab.desktop = Prefs.desktopDefault   // honor the global toggle at birth
-        if (tabs.size >= MAX_TABS) {
-            // close least recently used non-current tab
-            // v1.7.17: the floating-player tab is never the overflow victim —
-            // its WebView plays the media inside the floating window.
-            val victim = tabs.filter { it !== current && it !== tab && it !== evictProtected }
-                .minByOrNull { it.lastUsed }
-            if (victim != null) closeTab(victim, selectReplacement = false)
-        }
+        // v1.9.26 (user: «новые вкладки не создаются — счёт встал на 32»): no cap
+        // that silently closes the user's tabs. Memory is bounded where it is
+        // spent — only [maxLive] tabs keep a WebView, the rest sleep (evictLRU).
         tabs.add(tab)
         if (select) { current = tab; tab.lastUsed = System.currentTimeMillis(); listener?.invoke(tab) }
         else listChanged?.invoke()
@@ -346,6 +340,11 @@ class TabManager(private val context: Context) {
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, NavColor.HOOK, setOf("*"))
                 // v1.9.24: page looks by palette (PageTheme.kt) — before the first paint
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, PageTheme.HOOK, setOf("*"))
+                // v1.9.26: the playing tab stays «visible» while the browser is away (BackgroundPlay.kt)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, BackgroundPlay.HOOK, setOf("*"))
+                // v1.9.26: the YouTube ad blocker before the player's first line (JsBridge.YT_ADBLOCK)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, Scripts.YT_ADBLOCK,
+                    setOf("https://youtube.com", "https://*.youtube.com"))
             }
         } catch (_: Throwable) {}
         // v1.9.22: back/forward cache — Back and Forward show the page exactly

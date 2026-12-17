@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_sel_translate">Traduire la sélection dans le navigateur</string>
+    <string name="set_sel_translate_sum">« Traduire » sur un texte sélectionné affiche la traduction ici au lieu d\'ouvrir une appli de traduction</string>
+</resources>

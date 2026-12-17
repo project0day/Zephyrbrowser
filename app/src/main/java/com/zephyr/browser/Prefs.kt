@@ -148,6 +148,7 @@ object Prefs {
         val backToPanel = booleanPreferencesKey("back_to_panel")
         val homeBookmarkOrder = booleanPreferencesKey("home_bookmark_order")
         val translateBar = booleanPreferencesKey("translate_bar")
+        val selTranslate = booleanPreferencesKey("sel_translate")
         val translateLang = stringPreferencesKey("translate_lang")
         val aiFlatAnswers = booleanPreferencesKey("ai_flat_answers")
         val menuSmart = booleanPreferencesKey("menu_smart")
@@ -393,6 +394,7 @@ object Prefs {
     var menuUsage: String = ""; private set            // v1.9.23: "id:count,…" — how often each menu action runs
     var aiFlatAnswers: Boolean = true; private set     // v1.9.23: assistant answers as plain text on the panel, no bubble
     var aiTypewriter: Boolean = true; private set      // v1.9.23: a streamed answer is typed in at a steady pace
+    var selTranslate: Boolean = true; private set        // v1.9.26: «Перевести» on a selection = the browser's translation
     var translateBar: Boolean = true; private set        // v1.9.23: the floating translate bar over a translated page
     var translateLang: String = ""; private set          // v1.9.23: the language last translated into ("" = the app's)
     var homeBookmarkOrder: Boolean = true; private set  // v1.9.25: «Изменить порядок» on the home bookmarks
@@ -416,7 +418,7 @@ object Prefs {
     /** v1.9.23: the private home shows the user's photo background (else the purple). */
     var incognitoWallpaper: Boolean = true; private set
     // v1.9.22
-    var bgPlayback: Boolean = false; private set        // media keeps playing when the app is left
+    var bgPlayback: Boolean = true; private set        // media keeps playing when the app is left
     var autoPip: Boolean = true; private set            // Home during a video → system picture-in-picture
     var cookieBanners: Int = 1; private set             // 0 off, 1 reject, 2 accept
     var tabSleep: Boolean = true; private set           // idle tabs give back their memory
@@ -667,11 +669,15 @@ object Prefs {
             backToPanel = p[K.backToPanel] ?: true
             homeBookmarkOrder = p[K.homeBookmarkOrder] ?: true
             translateBar = p[K.translateBar] ?: true
+            selTranslate = p[K.selTranslate] ?: true
             translateLang = p[K.translateLang] ?: ""
             aiFlatAnswers = p[K.aiFlatAnswers] ?: true
             menuSmart = p[K.menuSmart] ?: false
             customTabs = p[K.customTabs] ?: true
             webDebug = p[K.webDebug] ?: false
+            // v1.9.26: applied where the value is known — App.onCreate ran before
+            // this first load, so a saved «on» never took effect after a restart
+            applyWebDebug(webDebug)
             menuUsage = p[K.menuUsage] ?: ""
             aiTypewriter = p[K.aiTypewriter] ?: true
             colorSheet = p[K.colorSheet] ?: true
@@ -696,7 +702,7 @@ object Prefs {
             homeSitePreviews = p[K.homeSitePreviews] ?: true
             homeCardsBig = p[K.homeCardsBig] ?: true
             incognitoWallpaper = p[K.incognitoWallpaper] ?: true
-            bgPlayback = p[K.bgPlayback] ?: false
+            bgPlayback = p[K.bgPlayback] ?: true   // v1.9.26: on by default (user: «свернул — играет»)
             autoPip = p[K.autoPip] ?: true
             cookieBanners = (p[K.cookieBanners] ?: 1).coerceIn(0, 2)
             tabSleep = p[K.tabSleep] ?: true
@@ -1056,10 +1062,18 @@ object Prefs {
     fun setBackToPanel(on: Boolean) { backToPanel = on; mutate(K.backToPanel, on) }
     fun setHomeBookmarkOrder(on: Boolean) { homeBookmarkOrder = on; mutate(K.homeBookmarkOrder, on) }
     fun setTranslateBar(on: Boolean) { translateBar = on; mutate(K.translateBar, on) }
+    fun setSelTranslate(on: Boolean) { selTranslate = on; mutate(K.selTranslate, on) }
     fun setTranslateLang(code: String) { translateLang = code; mutate(K.translateLang, code) }
     fun setWebDebug(on: Boolean) {
         webDebug = on; mutate(K.webDebug, on)
-        try { android.webkit.WebView.setWebContentsDebuggingEnabled(on) } catch (_: Throwable) {}
+        applyWebDebug(on)
+    }
+
+    /** Pages can be inspected from a computer while [on] (WebView is set on the main thread). */
+    private fun applyWebDebug(on: Boolean) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try { android.webkit.WebView.setWebContentsDebuggingEnabled(on) } catch (_: Throwable) {}
+        }
     }
     fun setCustomTabs(on: Boolean) { customTabs = on; mutate(K.customTabs, on) }
     fun setMenuSmart(on: Boolean) { menuSmart = on; mutate(K.menuSmart, on) }

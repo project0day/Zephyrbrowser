@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_sel_translate">Translate selected text in the browser</string>
+    <string name="set_sel_translate_sum">«Translate» on selected text shows the translation here instead of opening a translator app</string>
+</resources>

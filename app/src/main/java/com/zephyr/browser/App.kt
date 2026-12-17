@@ -41,8 +41,6 @@ class App : Application() {
         // can fail — see the Files screen crash report («файлы не открываются!»).
         installCrashLogger()
         Prefs.init(this)
-        // v1.9.23: Settings → Расширенные → «Отладка страниц»
-        if (Prefs.webDebug) try { android.webkit.WebView.setWebContentsDebuggingEnabled(true) } catch (_: Throwable) {}
         // v1.9.22: the VPN's app-wide owner (widget, screen, kill-switch, journal)
         com.zephyr.browser.proxy.VpnController.init(this)
         // v1.7.0: warm up the vault crypto (keystore key + file-fallback key location)

@@ -1105,12 +1105,20 @@ object Scripts {
      */
     const val YT_ADBLOCK = """
         (function(){
-          if(window.__zephyrYtBlock4) return; window.__zephyrYtBlock4=1;
+          if(window.__zephyrYtBlock4) return;
+          // v1.9.26 (user: «у ряда роликов в начале реклама»): the script sits in
+          // every YouTube document from its first line (document-start script) —
+          // injected at onPageStarted it raced the player, which sometimes read
+          // its ads first. The mode is asked here: 0 off, 1 light, 2 full.
+          var M=0;
+          try{ M=(window.Zephyr&&window.Zephyr.ytAdMode)?(window.Zephyr.ytAdMode(location.hostname)|0):0; }catch(eM){}
+          if(!M) return;
+          window.__zephyrYtBlock4=1;
           // v1.9.23 LIGHT (Prefs.ytLightPrune, user: «видео на ютубе долго
           // запускается»): only the player endpoint is pruned, only where the
           // ad keys live, and JSON.parse is left alone — the full mode walked
           // every API answer and every JSON.parse of the app, ten levels deep.
-          var LIGHT=__YT_LIGHT__;
+          var LIGHT=M===1;
           try{
             // ===== A. ad-URL detector: exact ad hosts/paths only =====
             var AD_PAT=['pagead2.googlesyndication.com','googleads.g.doubleclick.net',
@@ -1136,13 +1144,16 @@ object Scripts {
             }
             // ===== B. the pruner: deletes ad scheduling from player responses =====
             var AD_KEYS=['adPlacements','adSlots','playerAds','adSlotsHeader','adBreakHeartbeatParams'];
-            function stripShallow(o){
-              if(!o||typeof o!=='object') return;
-              var targets=[o,o.playerResponse];
-              if(Array.isArray(o)) targets=o.concat(o.map(function(x){ return x&&x.playerResponse; }));
-              for(var t=0;t<targets.length;t++){
-                var x=targets[t]; if(!x||typeof x!=='object') continue;
-                for(var j=0;j<AD_KEYS.length;j++){ if(AD_KEYS[j] in x){ try{ delete x[AD_KEYS[j]]; }catch(e2){} } }
+            // the player response sits at the top (/player), or a few levels in
+            // (get_watch: list items, *playerResponse / *player* keys) — only those
+            // paths are walked, three levels deep at most
+            function stripShallow(o,d){
+              d=d||0;
+              if(!o||typeof o!=='object'||d>3) return;
+              if(Array.isArray(o)){ for(var i=0;i<o.length;i++) stripShallow(o[i],d+1); return; }
+              for(var j=0;j<AD_KEYS.length;j++){ if(AD_KEYS[j] in o){ try{ delete o[AD_KEYS[j]]; }catch(e2){} } }
+              for(var k in o){
+                if(/player/i.test(k)||/^(response|entries)$/.test(k)){ try{ stripShallow(o[k],d+1); }catch(e3){} }
               }
             }
             function strip(o,depth){
@@ -1168,7 +1179,14 @@ object Scripts {
               try{ if(o&&(typeof o==='object')) strip(o,0); }catch(e){}
             }
             function isYtApi(u){
-              try{ return !!u&&typeof u==='string'&&u.indexOf(LIGHT?'/youtubei/v1/player':'/youtubei/v1/')>=0; }catch(e){ return false; }
+              // v1.9.26 (user: «реклама перед роликом»): m.youtube.com opens a video
+              // through /youtubei/v1/get_watch (player + next in one answer) —
+              // the light mode pruned only /player, the ads came through get_watch
+              try{
+                if(!u||typeof u!=='string') return false;
+                if(!LIGHT) return u.indexOf('/youtubei/v1/')>=0;
+                return u.indexOf('/youtubei/v1/player')>=0||u.indexOf('/youtubei/v1/get_watch')>=0;
+              }catch(e){ return false; }
             }
             // ===== C. ytInitialPlayerResponse trap (inlined in the watch-page HTML) =====
             try{
@@ -1313,7 +1331,12 @@ object Scripts {
               '.ytd-ad-badge-and-renderer,#ad-text,.badge-shape-wiz-badge-shape--ad,'+
               'ytd-ad-slot-renderer ytd-badge-supported-renderer,'+
               'ytd-display-ad-renderer ytd-badge-supported-renderer,'+
-              '#dialog ytd-enforcement-message-renderer{display:none!important;}';
+              '#dialog ytd-enforcement-message-renderer,'+
+              // v1.9.26: m.youtube.com (the phone site) names its parts ytm-*
+              'ad-slot-renderer,ytm-ad-slot-renderer,ytm-promoted-video-renderer,'+
+              'ytm-promoted-sparkles-web-renderer,ytm-promoted-sparkles-text-search-renderer,'+
+              'ytm-companion-ad-renderer,ytm-companion-slot,ytm-display-ad-renderer,'+
+              'ytm-in-feed-ad-layout-renderer,ytm-statement-banner-renderer{display:none!important;}';
             var cssHas='ytd-rich-item-renderer:has(ytd-ad-slot-renderer),'+
               'ytd-rich-item-renderer:has(.ytd-display-ad-renderer),'+
               'ytd-rich-item-renderer:has(ytd-display-ad-renderer),'+
@@ -1324,7 +1347,11 @@ object Scripts {
               'ytd-reel-video-renderer:has(.ytd-reel-ad-segment-renderer),'+
               'ytd-reel-video-renderer:has(.badge-style-type-ad),'+
               'ytd-reel-video-renderer:has(ytd-ad-slot-renderer),'+
-              'ytd-reel-video-renderer:has(#ad-text){display:none!important;}';
+              'ytd-reel-video-renderer:has(#ad-text),'+
+              'ytm-rich-item-renderer:has(ad-slot-renderer),'+
+              'ytm-rich-section-renderer:has(ad-slot-renderer),'+
+              'ytm-item-section-renderer:has(>lazy-list>ad-slot-renderer:only-child),'+
+              'ytm-reel-item-renderer:has(ad-slot-renderer){display:none!important;}';
             function addCss(){
               try{
                 var s=document.getElementById('__zephyrYtCss');
@@ -1336,10 +1363,12 @@ object Scripts {
             // JS fallback for WebViews without :has() — same ad containers, found by scanning
             function hideAdCards(){
               try{
-                var hosts=document.querySelectorAll('ytd-rich-item-renderer,ytd-reel-video-renderer,#contents>ytd-shelf-renderer');
+                var hosts=document.querySelectorAll('ytd-rich-item-renderer,ytd-reel-video-renderer,#contents>ytd-shelf-renderer,'+
+                  'ytm-rich-item-renderer,ytm-rich-section-renderer,ytm-reel-item-renderer');
                 for(var i=0;i<hosts.length;i++){
                   var el=hosts[i];
-                  var ad=el.querySelector('ytd-ad-slot-renderer,.ytd-display-ad-renderer,ytd-promoted-video-renderer,ytd-in-feed-ad-layout-renderer,.badge-style-type-ad,#ad-badge,#ad-text,.ytd-ad-badge-and-renderer,.badge-shape-wiz-badge-shape--ad,.ytd-reel-ad-segment-renderer');
+                  var ad=el.querySelector('ytd-ad-slot-renderer,.ytd-display-ad-renderer,ytd-promoted-video-renderer,ytd-in-feed-ad-layout-renderer,.badge-style-type-ad,#ad-badge,#ad-text,.ytd-ad-badge-and-renderer,.badge-shape-wiz-badge-shape--ad,.ytd-reel-ad-segment-renderer,'+
+                    'ad-slot-renderer,ytm-promoted-sparkles-web-renderer,ytm-companion-ad-renderer');
                   if(ad){ try{ el.style.setProperty('display','none','important'); }catch(e25){} }
                 }
               }catch(e26){}
@@ -1486,8 +1515,6 @@ object Scripts {
         return SPONSORBLOCK.replace("__SB_CATS__", "[${cats.joinToString(",")}]")
     }
 
-    /** v1.9.23: [YT_ADBLOCK] in the mode Prefs.ytLightPrune picks. */
-    fun ytAdblock(): String = YT_ADBLOCK.replace("__YT_LIGHT__", if (Prefs.ytLightPrune) "true" else "false")
 
     const val SPONSORBLOCK = """        (function(){
           try{
