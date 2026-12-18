@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_not_isolated">Las pestañas privadas no se pueden aislar por completo en este dispositivo: actualiza Android System WebView</string>
+</resources>

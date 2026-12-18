@@ -213,6 +213,8 @@ class TabManager(private val context: Context) {
             // a background tab was closed: the current page stays attached
             listChanged?.invoke()
         }
+        // v1.9.27: the private session ends with its last tab
+        if (tab.incognito && tabs.none { it.incognito }) PrivateProfile.clear()
     }
 
     fun regularTabs(): List<Tab> = tabs.filter { !it.incognito }
@@ -294,6 +296,9 @@ class TabManager(private val context: Context) {
         return wv
     }
 
+    /** one notice per run when this WebView cannot isolate private tabs */
+    private var privateWarned = false
+
     private fun createWebView(tab: Tab): WebView {
         // v1.7.15: SelWebView — text-selection ActionMode with the extra actions
         // (Перевести / Найти / Поделиться / Вслух). The context TabManager holds
@@ -302,6 +307,12 @@ class TabManager(private val context: Context) {
         // plain WebView (it is one).
         val wv = SelWebView(context) { action, text ->
             (context as? MainActivity)?.onSelectionAction(action, text)
+        }
+        // v1.9.27: a private tab gets its own cookies / site data / cache (PrivateProfile)
+        // — set before anything else touches the WebView
+        if (tab.incognito && !PrivateProfile.attach(wv) && !privateWarned) {
+            privateWarned = true
+            android.widget.Toast.makeText(context, R.string.private_not_isolated, android.widget.Toast.LENGTH_LONG).show()
         }
         wv.layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -342,6 +353,8 @@ class TabManager(private val context: Context) {
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, PageTheme.HOOK, setOf("*"))
                 // v1.9.26: the playing tab stays «visible» while the browser is away (BackgroundPlay.kt)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, BackgroundPlay.HOOK, setOf("*"))
+                // v1.9.27: files a page builds in JS stay readable for the download (Scripts.BLOB_KEEP)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, Scripts.BLOB_KEEP, setOf("*"))
                 // v1.9.26: the YouTube ad blocker before the player's first line (JsBridge.YT_ADBLOCK)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, Scripts.YT_ADBLOCK,
                     setOf("https://youtube.com", "https://*.youtube.com"))
@@ -392,6 +405,7 @@ class TabManager(private val context: Context) {
         s.setSupportMultipleWindows(true)
         try {
             CookieManager.getInstance().setAcceptCookie(Prefs.cookiesEnabled)
+            PrivateProfile.setAcceptCookie(Prefs.cookiesEnabled)
             CookieManager.getInstance().setAcceptThirdPartyCookies(wv, Prefs.thirdPartyCookies)
         } catch (_: Exception) {}
     }
@@ -800,7 +814,10 @@ class TabManager(private val context: Context) {
     fun saveSession() {
         try {
             val arr = JSONArray()
+            // v1.9.27: private tabs are never written to disk — they end with the
+            // process (their profile is wiped at the next start anyway)
             for (t in tabs) {
+                if (t.incognito) continue
                 arr.put(JSONObject().apply {
                     put("id", t.id)   // v1.4.2 FIX 4: stable ids → persisted thumbnails match after restart
                     // v1.9.23 (user: «нажал домой, закрыл браузер — открывается
@@ -821,7 +838,7 @@ class TabManager(private val context: Context) {
             }
             val root = JSONObject().apply {
                 put("tabs", arr)
-                current?.let { put("cur", it.id) }   // v1.7.7: WHICH tab was open
+                current?.takeIf { !it.incognito }?.let { put("cur", it.id) }   // v1.7.7: WHICH tab was open
                 put("sw", switcherOpen)              // v1.7.7: switcher on screen?
                 val gs = JSONArray()
                 for (g in groupNames) gs.put(g)
@@ -838,7 +855,7 @@ class TabManager(private val context: Context) {
                 }
             }
             val json = root.toString()
-            android.util.Log.i("ZSession", "save tabs=${tabs.size} cur=${current?.id} urls=" + tabs.joinToString { it.pageUrlSnapshot.ifEmpty { it.startUrl }.take(40) })
+            android.util.Log.i("ZSession", "save tabs=${arr.length()}")
             Prefs.setSaveTabs(json)   // legacy copy (DataStore) kept for downgrade safety
             try {
                 val f = sessionFile()
@@ -853,6 +870,14 @@ class TabManager(private val context: Context) {
     var restoreCurrentId: Long = 0
     /** v1.7.7: whether the switcher overlay was on screen when the session was saved. */
     var restoreSwitcherOpen: Boolean = false
+
+    /** v1.9.27 (user: «закрыл инкогнито — открылась первая вкладка, википедия»):
+     *  the tab to show after a restore — the saved current one, else the normal tab
+     *  used LAST (not the first in the list), else whatever there is. */
+    fun restoreSelection(restored: List<Tab>): Tab =
+        restored.firstOrNull { it.id == restoreCurrentId && !it.incognito }
+            ?: restored.filter { !it.incognito }.maxByOrNull { it.lastUsed }
+            ?: restored.first()
 
     /** [force]: restore even when «restore tabs» is off (crash recovery). */
     fun restoreSession(force: Boolean = false): List<Tab> {

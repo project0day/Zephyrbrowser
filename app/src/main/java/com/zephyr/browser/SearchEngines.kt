@@ -62,6 +62,34 @@ object SearchEngines {
 
     fun byId(id: String?): Engine = builtIn.firstOrNull { it.id == id } ?: google
 
+    /** v1.9.27: «search pages» of every built-in engine: (site name, path, query parameter) —
+     *  the site name is compared without its country ending (google.ru = google.com). */
+    private val resultPages: List<Triple<String, String, String>> by lazy {
+        builtIn.mapNotNull { e ->
+            try {
+                val t = android.net.Uri.parse(e.urlTemplate.replace("%s", "ZQZ"))
+                val param = t.queryParameterNames.firstOrNull { t.getQueryParameter(it) == "ZQZ" } ?: return@mapNotNull null
+                Triple(siteName(t.host), (t.path ?: "").trimEnd('/'), param)
+            } catch (_: Exception) { null }
+        }
+    }
+
+    private fun siteName(host: String?): String =
+        (host ?: "").lowercase().removePrefix("www.").substringBeforeLast('.')
+
+    /** v1.9.27: the words searched for, when [url] is a search engine's results page
+     *  (recent searches in the address-bar dropdown are read from history). */
+    fun queryOf(url: String): String? {
+        if (!url.startsWith("http")) return null
+        return try {
+            val u = android.net.Uri.parse(url)
+            val name = siteName(u.host)
+            val path = (u.path ?: "").trimEnd('/')
+            val page = resultPages.firstOrNull { it.first == name && it.second == path } ?: return null
+            u.getQueryParameter(page.third)?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (_: Exception) { null }
+    }
+
     fun searchUrl(engineId: String, query: String): String =
         byId(engineId).urlTemplate.replace("%s", java.net.URLEncoder.encode(query, "UTF-8").replace("+", "%20"))
 

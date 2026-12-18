@@ -533,8 +533,15 @@ object Scripts {
               }
               return best;
             }
-            function report(root){
+            // v1.9.26 (user: «ввёл одну-две буквы пароля — уже предлагает сохранить»):
+            // as in Chrome, a submit only PARKS the credentials; they are offered once
+            // the login looks successful — the page leaves, or the password field is
+            // gone (SPA logins). A form that stays (wrong password, an error) offers
+            // nothing; blur and stray clicks no longer report at all.
+            var pending = null;
+            function capture(root){
               var pws = pwFields(root);
+              if(!pws.length) pws = pwFields(document);
               if(!pws.length) return;
               var pw = pws[0];
               if(!pw.value) return;
@@ -544,12 +551,44 @@ object Scripts {
               // sign-up/sign-in pages ask for the e-mail on one screen and the password
               // on the next → fall back to the identifier remembered for this site.
               if(!u){ try{ u = sessionStorage.getItem('__zephyrLastUser') || ''; }catch(e){} }
+              pending = { u: String(u||''), p: String(pw.value), pw: pw, at: Date.now() };
+              watch();
+            }
+            function commit(){
+              var c = pending; pending = null;
+              if(!c) return;
               // don't double-report the same credentials
-              var key = u + '\u0001' + pw.value;
+              var key = c.u + '' + c.p;
               if(window.__zephyrLastRep === key) return;
               window.__zephyrLastRep = key;
-              reported = true;
-              try{ if(window.Zephyr && window.Zephyr.onLoginSubmitted) window.Zephyr.onLoginSubmitted(String(u||''), String(pw.value)); }catch(e){}
+              try{ if(window.Zephyr && window.Zephyr.onLoginSubmitted) window.Zephyr.onLoginSubmitted(c.u, c.p); }catch(e){}
+            }
+            // the field left the page (or was hidden) → the login went through
+            var watching = 0;
+            function watch(){
+              if(watching) return;
+              watching = setInterval(function(){
+                try{
+                  if(!pending){ clearInterval(watching); watching = 0; return; }
+                  var pw = pending.pw;
+                  // gone, and no password form instead of it (a re-rendered form = an error)
+                  if((!pw.isConnected || !vis(pw)) && !pwFields(document).length){ clearInterval(watching); watching = 0; commit(); return; }
+                  // still on screen after a while: the site said no — forget it
+                  if(Date.now() - pending.at > 15000){ clearInterval(watching); watching = 0; pending = null; }
+                }catch(e){}
+              }, 400);
+            }
+            // a navigation away from the page after the submit
+            window.addEventListener('pagehide', function(){ try{ if(pending && Date.now() - pending.at < 60000) commit(); }catch(e){} }, true);
+            function isSubmitter(b, pw){
+              try{
+                var tag = b.tagName, type = (b.getAttribute('type')||'').toLowerCase();
+                if(tag==='INPUT') return type==='submit' || type==='image';
+                var form = pw.form || (pw.closest && pw.closest('form'));
+                if(tag==='BUTTON' && form && b.form===form && (type===''||type==='submit')) return true;
+                var txt = ((b.innerText||b.value||'')+' '+(b.getAttribute('aria-label')||'')).toLowerCase();
+                return /войти|вход|зарегистр|регистрац|создать|продолжить|далее|log ?in|sign ?in|sign ?up|register|create|continue|next|submit|connexion|s'inscrire|anmelden|registrieren|entrar|registr|accedi/.test(txt);
+              }catch(e){ return false; }
             }
             // v1.9.16: remember the last login identifier typed on this site (e-mail,
             // phone, username) so a later password-only step can still be saved.
@@ -566,30 +605,22 @@ object Scripts {
             }
             document.addEventListener('change', function(e){ rememberUser(e.target); }, true);
             document.addEventListener('focusout', function(e){ rememberUser(e.target); }, true);
-            document.addEventListener('submit', function(e){ try{ report(e.target); }catch(e){} }, true);
-            // v1.6.0: report BEFORE the navigation kills pending timers — 'submit' is the
-            // primary path; button-click + Enter are fallbacks for JS-driven logins.
+            document.addEventListener('submit', function(e){ try{ capture(e.target); }catch(e){} }, true);
+            // JS-driven logins (no submit event): a click on the form's submit button
             document.addEventListener('click', function(e){
               try{
-                var b = e.target && e.target.closest ? e.target.closest('button,input[type=submit],[role=button],a[class*=login],a[class*=btn]') : null;
+                var b = e.target && e.target.closest ? e.target.closest('button,input[type=submit],input[type=image],[role=button]') : null;
                 if(!b) return;
-                setTimeout(function(){ report(document); }, 350);
+                var pws = pwFields(document);
+                if(!pws.length || !pws[0].value) return;
+                if(isSubmitter(b, pws[0])) capture(document);
               }catch(e){}
             }, true);
-            // v1.6.0: BLUR on a filled password field = the classic "user typed creds and
-            // moved on / the site logged them in via XHR without any submit event"
-            // (GitHub SPA-style) moment — report then too.
-            document.addEventListener('focusout', function(e){
-              try{
-                var el = e.target;
-                if(!el || el.type !== 'password' || !el.value) return;
-                setTimeout(function(){ report(document); }, 120);
-              }catch(err){}
-            }, true);
-            // Enter key inside a password field
+            // Enter in the password field (or another field of its form)
             document.addEventListener('keydown', function(e){
               try{
-                if(e.keyCode===13 && e.target && e.target.type==='password') setTimeout(function(){ report(document); }, 250);
+                if(e.keyCode!==13 || !e.target || e.target.tagName!=='INPUT') return;
+                if(e.target.type==='password' || (e.target.form && e.target.form.querySelector('input[type=password]'))) capture(e.target.form || document);
               }catch(e){}
             }, true);
             // v1.4.2 FIX 7: FOCUS on a password field → offer saved-login autofill.
@@ -1103,22 +1134,60 @@ object Scripts {
      * path keywords — /videoplayback media always passes through untouched.
      * Idempotent via window.__zephyrYtBlock4.
      */
+    /**
+     * v1.9.27 (user: «жму скачать — только "загрузка начата", и всё»): pages that
+     * build a file in JS (a generated config, an export) make a blob: address, click
+     * a download link and REVOKE the address a millisecond later — measured on
+     * warp-gen: create → revoke in 1 ms. The download reaches us after that, so
+     * the page can no longer read it. Chrome takes the bytes at click time; here
+     * the page keeps every Blob it handed out (by address), and a revoked one is
+     * held 30 s more so the download can still read it. MediaSource objects
+     * (video streaming) are not Blobs and are never kept.
+     * The file NAME the page gives (<a download="PORTALWARP48.yaml">) is remembered
+     * too, by address — WebView hands the download over without it, so blob:
+     * files arrived named by their random address and without an extension.
+     */
+    const val BLOB_KEEP = """
+        (function(){
+          try{
+            if(window.__zBlobs) return;
+            var keep=window.__zBlobs={};
+            var names=window.__zDlNames={};
+            function rec(a){ try{ var d=a.getAttribute('download'); if(d&&a.href) names[a.href]=d; }catch(e){} }
+            var AC=HTMLAnchorElement.prototype.click;
+            HTMLAnchorElement.prototype.click=function(){ rec(this); return AC.apply(this,arguments); };
+            document.addEventListener('click',function(e){
+              try{ var a=e.target&&e.target.closest&&e.target.closest('a[download]'); if(a) rec(a); }catch(x){}
+            },true);
+            var C=URL.createObjectURL, R=URL.revokeObjectURL;
+            URL.createObjectURL=function(o){
+              var u=C.apply(this,arguments);
+              try{ if(typeof Blob!=='undefined'&&o instanceof Blob) keep[u]=o; }catch(e){}
+              return u;
+            };
+            URL.revokeObjectURL=function(u){
+              try{ if(keep[u]) setTimeout(function(){ delete keep[u]; }, 30000); }catch(e){}
+              return R.apply(this,arguments);
+            };
+          }catch(e){}
+        })();
+    """
+
     const val YT_ADBLOCK = """
         (function(){
           if(window.__zephyrYtBlock4) return;
           // v1.9.26 (user: «у ряда роликов в начале реклама»): the script sits in
           // every YouTube document from its first line (document-start script) —
           // injected at onPageStarted it raced the player, which sometimes read
-          // its ads first. The mode is asked here: 0 off, 1 light, 2 full.
+          // its ads first. Whether it runs here is asked first (0 = no).
+          // v1.9.27 (user: «про блокировку рекламы всё соедини в один тумблер»):
+          // ONE way of cutting the ads — only the player answers, only where the
+          // ad keys live (the old «full» mode walked every API answer and every
+          // JSON.parse ten levels deep, and made videos start slowly).
           var M=0;
           try{ M=(window.Zephyr&&window.Zephyr.ytAdMode)?(window.Zephyr.ytAdMode(location.hostname)|0):0; }catch(eM){}
           if(!M) return;
           window.__zephyrYtBlock4=1;
-          // v1.9.23 LIGHT (Prefs.ytLightPrune, user: «видео на ютубе долго
-          // запускается»): only the player endpoint is pruned, only where the
-          // ad keys live, and JSON.parse is left alone — the full mode walked
-          // every API answer and every JSON.parse of the app, ten levels deep.
-          var LIGHT=M===1;
           try{
             // v1.9.26 (user: «видео долго грузится»): no fake answers to the player's
             // ad requests and no blocked YouTube endpoints any more — measured, the
@@ -1138,14 +1207,7 @@ object Scripts {
                 if(/player/i.test(k)||/^(response|entries)$/.test(k)){ try{ stripShallow(o[k],d+1); }catch(e3){} }
               }
             }
-            function strip(o,depth){
-              if(LIGHT){ stripShallow(o); return; }
-              if(!o||depth>10) return;
-              if(Array.isArray(o)){ for(var i=0;i<o.length;i++) strip(o[i],depth+1); return; }
-              if(typeof o!=='object') return;
-              for(var j=0;j<AD_KEYS.length;j++){ try{ delete o[AD_KEYS[j]]; }catch(e2){} }
-              for(var k in o){ try{ strip(o[k],depth+1); }catch(e3){} }
-            }
+            function strip(o){ stripShallow(o,0); }
             function hasAdText(t){
               return typeof t==='string'&&(t.indexOf('adPlacements')>=0||
                 t.indexOf('adSlots')>=0||t.indexOf('playerAds')>=0);
@@ -1153,12 +1215,12 @@ object Scripts {
             function pruneText(t){
               try{
                 var o=JSON.parse(t);
-                strip(o,0);
+                strip(o);
                 return JSON.stringify(o);
               }catch(e){ return t; }
             }
             function pruneObj(o){
-              try{ if(o&&(typeof o==='object')) strip(o,0); }catch(e){}
+              try{ if(o&&(typeof o==='object')) strip(o); }catch(e){}
             }
             function isYtApi(u){
               // v1.9.26 (user: «реклама перед роликом»): m.youtube.com opens a video
@@ -1166,7 +1228,6 @@ object Scripts {
               // the light mode pruned only /player, the ads came through get_watch
               try{
                 if(!u||typeof u!=='string') return false;
-                if(!LIGHT) return u.indexOf('/youtubei/v1/')>=0;
                 return u.indexOf('/youtubei/v1/player')>=0||u.indexOf('/youtubei/v1/get_watch')>=0;
               }catch(e){ return false; }
             }
@@ -1262,15 +1323,6 @@ object Scripts {
                 });
               }catch(e11){}
             }
-            // ===== F. JSON.parse surgery (page-side parses of ad payloads) =====
-            var origParse=JSON.parse;
-            if(!LIGHT) JSON.parse=function(text){
-              var r=origParse.apply(this,arguments);
-              try{
-                if(typeof text==='string'&&hasAdText(text)) strip(r,0);
-              }catch(e23){}
-              return r;
-            };
             // ===== G. CSS hiding (v2 port): plain block + :has() block + DOM fallback =====
             var cssSafe='#player-ads,#masthead-ad,ytd-ad-slot-renderer,ytd-display-ad-renderer,'+
               'ytd-promoted-video-renderer,ytd-in-feed-ad-layout-renderer,.video-ads,'+

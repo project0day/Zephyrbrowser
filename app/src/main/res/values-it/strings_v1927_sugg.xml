@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sugg_switch_tab">Vai alla scheda</string>
+    <string name="sugg_clipboard">Link copiato</string>
+    <string name="sugg_clipboard_sub">Tocca per aprire</string>
+    <string name="sugg_fill">Metti nella barra degli indirizzi</string>
+    <string name="sugg_remove_title">Rimuovere dalla cronologia?</string>
+    <string name="sugg_remove">Rimuovi</string>
+    <string name="set_sugg_zero">Suggerimenti nel campo vuoto</string>
+    <string name="h_sugg_zero">Toccando la barra degli indirizzi compaiono un link copiato, le ricerche recenti e i siti visitati di recente. Non nelle schede private.</string>
+    <string name="set_sugg_inline">Completa gli indirizzi</string>
+    <string name="h_sugg_inline">Mentre scrivi, l\'indirizzo di un sito già visitato viene completato nel campo. Il tasto cancella toglie il completamento.</string>
+    <string name="set_sugg_tabs">Suggerisci schede aperte</string>
+    <string name="h_sugg_tabs">Una scheda già aperta che corrisponde viene proposta come «Vai alla scheda» invece di aprirla due volte.</string>
+</resources>

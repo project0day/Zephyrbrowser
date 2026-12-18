@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private val Context.dataStore by preferencesDataStore(name = "zephyr_prefs")
@@ -82,6 +83,9 @@ object Prefs {
         // v1.7.5: edge-swipe navigation gestures + data backup
         val edgeGestures = booleanPreferencesKey("edge_gestures")
         val searchSuggestions = booleanPreferencesKey("search_suggestions")
+        val suggestZero = booleanPreferencesKey("suggest_zero")      // v1.9.27
+        val suggestInline = booleanPreferencesKey("suggest_inline")  // v1.9.27
+        val suggestTabs = booleanPreferencesKey("suggest_tabs")      // v1.9.27
         // v1.5.1: YouTube ad-block (JS skip/hide), bookmarks view mode (0 list 1 grid),
         // main-menu horizontal tile + vertical row ordering (comma-separated action ids)
         val youtubeAdBlock = booleanPreferencesKey("youtube_ad_block")
@@ -142,7 +146,6 @@ object Prefs {
         val filesTabOrder = stringPreferencesKey("files_tab_order")   // "0,1,2" default
         val filesOverview = booleanPreferencesKey("files_overview")
         val filesMultiSelect = booleanPreferencesKey("files_multi_select")
-        val ytLightPrune = booleanPreferencesKey("yt_light_prune")
         val tabsOpenAtCurrent = booleanPreferencesKey("tabs_open_at_current")
         val backToApp = booleanPreferencesKey("back_to_app")
         val backToPanel = booleanPreferencesKey("back_to_panel")
@@ -345,6 +348,12 @@ object Prefs {
     // v1.7.5: edge-swipe back/forward navigation (on by default)
     var edgeGestures: Boolean = true; private set
     var searchSuggestions: Boolean = true; private set
+    /** v1.9.27: recent searches and sites when the address field is empty */
+    var suggestZero: Boolean = true; private set
+    /** v1.9.27: a known site's address completed inline while typing */
+    var suggestInline: Boolean = true; private set
+    /** v1.9.27: «switch to tab» rows for open tabs that match */
+    var suggestTabs: Boolean = true; private set
     // v1.5.1
     var youtubeAdBlock: Boolean = true; private set
     var sbSponsor: Boolean = true; private set
@@ -386,7 +395,6 @@ object Prefs {
     // v1.7.14
     var filesTabOrder: String = "0,1,2"; private set  // CSV of Files tab ids
     var filesOverview: Boolean = true; private set    // v1.9.23: Files opens on «Обзор» (storage, categories, recent)
-    var ytLightPrune: Boolean = true; private set     // v1.9.23: YouTube ad pruning touches only the player answer (fast start)
     var filesMultiSelect: Boolean = true; private set // v1.9.23: long-press selects files; bottom bar copy / zip / share / trash
     var webDebug: Boolean = false; private set         // v1.9.23: pages can be inspected from a computer (chrome://inspect)
     var customTabs: Boolean = true; private set        // v1.9.23: apps' in-app links open in a light window over the app (Custom Tabs)
@@ -513,11 +521,24 @@ object Prefs {
     fun init(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
+        // v1.9.27 (user: «при старте мелькнул Приватный режим», «открылась не та
+        // вкладка»): the first snapshot is read BEFORE anything else runs — the
+        // activity used to build its screens and restore the session from the
+        // DEFAULT values while DataStore was still loading in the background.
+        // One small file, read once per process; later changes keep streaming in.
+        val first = try {
+            kotlinx.coroutines.runBlocking { appContext.dataStore.data.first() }
+        } catch (_: Exception) { null }
+        if (first != null) applySnapshot(first)
         scope.launch { reload() }
     }
 
     private suspend fun reload() {
-        appContext.dataStore.data.collect { p ->
+        appContext.dataStore.data.collect { applySnapshot(it) }
+    }
+
+    private fun applySnapshot(p: androidx.datastore.preferences.core.Preferences) {
+        run {
             engineId = p[K.engine] ?: "google"
             customEngineName = p[K.customEngineName] ?: ""
             customEngineUrl = p[K.customEngineUrl] ?: ""
@@ -578,6 +599,9 @@ object Prefs {
             clipboardClear = p[K.clipboardClear] ?: true
             edgeGestures = p[K.edgeGestures] ?: true
             searchSuggestions = p[K.searchSuggestions] ?: true
+            suggestZero = p[K.suggestZero] ?: true
+            suggestInline = p[K.suggestInline] ?: true
+            suggestTabs = p[K.suggestTabs] ?: true
             youtubeAdBlock = p[K.youtubeAdBlock] ?: true
             sbSponsor = p[K.sbSponsor] ?: true
             sbSelfpromo = p[K.sbSelfpromo] ?: true
@@ -663,7 +687,6 @@ object Prefs {
             filesTabOrder = p[K.filesTabOrder] ?: "0,1,2"
             filesOverview = p[K.filesOverview] ?: true
             filesMultiSelect = p[K.filesMultiSelect] ?: true
-            ytLightPrune = p[K.ytLightPrune] ?: true
             tabsOpenAtCurrent = p[K.tabsOpenAtCurrent] ?: true
             backToApp = p[K.backToApp] ?: true
             backToPanel = p[K.backToPanel] ?: true
@@ -914,6 +937,9 @@ object Prefs {
     fun accentOrDefault(default: Int): Int = if (customAccent != 0) customAccent else default
 
     fun setSearchSuggestions(on: Boolean) { searchSuggestions = on; mutate(K.searchSuggestions, on) }
+    fun setSuggestZero(on: Boolean) { suggestZero = on; mutate(K.suggestZero, on) }
+    fun setSuggestInline(on: Boolean) { suggestInline = on; mutate(K.suggestInline, on) }
+    fun setSuggestTabs(on: Boolean) { suggestTabs = on; mutate(K.suggestTabs, on) }
     fun setFirstRunDone() { firstRunDone = true; mutate(K.firstRunDone, true) }
     fun setSaveTabs(json: String) { saveTabs = json; mutate(K.saveTabs, json) }
     fun setHomeToggles(quick: Boolean, recents: Boolean, bookmarks: Boolean) {
@@ -1056,7 +1082,6 @@ object Prefs {
     }
     fun setFilesOverview(on: Boolean) { filesOverview = on; mutate(K.filesOverview, on) }
     fun setFilesMultiSelect(on: Boolean) { filesMultiSelect = on; mutate(K.filesMultiSelect, on) }
-    fun setYtLightPrune(on: Boolean) { ytLightPrune = on; mutate(K.ytLightPrune, on) }
     fun setTabsOpenAtCurrent(on: Boolean) { tabsOpenAtCurrent = on; mutate(K.tabsOpenAtCurrent, on) }
     fun setBackToApp(on: Boolean) { backToApp = on; mutate(K.backToApp, on) }
     fun setBackToPanel(on: Boolean) { backToPanel = on; mutate(K.backToPanel, on) }

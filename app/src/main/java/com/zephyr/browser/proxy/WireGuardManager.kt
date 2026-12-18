@@ -562,7 +562,17 @@ object WireGuardManager {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw java.io.IOException("cannot read")
         val zip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
-        if (!zip) return listOf(storeConfig(context, displayName, bytes.toString(Charsets.UTF_8)))
+        if (!zip) {
+            val text = bytes.toString(Charsets.UTF_8)
+            // v1.9.27: a Clash/Mihomo .yaml — every WireGuard/AmneziaWG proxy in it
+            // becomes a profile (ClashImport)
+            if (ClashImport.looksLikeClash(text)) {
+                val confs = ClashImport.toConfs(text)
+                if (confs.isEmpty()) throw WgException(context.getString(R.string.vpn_wg_notwg))
+                return confs.map { (name, conf) -> storeConfig(context, name, conf) }
+            }
+            return listOf(storeConfig(context, displayName, text))
+        }
         val out = ArrayList<File>()
         java.util.zip.ZipInputStream(bytes.inputStream()).use { zin ->
             while (true) {
@@ -592,8 +602,9 @@ object WireGuardManager {
             !text.contains("[Peer]", ignoreCase = true)) {
             throw WgException(context.getString(R.string.vpn_wg_notwg))
         }
-        val safe = displayName.replace(Regex("[^A-Za-z0-9._ ()\\-\\[\\]]"), "_")
-            .substringBeforeLast('.') + ".conf"
+        // v1.9.27: letters of any script stay (a «КИБЕРПОРТАЛ 1» profile was «_________ 1»)
+        val base = displayName.replace(Regex("[^\\p{L}\\p{N}._ ()\\-\\[\\]]"), "_")
+        val safe = (if (base.contains('.')) base.substringBeforeLast('.') else base) + ".conf"
         var target = File(wgDir(context), safe)
         var n = 1
         while (target.exists()) {

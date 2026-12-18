@@ -31,3 +31,10 @@
 -keepclassmembers class * extends com.sun.jna.** { public *; }
 -dontwarn java.awt.**
 -dontwarn com.sun.jna.**
+
+# v1.9.27: SnakeYAML (VPN import of Clash .yaml) reads into Map/List only;
+# its JavaBean property code references java.beans, absent on Android
+-dontwarn java.beans.**
+# SnakeYAML reads its own Package name in static init (getPackage().getName()):
+# moved into the default package it NPEs, so its packages keep their names
+-keeppackagenames org.yaml.snakeyaml.**

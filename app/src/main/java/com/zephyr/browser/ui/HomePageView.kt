@@ -162,6 +162,9 @@ class HomePageView @JvmOverloads constructor(
         // private-mode banner
         privateBanner = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            // v1.9.27: hidden until the mode is known — built visible, it flashed
+            // «Приватный режим» on a normal start before setIncognito ran
+            visibility = View.GONE
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(12), dp(16), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(

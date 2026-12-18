@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sugg_switch_tab">Switch to tab</string>
+    <string name="sugg_clipboard">Link you copied</string>
+    <string name="sugg_clipboard_sub">Tap to open</string>
+    <string name="sugg_fill">Put into the address bar</string>
+    <string name="sugg_remove_title">Remove from history?</string>
+    <string name="sugg_remove">Remove</string>
+    <string name="set_sugg_zero">Suggestions in an empty field</string>
+    <string name="h_sugg_zero">Tapping the address bar shows a copied link, your recent searches and recently visited sites. Not in private tabs.</string>
+    <string name="set_sugg_inline">Complete addresses</string>
+    <string name="h_sugg_inline">While you type, the address of a site you have visited is completed in the field. Backspace removes the completion.</string>
+    <string name="set_sugg_tabs">Suggest open tabs</string>
+    <string name="h_sugg_tabs">A matching tab that is already open is offered as «Switch to tab» instead of opening it twice.</string>
+</resources>

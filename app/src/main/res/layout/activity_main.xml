@@ -67,7 +67,7 @@
                     android:importantForAccessibility="no"
                     android:visibility="gone" />
 
-                <EditText
+                <com.zephyr.browser.ui.OmniboxEditText
                     android:id="@+id/omniboxInput"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"

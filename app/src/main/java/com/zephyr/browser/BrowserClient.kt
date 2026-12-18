@@ -158,9 +158,16 @@ open class BrowserClient(
         activity.markDocumentLoad(view, true)
         if (activity.isCurrentView(view)) activity.onPageStarted(url)
         else activity.onBackgroundPageStarted(view, url)
-        // v1.9.20: the icon belongs to the page being STARTED (was stored under
-        // the previous page → wrong logos in history / recents)
-        favicon?.let { if (url.startsWith("http")) FaviconLoader.store(url, it) }
+        // v1.9.27 (user: «у сайта мэрии в адресной строке и в истории логотип
+        // ютуба»): [favicon] is NOT this page's icon — the WebView glue passes the
+        // icon it holds at that moment, i.e. the PREVIOUS page's. It is ignored;
+        // the page's own icon arrives through ChromeClient.onReceivedIcon.
+    }
+
+    /** v1.9.27: the new page has content to draw — a home screen held over the
+     *  previous page (MainActivity.navigate) can go now. */
+    override fun onPageCommitVisible(view: WebView, url: String) {
+        if (activity.isCurrentView(view)) activity.onPageCommitVisible()
     }
 
     override fun onPageFinished(view: WebView, url: String) {

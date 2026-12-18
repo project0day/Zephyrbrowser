@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_not_isolated">Private tabs can\'t be fully separated on this device: update Android System WebView</string>
+</resources>

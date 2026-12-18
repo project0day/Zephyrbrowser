@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_not_isolated">Le schede private non possono essere isolate del tutto su questo dispositivo: aggiorna Android System WebView</string>
+</resources>

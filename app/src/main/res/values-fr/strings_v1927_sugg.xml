@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sugg_switch_tab">Aller à l\'onglet</string>
+    <string name="sugg_clipboard">Lien copié</string>
+    <string name="sugg_clipboard_sub">Appuyez pour ouvrir</string>
+    <string name="sugg_fill">Mettre dans la barre d\'adresse</string>
+    <string name="sugg_remove_title">Supprimer de l\'historique ?</string>
+    <string name="sugg_remove">Supprimer</string>
+    <string name="set_sugg_zero">Suggestions dans un champ vide</string>
+    <string name="h_sugg_zero">Appuyer sur la barre d\'adresse affiche un lien copié, vos recherches récentes et les sites visités récemment. Pas dans les onglets privés.</string>
+    <string name="set_sugg_inline">Compléter les adresses</string>
+    <string name="h_sugg_inline">Pendant la saisie, l\'adresse d\'un site déjà visité est complétée dans le champ. La touche d\'effacement retire la complétion.</string>
+    <string name="set_sugg_tabs">Proposer les onglets ouverts</string>
+    <string name="h_sugg_tabs">Un onglet déjà ouvert qui correspond est proposé avec « Aller à l\'onglet » au lieu d\'être ouvert deux fois.</string>
+</resources>

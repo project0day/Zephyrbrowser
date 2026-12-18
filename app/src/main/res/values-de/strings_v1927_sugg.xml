@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sugg_switch_tab">Zum Tab wechseln</string>
+    <string name="sugg_clipboard">Kopierter Link</string>
+    <string name="sugg_clipboard_sub">Zum Öffnen tippen</string>
+    <string name="sugg_fill">In die Adressleiste übernehmen</string>
+    <string name="sugg_remove_title">Aus dem Verlauf entfernen?</string>
+    <string name="sugg_remove">Entfernen</string>
+    <string name="set_sugg_zero">Vorschläge im leeren Feld</string>
+    <string name="h_sugg_zero">Beim Tippen auf die Adressleiste erscheinen ein kopierter Link, letzte Suchen und zuletzt besuchte Seiten. Nicht in privaten Tabs.</string>
+    <string name="set_sugg_inline">Adressen vervollständigen</string>
+    <string name="h_sugg_inline">Beim Tippen wird die Adresse einer besuchten Seite im Feld ergänzt. Die Rücktaste entfernt die Ergänzung.</string>
+    <string name="set_sugg_tabs">Offene Tabs vorschlagen</string>
+    <string name="h_sugg_tabs">Ein passender, bereits offener Tab wird als «Zum Tab wechseln» angeboten, statt ihn doppelt zu öffnen.</string>
+</resources>

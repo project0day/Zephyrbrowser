@@ -315,9 +315,7 @@ class AdBlockScreenFragment : Fragment() {
         val c = card(ctx)
         c.addView(SettingsUi.switchRow(ctx, R.drawable.ic_video, getString(R.string.adblock_youtube),
             getString(R.string.ab2_youtube_sum), Prefs.youtubeAdBlock) { Prefs.setYoutubeAdBlock(it) })
-        // v1.9.23: the lighter pruning — the video starts without a wait
-        c.addView(SettingsUi.switchRow(ctx, R.drawable.ic_play, getString(R.string.set_yt_light),
-            getString(R.string.set_yt_light_sum), Prefs.ytLightPrune) { Prefs.setYtLightPrune(it) })
+        // v1.9.27: «Быстрый старт видео» merged into this one switch (user: «всё в один тумблер»)
     }
 
     private fun exceptionsCard(ctx: android.content.Context) {

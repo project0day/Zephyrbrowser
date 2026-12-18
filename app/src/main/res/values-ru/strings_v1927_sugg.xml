@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sugg_switch_tab">Перейти на вкладку</string>
+    <string name="sugg_clipboard">Скопированная ссылка</string>
+    <string name="sugg_clipboard_sub">Нажмите, чтобы открыть</string>
+    <string name="sugg_fill">Вставить в адресную строку</string>
+    <string name="sugg_remove_title">Удалить из истории?</string>
+    <string name="sugg_remove">Удалить</string>
+    <string name="set_sugg_zero">Подсказки в пустой строке</string>
+    <string name="h_sugg_zero">При нажатии на адресную строку видны скопированная ссылка, недавние запросы и недавно открытые сайты. В приватных вкладках не показываются.</string>
+    <string name="set_sugg_inline">Дописывать адрес</string>
+    <string name="h_sugg_inline">Пока вы печатаете, адрес знакомого сайта дописывается в строке. Стереть дописанное — кнопкой удаления.</string>
+    <string name="set_sugg_tabs">Предлагать открытые вкладки</string>
+    <string name="h_sugg_tabs">Если подходящая вкладка уже открыта, предлагается «Перейти на вкладку» вместо второй такой же.</string>
+</resources>

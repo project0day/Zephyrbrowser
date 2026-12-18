@@ -205,6 +205,7 @@ object BurnOptions {
         } catch (_: Throwable) {}
 
         if ("storage" in on) try { android.webkit.WebStorage.getInstance().deleteAllData() } catch (_: Throwable) {}
+        if ("cookies" in on || "storage" in on) PrivateProfile.clear()   // v1.9.27
 
         if ("formdata" in on) try {
             android.webkit.WebViewDatabase.getInstance(activity).clearFormData()

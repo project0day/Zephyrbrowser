@@ -117,7 +117,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootView: FrameLayout
     private lateinit var topBar: LinearLayout
     private lateinit var omniboxPill: LinearLayout
-    private lateinit var omniboxInput: EditText
+    private lateinit var omniboxInput: com.zephyr.browser.ui.OmniboxEditText
     private lateinit var btnSiteSecurity: ImageButton
     private lateinit var imgFavicon: ImageView
     /** v1.9.23: the action buttons the bar layout put in the top bar (tinted with the bar). */
@@ -245,6 +245,7 @@ class MainActivity : AppCompatActivity() {
         com.zephyr.browser.proxy.ProxyHelper.applyFromPrefs(this)
 
         val crashed = CrashRecovery.consume(this)
+        PrivateProfile.wipe()   // v1.9.27: no private session survives the process
         val restored = tabs.restoreSession()
         if (restored.isEmpty()) {
             tabs.newTab(Urls.DEFAULT_HOME, Prefs.alwaysIncognito, select = true)
@@ -255,10 +256,7 @@ class MainActivity : AppCompatActivity() {
             // v1.7.7 FIX (user: «свернул на экране вкладок — вернулся на главную»):
             // the session now remembers WHICH tab was current and whether the tab
             // switcher was on screen — restore the exact state, not just tab #1.
-            val sel = restored.firstOrNull { it.id == tabs.restoreCurrentId && !it.incognito }
-                ?: restored.firstOrNull { !it.incognito }
-                ?: restored.first()
-            tabs.select(sel)
+            tabs.select(tabs.restoreSelection(restored))
             if (tabs.restoreSwitcherOpen) {
                 tabSwitcher.post { openTabSwitcher() }
             }
@@ -272,7 +270,17 @@ class MainActivity : AppCompatActivity() {
         // v1.7.21: the panels can now hand URLs straight into this live instance
         // (same process — no intent system involved in carrying the payload).
         PendingOpen.sink = panelSink
-        handleWidgetIntent(intent)
+        // v1.9.27 (user: «открыл гугл, зашёл в настройки, назад — вместо гугла
+        // страница kinogo, которую открывал из мессенджера»): Android re-creates
+        // this activity with the intent it was LAST given — after recreate() (a
+        // theme change in Settings), after the system destroyed it, and on a launch
+        // from Recents. That intent was the messenger's link, so it was opened again
+        // in a new tab and selected over the page the user was on (the tab switch
+        // was traced to here). An intent is acted on only when it is new; the
+        // restored session already holds whatever it opened.
+        val replayed = savedInstanceState != null ||
+            (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        if (!replayed) handleWidgetIntent(intent)
         maybeFirstRun()
         main.postDelayed(sleepTick, SLEEP_CHECK_MS)   // v1.9.22: idle tabs sleep
         if (!Prefs.firstRunDone) Prefs.setFirstRunDone()
@@ -384,7 +392,14 @@ class MainActivity : AppCompatActivity() {
                     // path gets the same answer — otherwise a link that arrived
                     // while the window was covered would still overwrite the
                     // page, which is the same bug one branch later.
-                    val onHome = tabs.current?.isHome != false
+                    //
+                    // v1.9.27 (user's screen recording: link from a messenger → the
+                    // home screen lingered, Back led to home, only a second Back
+                    // returned to the messenger): a home screen that COVERS a page is
+                    // not empty — the link replaced that page in the same tab, became
+                    // «the page opened from home», and Back went home instead of back
+                    // to the app. Only a home with nothing under it is reused now.
+                    val onHome = tabs.current?.let { it.isHome && it.pageUnderHome == null } ?: true
                     val openInNewTab = wantNewTab || !onHome
                     // v1.9.23 (user: «открыл ссылку из x.com, жму назад — хожу по
                     // всем сайтам, а не возвращаюсь в x.com»): a link from another
@@ -545,6 +560,7 @@ class MainActivity : AppCompatActivity() {
         keepPlayingTabId = -1L   // v1.9.26: pages see their real visibility again
         for (t in tabs.tabs) (t.webView as? com.zephyr.browser.ui.SelWebView)?.keepVisible = false
         takeStepUnderPanel()   // the panel did not open: the step is still owed
+        runAfterLeave()        // v1.9.27: the browser came back before it was hidden
         // v1.9.22: the «toolbar in the site's color» switch may have changed in Settings
         refreshSiteColor(animate = false)
         // the answer is in front of the user now; the status bar copy is stale
@@ -717,7 +733,7 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             )
             layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this@MainActivity)
-            adapter = SuggestionsAdapter(this@MainActivity).also { suggestionsAdapter = it }
+            adapter = SuggestionsAdapter(this@MainActivity).also { suggestionsAdapter = it; wireSuggestionRows(it) }
         }
         suggestionsPanel.addView(suggestionsList)
         suggestionsPanel.visibility = View.GONE
@@ -1010,6 +1026,8 @@ class MainActivity : AppCompatActivity() {
                 // v1.7.1 FIX 1: posted — setText() above resets the selection AND the
                 // touch-driven cursor placement lands after this callback; re-assert async.
                 omniboxInput.post { if (omniboxInput.text.isNotEmpty()) omniboxInput.selectAll() }
+                omniboxFocusText = omniboxInput.text.toString()
+                omniboxLastTyped = omniboxFocusText
                 showSuggestions()
             } else {
                 hideSuggestions()
@@ -1027,8 +1045,13 @@ class MainActivity : AppCompatActivity() {
                 true
             } else false
         }
-        omniboxInput.doAfterTextChanged { s ->
-            if (omniboxInput.hasFocus()) querySuggestions(s?.toString() ?: "")
+        omniboxInput.doAfterTextChanged {
+            // v1.9.27: the field's own completion edits are not typing
+            if (!omniboxInput.hasFocus() || omniboxInput.applying) return@doAfterTextChanged
+            val typed = omniboxInput.typedText
+            val deleting = typed.length < omniboxLastTyped.length
+            omniboxLastTyped = typed
+            querySuggestions(typed, allowInline = !deleting)
         }
         // v1.7.6: SWIPE DOWN ON THE OMNIBOX → refresh (Chrome-style shortcut, toggle
         // in Settings → Жесты). Works on the pill AND the input while browsing
@@ -1278,7 +1301,12 @@ class MainActivity : AppCompatActivity() {
             tab.homeSlotBack = tab.homeLink == TabManager.HOME_AFTER   // home BEFORE a first page: nothing behind it
         }
         tab.homeLink = TabManager.HOME_NONE   // v1.9.22: a new page replaces the home entry
-        hideHome()
+        // v1.9.27 (user: «открыл гугл, нажал домой, на домашней жму Яндекс —
+        // открывается гугл, сверху загрузка, потом яндекс»): the home screen
+        // covers the tab's previous page, and hiding it at once uncovered that
+        // page for the whole load. As in Chrome, the home screen now stays until
+        // the new page has something to draw (onPageCommitVisible).
+        if (covered != null) holdHomeFor(tab) else hideHome()
         val wv = tabs.ensureWebView(tab)
         wireWebView(wv, tab)
         // v1.7.6: offline archives load via file:// — file access is granted ONLY
@@ -1347,6 +1375,15 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    /** v1.9.27: what Back to the other app leaves for when the window is hidden. */
+    private var afterLeave: (() -> Unit)? = null
+
+    private fun runAfterLeave() {
+        val job = afterLeave ?: return
+        afterLeave = null
+        try { job() } catch (_: Exception) {}
+    }
+
     /** The tab whose Back step waits until the panel covers the browser. */
     private var stepUnderPanel: TabManager.Tab? = null
 
@@ -1396,15 +1433,25 @@ class MainActivity : AppCompatActivity() {
             // whatever tab was next, so the browser reopened on a page the user
             // had not been on. It reopens on the home screen; an older page is
             // kept under it (Back / «Продолжить»), not shown.
-            if (tabs.tabs.size > 1) {
-                tabs.closeTab(tab)
-                val home = tabs.tabs.firstOrNull { it.isHome && it.incognito == tab.incognito }
-                when {
-                    home != null -> tabs.select(home)
-                    tabs.current?.isHome == false -> goHome(TabManager.HOME_AFTER)
+            //
+            // v1.9.27 (user's screen recording: «мерцает» — the home screen showed
+            // for a moment on the way back to the messenger): the tab was closed and
+            // the home screen drawn BEFORE leaving, so the leave animation carried
+            // the home screen. The browser leaves first; the tab is closed once the
+            // window is out of sight (onStop), with the page still on screen until then.
+            afterLeave = {
+                if (tab in tabs.tabs) {
+                    if (tabs.tabs.size > 1) {
+                        tabs.closeTab(tab)
+                        val home = tabs.tabs.firstOrNull { it.isHome && it.incognito == tab.incognito }
+                        when {
+                            home != null -> tabs.select(home)
+                            tabs.current?.isHome == false -> goHome(TabManager.HOME_AFTER)
+                        }
+                    } else if (tabs.current === tab) goHome(TabManager.HOME_NONE)
                 }
-            } else goHome(TabManager.HOME_NONE)
-            moveTaskToBack(true)
+            }
+            if (!moveTaskToBack(true)) runAfterLeave()   // nothing to go back to: close it now
             return true
         }
         // the first page of the tab: the home screen is the step before it
@@ -1560,6 +1607,7 @@ class MainActivity : AppCompatActivity() {
     private fun isTabPageVisibleNow(t: TabManager.Tab): Boolean {
         if (t === floatingTab) return true   // v1.7.17: the floating overlay IS on screen
         if (t !== tabs.current) return false
+        if (t === homeHeldFor) return true   // v1.9.27: its page is about to show
         if (fullscreenContainer.visibility == View.VISIBLE) return true
         if (homeView.visibility == View.VISIBLE) return false
         if (tabSwitcher.visibility == View.VISIBLE) return false
@@ -1582,6 +1630,7 @@ class MainActivity : AppCompatActivity() {
         // ("мелькает youtube"). The home view is now OPAQUE from the very first frame;
         // the motion moved INSIDE it (HomePageView.animateContentIn animates the
         // content column over an opaque background — nothing can bleed through).
+        homeHeldFor = null   // v1.9.27: home asked for again — no longer waiting on a page
         homeView.alpha = 1f
         homeView.animate().cancel()
         homeView.visibility = View.VISIBLE
@@ -1595,7 +1644,26 @@ class MainActivity : AppCompatActivity() {
         refreshSiteColor(animate = false)
     }
 
+    /** v1.9.27: the tab whose new page the home screen waits for (see navigate). */
+    private var homeHeldFor: TabManager.Tab? = null
+
+    private fun holdHomeFor(tab: TabManager.Tab) {
+        homeHeldFor = tab
+        // the cancelled pause pass would otherwise stop media of the arriving page
+        suspendMediaSecondPass?.let { main.removeCallbacks(it) }
+        suspendMediaSecondPass = null
+    }
+
+    /** v1.9.27: the held page drew its first frame (or ended / failed) — show it. */
+    private fun releaseHome() {
+        if (homeHeldFor != null && homeHeldFor === tabs.current) hideHome()
+        homeHeldFor = null
+    }
+
+    fun onPageCommitVisible() = releaseHome()
+
     private fun hideHome() {
+        homeHeldFor = null
         homeView.visibility = View.GONE
         applyNavBarColor()
         refreshSiteColor(animate = false)
@@ -1896,7 +1964,7 @@ class MainActivity : AppCompatActivity() {
             if (homeView.visibility == View.VISIBLE) {
                 tab.webView?.let { wv -> try { wv.onResume() } catch (_: Exception) {} }
             }
-            hideHome()
+            if (homeHeldFor !== tab) hideHome()   // v1.9.27: held until the page draws
         }
         updateOmniboxForTab(tab)
         updateSecurityIcon()
@@ -1929,6 +1997,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun onPageFinished(view: WebView, url: String) {
+        releaseHome()   // v1.9.27: a page that never reported a visible commit
         val tab = tabs.current ?: return
         tab.pageUrlSnapshot = url
         scheduleSessionSave()   // v1.9.22: crash recovery has a fresh session
@@ -2339,7 +2408,7 @@ class MainActivity : AppCompatActivity() {
         val tab = tabs.current
         val pageUa = tab?.webView?.settings?.userAgentString
         val pageRef = tab?.pageUrlSnapshot
-        val pageCookies = try { CookieManager.getInstance().getCookie(pageRef ?: "") } catch (_: Exception) { null }
+        val pageCookies = try { PrivateProfile.cookies(tabs.current?.incognito == true).getCookie(pageRef ?: "") } catch (_: Exception) { null }
 
         lateinit var rebuild: () -> Unit
 
@@ -2725,7 +2794,7 @@ class MainActivity : AppCompatActivity() {
         val tab = tabs.current
         val ua = tab?.webView?.settings?.userAgentString
         val referer = tab?.pageUrlSnapshot
-        val cookies = try { CookieManager.getInstance().getCookie(url) } catch (_: Exception) { null }
+        val cookies = try { PrivateProfile.cookies(tabs.current?.incognito == true).getCookie(url) } catch (_: Exception) { null }
         val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
         if (url.contains(".m3u8", ignoreCase = true)) {
             DownloadEngine.enqueueHls(url, "video_$stamp.ts", ua, cookies, referer)
@@ -2773,7 +2842,7 @@ class MainActivity : AppCompatActivity() {
         val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
         val q = Regex("""(\d{3,4}p\d*)""").find(m.label)?.groupValues?.get(1) ?: "video"
         val name = "youtube_${q}_$stamp.mp4"
-        val cookies = try { CookieManager.getInstance().getCookie(m.url) } catch (_: Exception) { null }
+        val cookies = try { PrivateProfile.cookies(tabs.current?.incognito == true).getCookie(m.url) } catch (_: Exception) { null }
         DownloadEngine.enqueueMuxDownload(
             videoUrl = m.url,
             audioUrl = audio,
@@ -2873,6 +2942,7 @@ class MainActivity : AppCompatActivity() {
 
     fun onMainFrameError(url: String, description: String, code: Int) {
         if (url == "about:blank") return
+        releaseHome()   // v1.9.27: the error page replaces the held home screen
         // v1.7.39 (user: «появилось окно „Не удалось загрузить страницу", а
         // уведомления нет; жму Повторить — сзади мелькает белый фон и красный
         // баннер»): there were TWO error UIs fighting each other — this overlay
@@ -4748,8 +4818,26 @@ class MainActivity : AppCompatActivity() {
     // ---------------- downloads ----------------
 
     fun onDownloadRequested(url: String, userAgent: String?, contentDisposition: String?, mime: String?, size: Long) {
-        var name = Urls.parseContentDisposition(contentDisposition) ?: Urls.guessName(url)
-        if (name.isEmpty()) name = "file"
+        val fromHeader = Urls.parseContentDisposition(contentDisposition)
+        val wv = tabs.current?.webView
+        if (fromHeader != null || wv == null) {
+            showDownloadDialog(url, userAgent, mime, size, fromHeader ?: Urls.guessName(url))
+            return
+        }
+        // v1.9.27 (user: «качает без расширения, имя — зашифрованные символы»): the
+        // name the page put on its download link (Scripts.BLOB_KEEP) — a blob:
+        // address carries none, and WebView does not pass the download attribute
+        wv.evaluateJavascript("(function(){try{return (window.__zDlNames||{})[" +
+            org.json.JSONObject.quote(url) + "]||'';}catch(e){return '';}})()") { raw ->
+            val given = try { org.json.JSONArray("[$raw]").optString(0) } catch (_: Exception) { "" }
+                .substringAfterLast('/').substringAfterLast('\\').trim()
+            showDownloadDialog(url, userAgent, mime, size, given.ifEmpty { Urls.guessName(url) })
+        }
+    }
+
+    private fun showDownloadDialog(url: String, userAgent: String?, mime: String?, size: Long, suggested: String) {
+        if (isFinishing) return
+        val name = suggested.ifEmpty { "file" }
         val sizeText = if (size > 0) android.text.format.Formatter.formatFileSize(this, size) else getString(R.string.dl_unknown_size)
         ZDialogBuilder(this)
             .setTitle(R.string.dl_title)
@@ -4789,7 +4877,7 @@ class MainActivity : AppCompatActivity() {
             downloadBlobViaPage(url, name, mime)
             return
         }
-        val cookies = try { CookieManager.getInstance().getCookie(url) } catch (_: Exception) { null }
+        val cookies = try { PrivateProfile.cookies(tabs.current?.incognito == true).getCookie(url) } catch (_: Exception) { null }
         val referer = tabs.current?.pageUrlSnapshot
         val ua = userAgent ?: tabs.current?.webView?.settings?.userAgentString
         val m = mime ?: DownloadEngine.guessMime(dlName)
@@ -4917,7 +5005,7 @@ class MainActivity : AppCompatActivity() {
                 try { rq.addRequestHeader("User-Agent", it) } catch (_: Exception) {}
             }
             try {
-                CookieManager.getInstance().getCookie(url)?.let {
+                PrivateProfile.cookies(tabs.current?.incognito == true).getCookie(url)?.let {
                     if (it.isNotBlank()) rq.addRequestHeader("Cookie", it)
                 }
             } catch (_: Exception) {}
@@ -4965,12 +5053,17 @@ class MainActivity : AppCompatActivity() {
         val urlQ = org.json.JSONObject.quote(url)
         val nameQ = org.json.JSONObject.quote(name.ifBlank { "file" })
         val mimeQ = org.json.JSONObject.quote(mime ?: "")
-        val js = "(function(){try{fetch(" + urlQ + ").then(function(r){return r.blob();})" +
+        // v1.9.27: the Blob the page kept (Scripts.BLOB_KEEP) first — the page may
+        // have revoked the address already; a failure is REPORTED (empty payload →
+        // «download failed») instead of the silent «started» and nothing after it
+        val js = "(function(){function fail(){try{window.Zephyr.onBlobData(" + nameQ + "," + mimeQ + ",'');}catch(e){}}" +
+            "try{var k=window.__zBlobs&&window.__zBlobs[" + urlQ + "];" +
+            "(k?Promise.resolve(k):fetch(" + urlQ + ").then(function(r){return r.blob();}))" +
             ".then(function(b){var fr=new FileReader();" +
             "fr.onload=function(){try{window.Zephyr.onBlobData(" + nameQ + "," + mimeQ + "," +
             "String(fr.result).split(',')[1]||'');}catch(e){}};" +
-            "fr.onerror=function(){};fr.readAsDataURL(b);})" +
-            ".catch(function(){});}catch(e){}})();"
+            "fr.onerror=fail;fr.readAsDataURL(b);})" +
+            ".catch(fail);}catch(e){fail();}})();"
         wv.evaluateJavascript(js, null)
         Toast.makeText(this, R.string.dl_started, Toast.LENGTH_SHORT).show()
     }
@@ -5550,6 +5643,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         takeStepUnderPanel()
+        runAfterLeave()
         // The window is gone: the app was left, or the PiP window was closed.
         // Media stops unless «background playback» keeps the playing tab.
         val keep = mediaKeepAliveTab()
@@ -5615,8 +5709,7 @@ class MainActivity : AppCompatActivity() {
                 val start = tabs.current?.takeIf { it.isHome }   // the blank tab of this run
                 val back = tabs.restoreSession(force = true)
                 if (back.isEmpty()) return@setPositiveButton
-                val sel = back.firstOrNull { it.id == tabs.restoreCurrentId && !it.incognito }
-                    ?: back.firstOrNull { !it.incognito } ?: back.first()
+                val sel = tabs.restoreSelection(back)
                 tabs.select(sel)
                 if (start != null && start !== sel) tabs.closeTab(start, selectReplacement = false)
             }
@@ -7598,52 +7691,113 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var suggestJob: kotlinx.coroutines.Job? = null
+    /** v1.9.27: what the field held when it got focus (the page address) — while it
+     *  is unchanged the dropdown shows the «empty field» suggestions */
+    private var omniboxFocusText = ""
+    /** v1.9.27: the user's last typed text — a shorter one means a deletion (no inline completion then) */
+    private var omniboxLastTyped = ""
 
-    private fun querySuggestions(text: String) {
-        suggestionsAdapter?.let { ad -> ad.onPick = null }
+    private fun querySuggestions(text: String, allowInline: Boolean = false) {
         suggestJob?.cancel()
-        if (text.isBlank()) {
+        val tab = tabs.current
+        val incognito = tab?.incognito == true || Prefs.alwaysIncognito
+        val zero = text.isBlank() || text == omniboxFocusText
+        if (zero && (!Prefs.suggestZero || incognito)) {
             hideSuggestions()
             return
         }
+        val q = text.trim()
+        val sameMode = tabs.tabs.filter { it.incognito == (tab?.incognito == true) }
+        val currentId = tab?.id ?: 0L
+        val pageUrl = tab?.takeIf { !it.isHome }?.pageUrlSnapshot.orEmpty()
         suggestJob = ioScope.launch {
-            val q = text.trim()
-            val engine = Prefs.currentEngine()
-            val head = SuggestionsAdapter.Suggestion(null, q, getString(R.string.suggestion_search,
-                getString(engine.nameRes)), "search")
-            val local = mutableListOf<SuggestionsAdapter.Suggestion>()
-            try {
-                for (h in db.historyDao().search(q).take(4)) {
-                    local.add(SuggestionsAdapter.Suggestion(null, h.url, h.title.ifEmpty { h.url }, "history"))
-                }
-            } catch (_: Exception) {}
-            try {
-                for (b in db.bookmarkDao().allOnce().filter {
-                    it.title.contains(q, true) || it.url.contains(q, true)
-                }.take(3)) {
-                    local.add(SuggestionsAdapter.Suggestion(null, b.url, b.title, "bookmark"))
-                }
-            } catch (_: Exception) {}
-            fun publish(list: List<SuggestionsAdapter.Suggestion>) = main.post {
+            fun publish(list: List<OmniboxSuggest.Item>, completion: String = "") = main.post {
                 if (!omniboxInput.hasFocus()) return@post
+                // a stale answer (the text changed meanwhile) is dropped
+                val now = omniboxInput.typedText
+                if (if (zero) !(now.isBlank() || now == omniboxFocusText) else now.trim() != q) return@post
                 suggestionsAdapter?.submit(list)
                 if (list.isEmpty()) hideSuggestions() else showSuggestionsPanel()
-                suggestionsAdapter?.onPick = { s ->
-                    omniboxInput.setText(s.url)
+                if (completion.isNotEmpty()) omniboxInput.showCompletion(now, completion)
+            }
+            if (zero) {
+                val items = mutableListOf<OmniboxSuggest.Item>()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { clipboardLinkRow() }?.let { items += it }
+                items += OmniboxSuggest.zero(this@MainActivity, incognito, pageUrl)
+                publish(items)
+                return@launch
+            }
+            // 1) instant: history, bookmarks, open tabs (+ the inline completion)
+            val local = OmniboxSuggest.local(this@MainActivity, q, incognito, sameMode, currentId,
+                tabsOn = Prefs.suggestTabs, inlineOn = Prefs.suggestInline && allowInline)
+            publish(local.items, local.completion)
+            // 2) the engine's suggestions — only when allowed, and never for addresses
+            if (!Prefs.searchSuggestions || OmniboxSuggest.looksLikeUrl(q)) return@launch
+            kotlinx.coroutines.delay(120)
+            val net = SearchSuggest.fetch(Prefs.currentEngine(), q)
+            if (net.isEmpty()) return@launch
+            kotlinx.coroutines.yield()
+            publish(OmniboxSuggest.withNetwork(local, q, net).items)
+        }
+    }
+
+    /** v1.9.27: a «copied link» row, judged from the clip's DESCRIPTION only — reading
+     *  the clip itself would show Android's «pasted from clipboard» notice on every
+     *  tap; the content is read when the user picks the row. Android 12+. */
+    private fun clipboardLinkRow(): OmniboxSuggest.Item? {
+        if (android.os.Build.VERSION.SDK_INT < 31) return null
+        return try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val d = cm.primaryClipDescription ?: return null
+            if (d.classificationStatus != android.content.ClipDescription.CLASSIFICATION_COMPLETE) return null
+            if (d.getConfidenceScore(android.view.textclassifier.TextClassifier.TYPE_URL) < 0.9f) return null
+            OmniboxSuggest.Item(OmniboxSuggest.Kind.CLIPBOARD, getString(R.string.sugg_clipboard), "",
+                subtitle = getString(R.string.sugg_clipboard_sub), group = OmniboxSuggest.G_CLIP)
+        } catch (_: Exception) { null }
+    }
+
+    /** v1.9.27: one handler set for the dropdown rows. */
+    private fun wireSuggestionRows(ad: SuggestionsAdapter) {
+        ad.onPick = { s ->
+            when (s.kind) {
+                OmniboxSuggest.Kind.TAB -> {
+                    hideSuggestions()
+                    omniboxInput.clearFocus()
+                    (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .hideSoftInputFromWindow(omniboxInput.windowToken, 0)
+                    tabs.tabs.firstOrNull { it.id == s.tabId }?.let { tabs.select(it) }
+                }
+                OmniboxSuggest.Kind.CLIPBOARD -> {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val t = try { cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim() } catch (_: Exception) { null }
+                    if (!t.isNullOrEmpty()) { omniboxInput.setText(t); submitOmnibox() }
+                }
+                else -> {
+                    omniboxInput.setText(s.value)
                     omniboxInput.setSelection(omniboxInput.text.length)
                     submitOmnibox()
                 }
             }
-            // 1) instant: search row + history/bookmarks
-            publish(listOf(head) + local)
-            // 2) debounced network suggestions (cancelled by the next keystroke); URLs skipped
-            val looksLikeUrl = q.contains("://") || (!q.contains(' ') && q.contains('.') && q.length > 3)
-            if (looksLikeUrl) return@launch
-            kotlinx.coroutines.delay(120)
-            val net = SearchSuggest.fetch(engine, q)
-            if (net.isEmpty()) return@launch
-            kotlinx.coroutines.yield()
-            publish(listOf(head) + net.map { SuggestionsAdapter.Suggestion(null, it, it, "suggest") } + local)
+        }
+        ad.onFill = { s ->
+            val v = if (s.kind == OmniboxSuggest.Kind.SITE || s.kind == OmniboxSuggest.Kind.BOOKMARK) Urls.prettyUrl(s.value) else "${s.value} "
+            omniboxInput.setText(v)
+            omniboxInput.setSelection(omniboxInput.text.length)
+        }
+        ad.onRemove = { s ->
+            ZDialogBuilder(this)
+                .setTitle(R.string.sugg_remove_title)
+                .setMessage(s.title)
+                .setPositiveButton(R.string.sugg_remove) { _, _ ->
+                    ioScope.launch {
+                        try { for (u in s.sources) db.historyDao().deleteUrl(u) } catch (_: Exception) {}
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            if (omniboxInput.hasFocus()) querySuggestions(omniboxInput.typedText)
+                        }
+                    }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
         }
     }
     // ---------------- misc ----------------

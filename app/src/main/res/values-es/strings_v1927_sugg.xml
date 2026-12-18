@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sugg_switch_tab">Ir a la pestaña</string>
+    <string name="sugg_clipboard">Enlace copiado</string>
+    <string name="sugg_clipboard_sub">Toca para abrir</string>
+    <string name="sugg_fill">Poner en la barra de direcciones</string>
+    <string name="sugg_remove_title">¿Quitar del historial?</string>
+    <string name="sugg_remove">Quitar</string>
+    <string name="set_sugg_zero">Sugerencias con el campo vacío</string>
+    <string name="h_sugg_zero">Al tocar la barra de direcciones se muestran un enlace copiado, tus búsquedas recientes y los sitios visitados hace poco. No en pestañas privadas.</string>
+    <string name="set_sugg_inline">Completar direcciones</string>
+    <string name="h_sugg_inline">Mientras escribes, la dirección de un sitio que ya visitaste se completa en el campo. La tecla de borrar quita lo completado.</string>
+    <string name="set_sugg_tabs">Sugerir pestañas abiertas</string>
+    <string name="h_sugg_tabs">Una pestaña abierta que coincide se ofrece como «Ir a la pestaña» en lugar de abrirla dos veces.</string>
+</resources>

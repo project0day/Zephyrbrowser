@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="set_yt_light">Fast video start</string>
-    <string name="set_yt_light_sum">YouTube ad removal checks only the player, so videos start without a wait</string>
-</resources>

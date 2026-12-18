@@ -81,6 +81,9 @@ dependencies {
     implementation("androidx.fragment:fragment-ktx:1.9.1")
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.webkit:webkit:1.18.0")
+    // v1.9.27: VPN import of Clash/Mihomo .yaml configs (anchors and merge keys,
+    // see proxy/ClashImport.kt); its java.beans use is for JavaBean mapping only
+    implementation("org.yaml:snakeyaml:2.3")
     // v1.8.0: Custom Tabs SERVICE side (user: «в твиттере ссылка открывается
     // в Kiwi, хотя браузер по умолчанию Zephyr»). Apps that open links
     // "in-app" use Custom Tabs, and Android only offers browsers that declare

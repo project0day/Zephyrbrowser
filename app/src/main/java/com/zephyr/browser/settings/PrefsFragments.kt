@@ -159,6 +159,13 @@ class GeneralPrefsFragment : Fragment() {
 
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_search, getString(R.string.set_suggestions), getString(R.string.h_suggestions),
             Prefs.searchSuggestions) { Prefs.setSearchSuggestions(it) })
+        // v1.9.27: the address-bar dropdown, part by part
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_history, getString(R.string.set_sugg_zero), getString(R.string.h_sugg_zero),
+            Prefs.suggestZero) { Prefs.setSuggestZero(it) })
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_sugg_fill, getString(R.string.set_sugg_inline), getString(R.string.h_sugg_inline),
+            Prefs.suggestInline) { Prefs.setSuggestInline(it) })
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_tabs, getString(R.string.set_sugg_tabs), getString(R.string.h_sugg_tabs),
+            Prefs.suggestTabs) { Prefs.setSuggestTabs(it) })
 
         // =====================================================
         // v1.7.2: «Дополнительно» merged into «Основное» — rows moved

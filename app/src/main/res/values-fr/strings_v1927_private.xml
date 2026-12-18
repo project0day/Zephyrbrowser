@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_not_isolated">Les onglets privés ne peuvent pas être totalement isolés sur cet appareil : mettez à jour Android System WebView</string>
+</resources>

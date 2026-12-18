@@ -23,12 +23,13 @@ object FaviconLoader {
     private val fetching = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
 
     fun init(context: Context) {
-        // v1.9.20: "favicons" held icons saved under the wrong site (see
-        // BrowserClient.onPageStarted) — start a clean cache, drop the old one
-        diskDir = File(context.filesDir, "favicons2").apply { mkdirs() }
-        val old = File(context.filesDir, "favicons")
-        if (old.exists()) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            try { old.deleteRecursively() } catch (_: Exception) {}
+        // v1.9.27: the older caches hold icons saved under the wrong site (the
+        // previous page's icon from onPageStarted) — start clean, drop them
+        diskDir = File(context.filesDir, "favicons3").apply { mkdirs() }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            for (n in listOf("favicons", "favicons2")) try {
+                File(context.filesDir, n).takeIf { it.exists() }?.deleteRecursively()
+            } catch (_: Exception) {}
         }
     }
 

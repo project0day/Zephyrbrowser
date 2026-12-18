@@ -123,13 +123,14 @@ object AdBlockManager {
     }
 
     /** v1.9.26: how JsBridge.YT_ADBLOCK runs in a document of [frameHost]:
-     *  0 not at all, 1 light pruning, 2 full pruning (Prefs.ytLightPrune). */
+     *  0 not at all, 1 on (v1.9.27: one mode — the player answers are pruned and
+     *  the SABR ad wait is cut; the old «full» mode is gone). */
     fun ytAdMode(frameHost: String): Int {
         if (Prefs.adBlockMode <= 0 || !Prefs.youtubeAdBlock) return 0
         val host = frameHost.lowercase().removePrefix("www.")
         if (!isYouTubePage(host)) return 0
         if (Prefs.adBlockWhitelist.any { host == it || host.endsWith(".$it") }) return 0
-        return if (Prefs.ytLightPrune) 1 else 2
+        return 1
     }
 
     /** v1.7.2: page host is a YouTube site (kept from the inline v1.6.0 check). */
