@@ -50,7 +50,7 @@ class PopupGuard(
             AdBlockManager.onBlocked()
             try { view.stopLoading() } catch (_: Exception) {}
             // Destroy outside the WebView's own callback.
-            main.post { if (tab in tabs.tabs) tabs.closeTab(tab, selectReplacement = false) }
+            main.post { if (tab in tabs.tabs) tabs.closeTab(tab, selectReplacement = false, remember = false) }
             onAdBlocked()
             return true
         }

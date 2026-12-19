@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="us_no_private">Из приватной вкладки скрипты не устанавливаются</string>
+    <string name="us_version">Версия %s</string>
+    <string name="us_installed">(установлена %s)</string>
+    <string name="us_runs_on">Работает на:</string>
+    <string name="us_connects">Может обращаться к:</string>
+    <string name="us_any_site">любым сайтам</string>
+    <string name="us_requires">Подключает библиотеки:</string>
+    <string name="us_trust">Скрипт сможет читать и менять эти сайты. Ставьте только скрипты, которым доверяете.</string>
+    <string name="us_install">Установить</string>
+    <string name="us_update">Обновить</string>
+    <string name="us_code">Код</string>
+    <string name="us_done">«%s» установлен</string>
+    <string name="us_require_failed">Не удалось загрузить библиотеки скрипта — он не установлен</string>
+    <string name="us_updated_n">Обновлено скриптов: %d</string>
+    <string name="set_script_update">Автообновление скриптов</string>
+    <string name="h_script_update">Раз в день проверять новые версии установленных скриптов (Greasy Fork и др.)</string>
+</resources>

@@ -156,6 +156,8 @@ open class BrowserClient(
         // v1.9.22: a hidden popup is judged first (an ad is closed unseen)
         if (activity.popupGuard.onPageStarted(view, url)) return
         activity.markDocumentLoad(view, true)
+        // v1.9.27: a new document — the old page's script menu commands are gone
+        activity.tabs.tabs.firstOrNull { it.webView === view }?.scriptCommands?.clear()
         if (activity.isCurrentView(view)) activity.onPageStarted(url)
         else activity.onBackgroundPageStarted(view, url)
         // v1.9.27 (user: «у сайта мэрии в адресной строке и в истории логотип

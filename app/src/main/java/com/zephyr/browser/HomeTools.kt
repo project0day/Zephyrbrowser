@@ -42,6 +42,7 @@ object HomeTools {
         Tool("newtab", R.drawable.im_newtab, R.string.menu_new_tab, 0),
         Tool("private", R.drawable.im_private, R.string.menu_new_private, 0),
         Tool("history", R.drawable.im_history, R.string.menu_history, 0),
+        Tool("recent", R.drawable.im_recent, R.string.menu_recent_closed, 0),   // v1.9.27
         Tool("bookmarks", R.drawable.im_bookmarks, R.string.menu_bookmarks, 0),
         Tool("downloads", R.drawable.im_downloads, R.string.menu_downloads, 0),
         Tool("files", R.drawable.im_files, R.string.files_title, 0),
@@ -97,6 +98,7 @@ object HomeTools {
             "newtab" -> activity.tabs.newTab(Urls.DEFAULT_HOME, false)
             "private" -> activity.tabs.newTab(Urls.DEFAULT_HOME, true)
             "closeall" -> MenuSheets.confirmCloseAll(activity)
+            "recent" -> activity.showRecentlyClosed()
             "burn" -> activity.burnEverything()
             "qr" -> {
                 activity.startActivity(Intent(activity, com.zephyr.browser.ui.QrScanActivity::class.java))

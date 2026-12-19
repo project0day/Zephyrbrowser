@@ -1194,23 +1194,51 @@ object Scripts {
             // player waited on them before starting the video. As uBlock Origin does
             // on YouTube, the ads are only cut out of the answers that carry them.
             // ===== B. the pruner: deletes ad scheduling from player responses =====
-            var AD_KEYS=['adPlacements','adSlots','playerAds','adSlotsHeader','adBreakHeartbeatParams'];
-            // the player response sits at the top (/player), or a few levels in
-            // (get_watch: list items, *playerResponse / *player* keys) — only those
-            // paths are walked, three levels deep at most
-            function stripShallow(o,d){
+            // v1.9.27 (user found it by intercepting YouTube's requests: «видео
+            // включается сразу» with this filter, ours left the player waiting
+            // 6-20 s): the ad scheduling is not only in the five top keys of the
+            // player response — the instream ad config, the ad signals and ad
+            // renderers inside lists made the player wait for an ad that never
+            // came. The whole answer is walked (only the /player and /get_watch
+            // answers, see isYtApi), list items that ARE ads are removed, and a
+            // player response nested as a JSON string is cleaned too. The streams
+            // (streamingData, adaptiveFormats) are never touched.
+            var AD_KEYS={adPlacements:1,adSlots:1,playerAds:1,adSlotsHeader:1,adBreakHeartbeatParams:1,
+              ad_placements:1,ad_slots:1,player_ads:1,instreamAdPlayerConfig:1,instream_ad_player_config:1,
+              adSignalsInfo:1,adPlacementRenderer:1,adSlotRenderer:1,playerLegacyDesktopWatchAdsRenderer:1};
+            var AD_ITEMS=['adPlacementRenderer','adSlotRenderer','instreamVideoAdRenderer'];
+            function strip(o,d){
               d=d||0;
-              if(!o||typeof o!=='object'||d>3) return;
-              if(Array.isArray(o)){ for(var i=0;i<o.length;i++) stripShallow(o[i],d+1); return; }
-              for(var j=0;j<AD_KEYS.length;j++){ if(AD_KEYS[j] in o){ try{ delete o[AD_KEYS[j]]; }catch(e2){} } }
-              for(var k in o){
-                if(/player/i.test(k)||/^(response|entries)$/.test(k)){ try{ stripShallow(o[k],d+1); }catch(e3){} }
+              if(!o||typeof o!=='object'||d>40) return;
+              if(Array.isArray(o)){
+                for(var i=o.length-1;i>=0;i--){
+                  var it=o[i];
+                  if(it&&typeof it==='object'){
+                    var ad=false;
+                    for(var a=0;a<AD_ITEMS.length;a++){ if(it[AD_ITEMS[a]]){ ad=true; break; } }
+                    if(ad){ try{ o.splice(i,1); }catch(e1){} continue; }
+                  }
+                  strip(it,d+1);
+                }
+                return;
+              }
+              var ks=Object.keys(o);
+              for(var k=0;k<ks.length;k++){
+                var key=ks[k], v=o[key];
+                if(AD_KEYS[key]){ try{ delete o[key]; }catch(e2){} }
+                else if(typeof v==='string'&&(key==='playerResponse'||key==='raw_player_response')){
+                  try{ var po=JSON.parse(v); strip(po,d+1); o[key]=JSON.stringify(po); }catch(e3){}
+                }
+                else if(v&&typeof v==='object'){ strip(v,d+1); }
               }
             }
-            function strip(o){ stripShallow(o,0); }
+            var AD_MARKS=['adPlacements','adSlots','playerAds','adBreakHeartbeatParams','ad_placements','ad_slots',
+              'player_ads','instreamAdPlayerConfig','instream_ad_player_config','adSignalsInfo',
+              'adPlacementRenderer','adSlotRenderer','instreamVideoAdRenderer','playerLegacyDesktopWatchAdsRenderer'];
             function hasAdText(t){
-              return typeof t==='string'&&(t.indexOf('adPlacements')>=0||
-                t.indexOf('adSlots')>=0||t.indexOf('playerAds')>=0);
+              if(typeof t!=='string') return false;
+              for(var i=0;i<AD_MARKS.length;i++){ if(t.indexOf(AD_MARKS[i])>=0) return true; }
+              return false;
             }
             function pruneText(t){
               try{
@@ -1232,15 +1260,19 @@ object Scripts {
               }catch(e){ return false; }
             }
             // ===== C. ytInitialPlayerResponse trap (inlined in the watch-page HTML) =====
-            try{
-              if(window.ytInitialPlayerResponse) pruneObj(window.ytInitialPlayerResponse);
-              var __ytipr=window.ytInitialPlayerResponse;
-              Object.defineProperty(window,'ytInitialPlayerResponse',{
-                configurable:true,
-                get:function(){ return __ytipr; },
-                set:function(v){ pruneObj(v); __ytipr=v; }
-              });
-            }catch(e){}
+            // v1.9.27: ytInitialData (the watch page's own first answer) carries ad
+            // slots as well — trapped the same way
+            ['ytInitialPlayerResponse','ytInitialData'].forEach(function(name){
+              try{
+                var cur=window[name];
+                if(cur) pruneObj(cur);
+                Object.defineProperty(window,name,{
+                  configurable:true,
+                  get:function(){ return cur; },
+                  set:function(v){ pruneObj(v); cur=v; }
+                });
+              }catch(e){}
+            });
             // ===== D. fetch hook: PRUNE player API responses =====
             var origFetch=window.fetch&&window.fetch.bind(window);
             if(origFetch){

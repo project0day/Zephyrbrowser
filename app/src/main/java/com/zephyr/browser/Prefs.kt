@@ -86,6 +86,9 @@ object Prefs {
         val suggestZero = booleanPreferencesKey("suggest_zero")      // v1.9.27
         val suggestInline = booleanPreferencesKey("suggest_inline")  // v1.9.27
         val suggestTabs = booleanPreferencesKey("suggest_tabs")      // v1.9.27
+        val closedTabUndo = booleanPreferencesKey("closed_tab_undo") // v1.9.27
+        val scriptAutoUpdate = booleanPreferencesKey("script_auto_update")   // v1.9.27
+        val scriptUpdateAt = longPreferencesKey("script_update_at")          // v1.9.27
         // v1.5.1: YouTube ad-block (JS skip/hide), bookmarks view mode (0 list 1 grid),
         // main-menu horizontal tile + vertical row ordering (comma-separated action ids)
         val youtubeAdBlock = booleanPreferencesKey("youtube_ad_block")
@@ -354,6 +357,9 @@ object Prefs {
     var suggestInline: Boolean = true; private set
     /** v1.9.27: «switch to tab» rows for open tabs that match */
     var suggestTabs: Boolean = true; private set
+    var closedTabUndo: Boolean = true; private set     // v1.9.27: «Вкладка закрыта · Вернуть» bar
+    var scriptAutoUpdate: Boolean = true; private set  // v1.9.27: userscripts update once a day
+    var scriptUpdateAt: Long = 0L; private set
     // v1.5.1
     var youtubeAdBlock: Boolean = true; private set
     var sbSponsor: Boolean = true; private set
@@ -602,6 +608,9 @@ object Prefs {
             suggestZero = p[K.suggestZero] ?: true
             suggestInline = p[K.suggestInline] ?: true
             suggestTabs = p[K.suggestTabs] ?: true
+            closedTabUndo = p[K.closedTabUndo] ?: true
+            scriptAutoUpdate = p[K.scriptAutoUpdate] ?: true
+            scriptUpdateAt = p[K.scriptUpdateAt] ?: 0L
             youtubeAdBlock = p[K.youtubeAdBlock] ?: true
             sbSponsor = p[K.sbSponsor] ?: true
             sbSelfpromo = p[K.sbSelfpromo] ?: true
@@ -940,6 +949,9 @@ object Prefs {
     fun setSuggestZero(on: Boolean) { suggestZero = on; mutate(K.suggestZero, on) }
     fun setSuggestInline(on: Boolean) { suggestInline = on; mutate(K.suggestInline, on) }
     fun setSuggestTabs(on: Boolean) { suggestTabs = on; mutate(K.suggestTabs, on) }
+    fun setClosedTabUndo(on: Boolean) { closedTabUndo = on; mutate(K.closedTabUndo, on) }
+    fun setScriptAutoUpdate(on: Boolean) { scriptAutoUpdate = on; mutate(K.scriptAutoUpdate, on) }
+    fun setScriptUpdateAt(t: Long) { scriptUpdateAt = t; mutate(K.scriptUpdateAt, t) }
     fun setFirstRunDone() { firstRunDone = true; mutate(K.firstRunDone, true) }
     fun setSaveTabs(json: String) { saveTabs = json; mutate(K.saveTabs, json) }
     fun setHomeToggles(quick: Boolean, recents: Boolean, bookmarks: Boolean) {

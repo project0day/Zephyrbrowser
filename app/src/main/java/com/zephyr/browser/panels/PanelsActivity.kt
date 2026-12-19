@@ -82,6 +82,7 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
 
         val fragment: Fragment = when (panel) {
             "history" -> HistoryPanelFragment().also { title.setText(R.string.panel_history) }
+            "recent" -> RecentlyClosedPanelFragment().also { title.setText(R.string.menu_recent_closed) }   // v1.9.27
             "downloads" -> DownloadsPanelFragment().also { title.setText(R.string.panel_downloads) }
             "passwords" -> PasswordsPanelFragment().also { title.setText(R.string.panel_passwords) }
             "scripts" -> ScriptsPanelFragment().also { title.setText(R.string.panel_scripts) }

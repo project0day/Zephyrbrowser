@@ -151,9 +151,16 @@ object AiTools {
             ))
             arr.put(fn(
                 "add_userscript",
-                "Creates a PERMANENT user script: it runs automatically every time a matching " +
-                    "site is opened. The user confirms it by hand. Write plain JavaScript, " +
-                    "with no wrapper.",
+                "Creates a PERMANENT user script (a small browser extension): it runs automatically " +
+                    "every time a matching site is opened. The user confirms it by hand. Write plain " +
+                    "JavaScript, with no wrapper. It may start with a Tampermonkey header " +
+                    "(// ==UserScript== … // ==/UserScript==) with @match / @run-at / @connect. " +
+                    "Available, as in Tampermonkey: GM_getValue / GM_setValue / GM_deleteValue / " +
+                    "GM_listValues (the script's own storage, the same on every site), " +
+                    "GM_xmlhttpRequest (made by the browser, no CORS, only to the hosts listed " +
+                    "with @connect — or the page's own host), GM_registerMenuCommand(caption, fn) " +
+                    "(a button in the browser menu), GM_notification({title, text}), " +
+                    "GM_setClipboard(text), GM_openInTab(url, background), GM_addStyle(css).",
                 JSONObject()
                     .put("name", str("Script name"))
                     .put("code", str("JavaScript code"))
@@ -1223,6 +1230,7 @@ object AiTools {
             )
             if (choice != AiWriteReview.Choice.APPLY) return@runBlocking "The user refused."
             dao.delete(s)
+            com.zephyr.browser.userscripts.GmStore.clear(a.applicationContext, s.id)   // v1.9.27
             com.zephyr.browser.userscripts.ScriptInjector.refresh()
             "Script \"" + s.name + "\" deleted."
         } catch (t: Throwable) { "Did not work: " + t.localizedMessage }

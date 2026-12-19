@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="us_no_private">Aus privaten Tabs werden keine Skripte installiert</string>
+    <string name="us_version">Version %s</string>
+    <string name="us_installed">(installiert: %s)</string>
+    <string name="us_runs_on">Läuft auf:</string>
+    <string name="us_connects">Darf verbinden mit:</string>
+    <string name="us_any_site">jeder Website</string>
+    <string name="us_requires">Lädt Bibliotheken:</string>
+    <string name="us_trust">Das Skript kann diese Websites lesen und ändern. Installiere nur Skripte, denen du vertraust.</string>
+    <string name="us_install">Installieren</string>
+    <string name="us_update">Aktualisieren</string>
+    <string name="us_code">Code</string>
+    <string name="us_done">„%s“ installiert</string>
+    <string name="us_require_failed">Die Bibliotheken des Skripts konnten nicht geladen werden – es wurde nicht installiert</string>
+    <string name="us_updated_n">Skripte aktualisiert: %d</string>
+    <string name="set_script_update">Skripte automatisch aktualisieren</string>
+    <string name="h_script_update">Einmal täglich installierte Benutzerskripte (Greasy Fork u. a.) auf neue Versionen prüfen</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_recent_closed">Недавно закрытые</string>
+    <string name="rc_tab_closed">Вкладка закрыта</string>
+    <string name="rc_undo">Вернуть</string>
+    <string name="rc_empty">Здесь появятся закрытые вкладки</string>
+    <string name="rc_clear">Очистить</string>
+    <string name="set_closed_undo">«Вернуть» после закрытия вкладки</string>
+    <string name="h_closed_undo">Несколько секунд после закрытия вкладку можно вернуть одним нажатием</string>
+</resources>

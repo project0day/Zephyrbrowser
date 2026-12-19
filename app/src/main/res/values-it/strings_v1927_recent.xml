@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_recent_closed">Chiuse di recente</string>
+    <string name="rc_tab_closed">Scheda chiusa</string>
+    <string name="rc_undo">Annulla</string>
+    <string name="rc_empty">Qui compariranno le schede chiuse</string>
+    <string name="rc_clear">Cancella</string>
+    <string name="set_closed_undo">Annulla dopo la chiusura di una scheda</string>
+    <string name="h_closed_undo">Per qualche secondo dopo la chiusura, un tocco riapre la scheda</string>
+</resources>

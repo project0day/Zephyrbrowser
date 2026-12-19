@@ -370,6 +370,7 @@ class ScriptsPanelFragment : Fragment() {
                 val appCtx = ctx.applicationContext
                 io.launch {
                     try { AppDb.get(appCtx).scriptDao().delete(s) } catch (_: Exception) {}
+                    com.zephyr.browser.userscripts.GmStore.clear(appCtx, s.id)   // v1.9.27: its data goes too
                     ScriptInjector.refresh()
                     withContext(Dispatchers.Main) { reload() }
                 }
@@ -474,8 +475,10 @@ class ScriptsPanelFragment : Fragment() {
         io.launch {
             try {
                 val db = AppDb.get(ctx.applicationContext)
-                if (existing != null) db.scriptDao().delete(existing)
+                // v1.9.27: an edit keeps the script's id (REPLACE on the same row) — its
+                // GM storage (GmStore) is keyed by that id and used to be lost on every edit
                 db.scriptDao().insert(ScriptEntity(
+                    id = existing?.id ?: 0L,
                     name = n, code = code, domains = d,
                     enabled = existing?.enabled ?: true,   // edits keep the toggle state
                     position = position))

@@ -196,8 +196,10 @@ object BurnOptions {
         val app = activity.applicationContext
 
         if ("tabs" in on) try {
-            for (t in activity.tabs.tabs.toList()) activity.tabs.closeTab(t, selectReplacement = false)
+            // v1.9.27: burnt tabs are not «recently closed» — nothing to bring back
+            for (t in activity.tabs.tabs.toList()) activity.tabs.closeTab(t, selectReplacement = false, remember = false)
         } catch (_: Throwable) {}
+        if ("tabs" in on || "history" in on) RecentlyClosed.clear(activity)
 
         if ("cookies" in on) try {
             CookieManager.getInstance().removeAllCookies(null)

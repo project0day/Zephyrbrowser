@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_recent_closed">Cerradas recientemente</string>
+    <string name="rc_tab_closed">Pestaña cerrada</string>
+    <string name="rc_undo">Deshacer</string>
+    <string name="rc_empty">Aquí aparecerán las pestañas que cierres</string>
+    <string name="rc_clear">Borrar</string>
+    <string name="set_closed_undo">Deshacer al cerrar una pestaña</string>
+    <string name="h_closed_undo">Unos segundos después de cerrarla, un toque recupera la pestaña</string>
+</resources>

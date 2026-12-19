@@ -96,6 +96,7 @@ object MenuSheets {
         "privacy" to Triple(R.drawable.im_privacy, R.string.menu_privacy) { openSettingsScreenId("privacy") },
         "site" to Triple(R.drawable.im_site, R.string.menu_site_settings) { openSettingsScreenId("site") },
         "history" to Triple(R.drawable.im_history, R.string.menu_history) { activity.openPanel("history") },
+        "recent" to Triple(R.drawable.im_recent, R.string.menu_recent_closed) { activity.showRecentlyClosed() },   // v1.9.27
         "downloads" to Triple(R.drawable.im_downloads, R.string.menu_downloads) { activity.openPanel("downloads") },
         "bookmarks" to Triple(R.drawable.im_bookmarks, R.string.menu_bookmarks) { activity.openPanel("bookmarks") },
         "ai" to Triple(R.drawable.im_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) },
@@ -404,6 +405,7 @@ object MenuSheets {
             "privacy" to { menuRow(activity, dismiss, R.drawable.im_privacy, R.string.menu_privacy) { openSettingsScreenId("privacy") } },
             "site" to { menuRow(activity, dismiss, R.drawable.im_site, R.string.menu_site_settings) { openSettingsScreenId("site") } },
             "history" to { menuRow(activity, dismiss, R.drawable.im_history, R.string.menu_history) { activity.openPanel("history") } },
+            "recent" to { menuRow(activity, dismiss, R.drawable.im_recent, R.string.menu_recent_closed) { activity.showRecentlyClosed() } },
             "downloads" to { menuRow(activity, dismiss, R.drawable.im_downloads, R.string.menu_downloads) { activity.openPanel("downloads") } },
             "bookmarks" to { menuRow(activity, dismiss, R.drawable.im_bookmarks, R.string.menu_bookmarks) { activity.openPanel("bookmarks") } },
             "ai" to { menuRow(activity, dismiss, R.drawable.im_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) } },
@@ -454,9 +456,24 @@ object MenuSheets {
             }
             Prefs.dismissHint("menu_v1738_burn")
         }
+        // v1.9.27: one-time — «Недавно закрытые» right after History for existing installs
+        if (!Prefs.isHintDismissed("menu_v1927_recent")) {
+            if (!rowOrder.contains("recent")) {
+                val order = rowOrder.toMutableList()
+                if (order.contains("history")) order.add(order.indexOf("history") + 1, "recent")
+                else order.add("recent")
+                Prefs.setMenuRowsOrder(order.joinToString(","))
+                rowOrder = order
+            }
+            Prefs.dismissHint("menu_v1927_recent")
+        }
         // v1.7.29: the saved order is already grouped by meaning (see the
         // default in Prefs.menuRowsOrder); v1.7.30 dropped the printed group
         // captions — the user found them clunky («убери! это топорно»).
+        // v1.9.27: the menu commands of the userscripts on this page (GM_registerMenuCommand)
+        activity.tabs.current?.scriptCommands?.toList()?.forEach { c ->
+            col.addView(textRow(activity, R.drawable.im_scripts, c.caption) { dismiss(); activity.runScriptCommand(c) })
+        }
         for (id in rowOrder) {
             allRowSpecs[id]?.let { col.addView(it()) }
         }
@@ -538,8 +555,9 @@ object MenuSheets {
             .setMessage(activity.getString(R.string.ts_close_all_confirm, count))
             .setPositiveButton(R.string.delete) { _, _ ->
                 val closing = if (inc) activity.tabs.privateTabs() else activity.tabs.regularTabs()
-                for (t in closing.toList()) activity.tabs.closeTab(t, selectReplacement = false)
+                val kept = closing.toList().mapNotNull { activity.tabs.closeTab(it, selectReplacement = false) }
                 if (activity.tabs.current == null) activity.tabs.newTab(Urls.DEFAULT_HOME, com.zephyr.browser.Prefs.alwaysIncognito)
+                activity.offerReopen(kept, activity.getString(R.string.ts_closed_n, closing.size))   // v1.9.27
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

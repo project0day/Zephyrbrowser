@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_recent_closed">Recently closed</string>
+    <string name="rc_tab_closed">Tab closed</string>
+    <string name="rc_undo">Undo</string>
+    <string name="rc_empty">Tabs you close will appear here</string>
+    <string name="rc_clear">Clear</string>
+    <string name="set_closed_undo">Undo after closing a tab</string>
+    <string name="h_closed_undo">For a few seconds after closing, one tap brings the tab back</string>
+</resources>

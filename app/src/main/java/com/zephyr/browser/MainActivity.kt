@@ -283,6 +283,7 @@ class MainActivity : AppCompatActivity() {
         if (!replayed) handleWidgetIntent(intent)
         maybeFirstRun()
         main.postDelayed(sleepTick, SLEEP_CHECK_MS)   // v1.9.22: idle tabs sleep
+        main.postDelayed({ if (!isFinishing) maybeUpdateUserscripts() }, 15_000)   // v1.9.27: after the start settled
         if (!Prefs.firstRunDone) Prefs.setFirstRunDone()
     }
 
@@ -577,6 +578,8 @@ class MainActivity : AppCompatActivity() {
         // shell — the panel left a fresh PendingOpen record; open it now.
         // (The normal onNewIntent path already cleared the record — no double open.)
         consumePendingOpen()
+        // v1.9.27: a tab the «Недавно закрытые» panel asked back
+        RecentlyClosed.pendingReopen?.let { RecentlyClosed.pendingReopen = null; reopenClosedTab(it) }
         // v1.7.12: Files launch probe — Settings/Menu write files_launch_probe.txt
         // right before starting FilesActivity; the activity deletes it in its first
         // line. If the file is still here (and fresh), the launch DIED before any
@@ -1198,9 +1201,22 @@ class MainActivity : AppCompatActivity() {
      *  omnibox, the error page or the current tab's state. */
     fun isCurrentView(view: WebView): Boolean = tabs.current?.webView === view
 
-    /** Page start of a WebView that is not on screen: only its own tab learns it. */
+    /**
+     * v1.9.27 (user: «на утубе жму домой, домашняя открывается, но адрес утуба всё
+     * ещё висел в адресной»): the page the home screen covers keeps running, and
+     * YouTube's autoplay / SPA routes change its address by themselves. Such a page
+     * must not take the tab back from the home screen: while home covers it, it is
+     * only the page under home ([TabManager.Tab.pageUnderHome] reads the WebView).
+     * Leaving home is always an explicit step (returnToPageUnderHome, navigate —
+     * the page home waits for is [homeHeldFor] and drives the tab as usual).
+     */
+    private fun homeCovers(tab: TabManager.Tab): Boolean =
+        tab.isHome && homeHeldFor !== tab && homeView.visibility == View.VISIBLE
+
+    /** Page start of a WebView that is not on screen: only its own tab learns it
+     *  (a home tab stays home — its WebView is the page under home). */
     fun onBackgroundPageStarted(view: WebView, url: String) {
-        tabs.tabs.firstOrNull { it.webView === view }?.pageUrlSnapshot = url
+        tabs.tabs.firstOrNull { it.webView === view }?.takeIf { !it.isHome }?.pageUrlSnapshot = url
     }
 
     private fun onTabSwitched(tab: TabManager.Tab?) {
@@ -1249,6 +1265,12 @@ class MainActivity : AppCompatActivity() {
             wv.webViewClient = browserClient
             wv.webChromeClient = chromeClient
             wv.addJavascriptInterface(ZephyrBridge(tab), "Zephyr")
+            // v1.9.27: what userscripts ask of the browser (storage, requests, menu…)
+            if (!tab.incognito) {
+                val gm = com.zephyr.browser.userscripts.GmBridge(this, tab, wv)
+                tab.gmBridge = gm
+                wv.addJavascriptInterface(gm, com.zephyr.browser.userscripts.GmBridge.NAME)
+            }
             wv.setDownloadListener { url, userAgent, contentDisposition, mime, size ->
                 onDownloadRequested(url, userAgent, contentDisposition, mime, size)
             }
@@ -1282,6 +1304,10 @@ class MainActivity : AppCompatActivity() {
 
     fun navigate(url: String) {
         hideUrlBarOverlay()
+        // v1.9.27: a typed / pasted userscript link opens the install window
+        if (tabs.current?.incognito != true && com.zephyr.browser.userscripts.ScriptInstaller.isUserScriptUrl(url)) {
+            offerUserscriptInstall(url); return
+        }
         val tab = tabs.current ?: tabs.newTab(Urls.DEFAULT_HOME, Prefs.alwaysIncognito)
         if (url == Urls.DEFAULT_HOME) {
             tab.pageUrlSnapshot = url
@@ -1361,6 +1387,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun historyBack(): Boolean {
         val tab = tabs.current ?: return false
+        // v1.9.27: the home screen still waits for the page tapped on it — Back
+        // cancels that load and stays home. (The WebView still stands on the page
+        // home covers, so a plain WebView step went one page further back than that.)
+        if (homeHeldFor === tab) { cancelHomeHold(tab); return true }
         // v1.9.23 (user: «из истории открываю ссылку, жму назад — попадаю на
         // главную, а не в историю»): as in Chrome, the panel is the step before
         // the page opened from it. The usual step is taken underneath, and the
@@ -1662,6 +1692,14 @@ class MainActivity : AppCompatActivity() {
 
     fun onPageCommitVisible() = releaseHome()
 
+    /** v1.9.27: the page tapped on home will not show (Back, a download): the tab is
+     *  home again, over the page it covered before. */
+    private fun cancelHomeHold(tab: TabManager.Tab) {
+        val wv = tab.webView
+        goHome(TabManager.HOME_AFTER)   // showHome() ends the hold
+        try { wv?.stopLoading() } catch (_: Exception) {}
+    }
+
     private fun hideHome() {
         homeHeldFor = null
         homeView.visibility = View.GONE
@@ -1812,6 +1850,10 @@ class MainActivity : AppCompatActivity() {
         val url = uri.toString()
         val scheme = uri.scheme?.lowercase() ?: return false
         if (scheme == "http" || scheme == "https") {
+            // v1.9.27: Greasy Fork's «Install» — a userscript, offered for installing
+            if (com.zephyr.browser.userscripts.ScriptInstaller.isUserScriptUrl(url)) {
+                offerUserscriptInstall(url); return true
+            }
             return maybeAppLink(url)
         }
         if (browserClient.isExternalScheme(uri)) {
@@ -1947,7 +1989,8 @@ class MainActivity : AppCompatActivity() {
         // выходит»): the «one autofill prompt per page» key lasts one page load
         autofillPromptKey = null
         val tab = tabs.current ?: return
-        tab.pageUrlSnapshot = url
+        val underHome = homeCovers(tab)
+        if (!underHome) tab.pageUrlSnapshot = url
         // v1.9.23: a new page has no translation — the flag used to outlive the
         // page, and «Перевести» on the next page tried to restore instead
         tab.translated = false
@@ -1955,7 +1998,7 @@ class MainActivity : AppCompatActivity() {
         tab.translationTarget = ""
         tab.translateBarClosed = false
         updateTranslateBar()
-        if (url != Urls.DEFAULT_HOME) {
+        if (url != Urls.DEFAULT_HOME && !underHome) {
             tab.homeLink = TabManager.HOME_NONE   // v1.9.22: a page replaced the home entry
             // v1.7.10 FIX 1c: back/forward from the home screen drives the current
             // WebView DIRECTLY (goBack/goForward — attachPageView never runs on
@@ -1966,9 +2009,11 @@ class MainActivity : AppCompatActivity() {
             }
             if (homeHeldFor !== tab) hideHome()   // v1.9.27: held until the page draws
         }
-        updateOmniboxForTab(tab)
-        updateSecurityIcon()
-        loadFaviconFor(url)
+        if (!underHome) {
+            updateOmniboxForTab(tab)
+            updateSecurityIcon()
+            loadFaviconFor(url)
+        }
         val wv = tab.webView ?: return
         // v1.7.5: per-site appearance + per-site JS/images/popups are re-evaluated
         // on EVERY page start — navigating wikipedia→youtube now swaps the look.
@@ -1999,7 +2044,8 @@ class MainActivity : AppCompatActivity() {
     fun onPageFinished(view: WebView, url: String) {
         releaseHome()   // v1.9.27: a page that never reported a visible commit
         val tab = tabs.current ?: return
-        tab.pageUrlSnapshot = url
+        val underHome = homeCovers(tab)
+        if (!underHome) tab.pageUrlSnapshot = url
         scheduleSessionSave()   // v1.9.22: crash recovery has a fresh session
         if (url != Urls.DEFAULT_HOME && url != "about:blank") {
             recordHistory(url, tab.title.ifEmpty { url })
@@ -2015,9 +2061,11 @@ class MainActivity : AppCompatActivity() {
                 view.postDelayed({ if (kotlin.math.abs(view.scrollY - y) > 40) view.scrollTo(0, y) }, 600)
             }
         }
-        updateOmniboxForTab(tab)
-        updateSecurityIcon()
-        loadFaviconFor(url)
+        if (!underHome) {
+            updateOmniboxForTab(tab)
+            updateSecurityIcon()
+            loadFaviconFor(url)
+        }
         AdBlockManager.flushBlocked()
         // v1.9.24: the page reports its bottom color itself (NavColor.HOOK, at
         // document start); this only covers WebViews without document-start scripts
@@ -2856,6 +2904,7 @@ class MainActivity : AppCompatActivity() {
 
     fun onVisitedHistory(url: String) {
         val tab = tabs.current ?: return
+        if (homeCovers(tab)) return   // the page under home changed its own address
         if (url.isNotEmpty() && url != Urls.DEFAULT_HOME) {
             // v1.9.23: an SPA route change (logout → /login) is a new page for the
             // autofill prompt as well
@@ -3665,7 +3714,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        tabSwitcher.onClose = { tab -> tabs.closeTab(tab) }
+        tabSwitcher.onClose = { tab -> tabs.closeTab(tab)?.let { offerReopen(listOf(it)) } }
         tabSwitcher.onNewTab = { incognito -> tabs.newTab(Urls.DEFAULT_HOME, incognito); closeTabSwitcher() }
         // v1.7.4: header back arrow — a VISIBLE way out of the tabs screen
         tabSwitcher.onBack = { closeTabSwitcher() }
@@ -3711,22 +3760,22 @@ class MainActivity : AppCompatActivity() {
                 .setView(scroll)
                 .setPositiveButton(R.string.delete) { _, _ ->
                     var closed = 0
+                    val kept = ArrayList<RecentlyClosed.Entry>()
                     for ((i, b) in buckets.withIndex()) {
                         if (checked[i]) {
                             closed += b.size
-                            for (t in b) tabs.closeTab(t, selectReplacement = false)
+                            for (t in b) tabs.closeTab(t, selectReplacement = false)?.let { kept += it }
                         }
                     }
                     // empty group REGISTRY entries of fully-closed groups are dropped too
                     for (gName in groups.keys) {
                         if (tabs.tabs.none { t -> t.group == gName }) tabs.groupNames.remove(gName)
                     }
-                    if (closed > 0) {
-                        Toast.makeText(this, getString(R.string.ts_closed_n, closed), Toast.LENGTH_SHORT).show()
-                    }
                     if (tabs.current == null) tabs.newTab(Urls.DEFAULT_HOME, Prefs.alwaysIncognito)
                     tabs.saveSession()
                     closeTabSwitcher()
+                    // v1.9.27: «Вернуть» brings the whole batch back
+                    if (closed > 0) offerReopen(kept, getString(R.string.ts_closed_n, closed))
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
@@ -4818,6 +4867,8 @@ class MainActivity : AppCompatActivity() {
     // ---------------- downloads ----------------
 
     fun onDownloadRequested(url: String, userAgent: String?, contentDisposition: String?, mime: String?, size: Long) {
+        // v1.9.27: a tile on home that turned out to be a file — no page is coming
+        tabs.current?.takeIf { it === homeHeldFor }?.let { cancelHomeHold(it) }
         val fromHeader = Urls.parseContentDisposition(contentDisposition)
         val wv = tabs.current?.webView
         if (fromHeader != null || wv == null) {
@@ -5711,7 +5762,7 @@ class MainActivity : AppCompatActivity() {
                 if (back.isEmpty()) return@setPositiveButton
                 val sel = tabs.restoreSelection(back)
                 tabs.select(sel)
-                if (start != null && start !== sel) tabs.closeTab(start, selectReplacement = false)
+                if (start != null && start !== sel) tabs.closeTab(start, selectReplacement = false, remember = false)
             }
             .setNegativeButton(R.string.crash_restore_no, null)
             .show()
@@ -5731,8 +5782,157 @@ class MainActivity : AppCompatActivity() {
         return wv
     }
 
+    // ---------------- v1.9.27: recently closed tabs ----------------
+
+    /**
+     * The «Вкладка закрыта · Вернуть» bar after the user closed tabs (Prefs.closedTabUndo).
+     * The tabs are in RecentlyClosed either way; the bar is the quick way back.
+     */
+    fun offerReopen(entries: List<RecentlyClosed.Entry>, message: String? = null) {
+        if (entries.isEmpty() || !Prefs.closedTabUndo) return
+        val anchor: View = if (tabSwitcher.visibility == View.VISIBLE) tabSwitcher else webContainer
+        com.google.android.material.snackbar.Snackbar
+            .make(anchor, message ?: getString(R.string.rc_tab_closed), com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+            .setAction(R.string.rc_undo) {
+                // back in their old order; the first one shown unless the switcher is open
+                val inSwitcher = tabSwitcher.visibility == View.VISIBLE
+                val back = entries.sortedBy { it.index }.mapNotNull { e ->
+                    RecentlyClosed.take(this, e.id)?.let { tabs.reopenClosed(it, select = false) }
+                }
+                if (back.isEmpty()) return@setAction
+                // the blank tab put in place of the closed ones has no reason to stay
+                tabs.tabs.filter { it.isHome && it.pageUnderHome == null && it !in back && it.incognito == back[0].incognito }
+                    .takeIf { tabs.tabs.size > it.size }?.forEach { tabs.closeTab(it, selectReplacement = false, remember = false) }
+                if (!inSwitcher || tabs.current == null) tabs.select(back.last())
+                tabs.saveSession()
+            }
+            .show()
+    }
+
+    /** Opens a closed tab again, in front. */
+    fun reopenClosedTab(id: Long) {
+        val e = RecentlyClosed.take(this, id) ?: return
+        closeTabSwitcher()
+        tabs.reopenClosed(e, select = true)
+        tabs.saveSession()
+    }
+
+    /**
+     * v1.9.27: the install window for a userscript link: what the script is, where
+     * it runs, which hosts it may contact (@connect) and which libraries it loads
+     * (@require) — the user decides with that in front of them. A script already
+     * installed (same name + namespace) is updated in place, keeping its data.
+     */
+    fun offerUserscriptInstall(url: String) {
+        if (tabs.current?.incognito == true) {
+            Toast.makeText(this, R.string.us_no_private, Toast.LENGTH_SHORT).show(); return
+        }
+        Toast.makeText(this, R.string.scr_add_url_loading, Toast.LENGTH_SHORT).show()
+        val app = applicationContext
+        ioScope.launch {
+            val code = com.zephyr.browser.userscripts.ScriptInstaller.fetch(url)
+            val meta = code?.let { com.zephyr.browser.userscripts.UserScriptMeta.parse(it) }
+            val same = meta?.let { com.zephyr.browser.userscripts.ScriptInstaller.findSame(app, it) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (isFinishing) return@withContext
+                if (code == null || meta == null || !code.contains("==UserScript==")) {
+                    Toast.makeText(this@MainActivity, R.string.scr_add_url_failed, Toast.LENGTH_SHORT).show()
+                    return@withContext
+                }
+                showUserscriptInstall(code, meta, same)
+            }
+        }
+    }
+
+    private fun showUserscriptInstall(code: String, meta: com.zephyr.browser.userscripts.UserScriptMeta,
+                                      same: com.zephyr.browser.db.ScriptEntity?) {
+        val oldVer = same?.let { com.zephyr.browser.userscripts.UserScriptMeta.parse(it.code).version }
+        val sb = StringBuilder()
+        if (meta.version.isNotBlank()) sb.append(getString(R.string.us_version, meta.version))
+        if (oldVer != null) sb.append("  ").append(getString(R.string.us_installed, oldVer.ifBlank { "?" }))
+        val nl = "\n"
+        val item = "\n• "
+        if (meta.description.isNotBlank()) sb.append(nl + nl).append(meta.description)
+        val where = (meta.matches + meta.includes).ifEmpty { listOf("*") }
+        sb.append(nl + nl).append(getString(R.string.us_runs_on)).append(item).append(where.take(8).joinToString(item))
+        if (where.size > 8) sb.append(nl + "…")
+        if (meta.connects.isNotEmpty()) sb.append(nl + nl).append(getString(R.string.us_connects)).append(item)
+            .append(meta.connects.take(8).joinToString(item) { if (it.trim() == "*") getString(R.string.us_any_site) else it })
+        if (meta.requires.isNotEmpty()) sb.append(nl + nl).append(getString(R.string.us_requires)).append(item)
+            .append(meta.requires.joinToString(item) { it.substringAfter("://").substringBefore('?') })
+        sb.append(nl + nl).append(getString(R.string.us_trust))
+        ZDialogBuilder(this)
+            .setTitle(meta.name.ifBlank { getString(R.string.panel_scripts) })
+            .setMessage(sb.toString())
+            .setPositiveButton(if (same != null) R.string.us_update else R.string.us_install) { _, _ ->
+                val app = applicationContext
+                ioScope.launch {
+                    val failed = com.zephyr.browser.userscripts.ScriptInstaller.prepareRequires(app, meta)
+                    val ok = failed.isEmpty()
+                    if (ok) com.zephyr.browser.userscripts.ScriptInstaller.install(app, code, same)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        Toast.makeText(this@MainActivity,
+                            if (ok) getString(R.string.us_done, meta.name) else getString(R.string.us_require_failed),
+                            Toast.LENGTH_LONG).show()
+                        // the open page gets the script on its next load
+                    }
+                }
+            }
+            .setNeutralButton(R.string.us_code) { _, _ ->
+                ZDialogBuilder(this)
+                    .setTitle(meta.name)
+                    .setView(android.widget.ScrollView(this).apply {
+                        addView(TextView(this@MainActivity).apply {
+                            text = code.take(200_000)
+                            textSize = 11f
+                            typeface = android.graphics.Typeface.MONOSPACE
+                            setTextIsSelectable(true)
+                            setPadding(dp(18), dp(8), dp(18), dp(8))
+                        })
+                    })
+                    .setPositiveButton(R.string.ok, null)
+                    .show()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    /** v1.9.27: once a day, userscripts with an update source get their newer version. */
+    private fun maybeUpdateUserscripts() {
+        if (!Prefs.scriptAutoUpdate) return
+        val now = System.currentTimeMillis()
+        if (now - Prefs.scriptUpdateAt < 24 * 3600_000L) return
+        Prefs.setScriptUpdateAt(now)
+        val app = applicationContext
+        ioScope.launch {
+            val n = try { com.zephyr.browser.userscripts.ScriptInstaller.checkUpdates(app) } catch (_: Throwable) { 0 }
+            if (n > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                Toast.makeText(app, getString(R.string.us_updated_n, n), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** v1.9.27: GM_openInTab — a script opens a page in a new tab. */
+    fun openTabFromScript(url: String, background: Boolean) {
+        val inc = tabs.current?.incognito == true
+        if (background) {
+            tabs.newTab(url, inc, select = false).needsInitialLoad = true
+        } else {
+            tabs.newTab(url, inc)
+            navigate(url)
+        }
+    }
+
+    /** v1.9.27: a userscript's menu command tapped in the browser menu. */
+    fun runScriptCommand(c: com.zephyr.browser.userscripts.GmBridge.Command) {
+        tabs.current?.gmBridge?.fire(c)
+    }
+
+    /** The «Недавно закрытые» panel (laid out like History). */
+    fun showRecentlyClosed() = openPanel("recent")
+
     fun closePopup(webView: WebView) {
-        tabs.tabs.firstOrNull { it.webView === webView }?.let { popupGuard.forget(it); tabs.closeTab(it) }
+        tabs.tabs.firstOrNull { it.webView === webView }?.let { popupGuard.forget(it); tabs.closeTab(it, remember = false) }   // the page closed itself
     }
 
     // v1.7.10 FIX 3c: delayed re-asserts that re-hide the system bars while a

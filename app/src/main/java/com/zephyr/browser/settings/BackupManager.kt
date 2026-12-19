@@ -303,6 +303,8 @@ object BackupManager {
         put("suggestZero", Prefs.suggestZero)
         put("suggestInline", Prefs.suggestInline)
         put("suggestTabs", Prefs.suggestTabs)
+        put("closedTabUndo", Prefs.closedTabUndo)
+        put("scriptAutoUpdate", Prefs.scriptAutoUpdate)
         put("uaMode", Prefs.uaMode)
         put("customUa", Prefs.customUa)
         put("language", Prefs.language)
@@ -493,6 +495,8 @@ object BackupManager {
         try { if (s.has("suggestZero")) Prefs.setSuggestZero(s.getBoolean("suggestZero")) } catch (_: Exception) {}
         try { if (s.has("suggestInline")) Prefs.setSuggestInline(s.getBoolean("suggestInline")) } catch (_: Exception) {}
         try { if (s.has("suggestTabs")) Prefs.setSuggestTabs(s.getBoolean("suggestTabs")) } catch (_: Exception) {}
+        try { if (s.has("closedTabUndo")) Prefs.setClosedTabUndo(s.getBoolean("closedTabUndo")) } catch (_: Exception) {}
+        try { if (s.has("scriptAutoUpdate")) Prefs.setScriptAutoUpdate(s.getBoolean("scriptAutoUpdate")) } catch (_: Exception) {}
         try { if (s.has("uaMode")) Prefs.setUaMode(s.getInt("uaMode")) } catch (_: Exception) {}
         try { if (s.has("customUa")) Prefs.setCustomUa(s.getString("customUa")) } catch (_: Exception) {}
         try { if (s.has("menuTilesOrder")) Prefs.setMenuTilesOrder(s.getString("menuTilesOrder")) } catch (_: Exception) {}

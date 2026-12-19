@@ -31,7 +31,15 @@ data class UserScriptMeta(
     val runAt: String,
     val noframes: Boolean,
     val description: String,
-    val version: String
+    val version: String,
+    /** v1.9.27: hosts GM_xmlhttpRequest may reach (Tampermonkey's @connect) */
+    val connects: List<String> = emptyList(),
+    /** v1.9.27: libraries loaded before the script (https only, see ScriptInstaller) */
+    val requires: List<String> = emptyList(),
+    /** v1.9.27: identity and update source, as Greasy Fork serves them */
+    val namespace: String = "",
+    val updateUrl: String = "",
+    val downloadUrl: String = "",
 ) {
 
     /**
@@ -75,6 +83,11 @@ data class UserScriptMeta(
             val matches = ArrayList<String>()
             val includes = ArrayList<String>()
             val excludes = ArrayList<String>()
+            val connects = ArrayList<String>()
+            val requires = ArrayList<String>()
+            var namespace = ""
+            var updateUrl = ""
+            var downloadUrl = ""
             try {
                 var inside = false
                 for (raw in code.split('\n')) {
@@ -98,6 +111,11 @@ data class UserScriptMeta(
                         "exclude" -> if (value.isNotEmpty()) excludes.add(value)
                         "run-at", "runat" -> runAt = normalizeRunAt(value)
                         "noframes" -> noframes = true
+                        "connect" -> if (value.isNotEmpty()) connects.add(value)
+                        "require" -> if (value.isNotEmpty()) requires.add(value)
+                        "namespace" -> if (namespace.isEmpty()) namespace = value
+                        "updateurl" -> if (updateUrl.isEmpty()) updateUrl = value
+                        "downloadurl" -> if (downloadUrl.isEmpty()) downloadUrl = value
                     }
                 }
             } catch (_: Exception) {
@@ -105,7 +123,9 @@ data class UserScriptMeta(
             }
             return UserScriptMeta(
                 name = name, matches = matches, includes = includes, excludes = excludes,
-                runAt = runAt, noframes = noframes, description = description, version = version
+                runAt = runAt, noframes = noframes, description = description, version = version,
+                connects = connects, requires = requires, namespace = namespace,
+                updateUrl = updateUrl, downloadUrl = downloadUrl
             )
         }
 

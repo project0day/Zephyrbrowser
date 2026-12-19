@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_recent_closed">Fermés récemment</string>
+    <string name="rc_tab_closed">Onglet fermé</string>
+    <string name="rc_undo">Annuler</string>
+    <string name="rc_empty">Les onglets fermés apparaîtront ici</string>
+    <string name="rc_clear">Effacer</string>
+    <string name="set_closed_undo">Annuler après la fermeture d\'un onglet</string>
+    <string name="h_closed_undo">Quelques secondes après la fermeture, un appui rouvre l\'onglet</string>
+</resources>

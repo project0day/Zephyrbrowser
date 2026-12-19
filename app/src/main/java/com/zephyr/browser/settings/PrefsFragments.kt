@@ -111,6 +111,9 @@ class GeneralPrefsFragment : Fragment() {
             getString(R.string.h_instant_back), Prefs.instantBack) { Prefs.setInstantBack(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_tabs, getString(R.string.set_tab_sleep),
             getString(R.string.h_tab_sleep), Prefs.tabSleep) { Prefs.setTabSleep(it) })
+        // v1.9.27: «Вкладка закрыта · Вернуть»
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.im_recent, getString(R.string.set_closed_undo),
+            getString(R.string.h_closed_undo), Prefs.closedTabUndo) { Prefs.setClosedTabUndo(it) })
         // v1.9.23: Back returns to the app a link came from
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_back, getString(R.string.set_back_to_app),
             getString(R.string.set_back_to_app_sum), Prefs.backToApp) { Prefs.setBackToApp(it) })
@@ -176,6 +179,9 @@ class GeneralPrefsFragment : Fragment() {
         // v1.9.23: for diagnosing a page — off unless the user turns it on
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_script, getString(R.string.set_web_debug),
             getString(R.string.set_web_debug_sum), Prefs.webDebug) { Prefs.setWebDebug(it) })
+        // v1.9.27: userscripts from Greasy Fork etc. keep themselves current (ScriptInstaller)
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_script, getString(R.string.set_script_update),
+            getString(R.string.h_script_update), Prefs.scriptAutoUpdate) { Prefs.setScriptAutoUpdate(it) })
 
         // ---- user agent mode ----
         fun uaValue(): String = when (Prefs.uaMode) {
@@ -2255,6 +2261,7 @@ class ClearDataPrefsFragment : Fragment() {
                         "history" -> if (ranges[selectedRange].millis > 0) {
                             AppDb.get(appCtx).historyDao().deleteSince(since)
                         } else AppDb.get(appCtx).historyDao().clear()
+                            .also { com.zephyr.browser.RecentlyClosed.clear(appCtx) }   // v1.9.27: closed tabs are history
                         "cookies" -> {
                             android.webkit.CookieManager.getInstance().removeAllCookies(null)
                             android.webkit.CookieManager.getInstance().flush()
@@ -2275,7 +2282,10 @@ class ClearDataPrefsFragment : Fragment() {
                         "quick" -> AppDb.get(appCtx).quickSiteDao().clear()
                         // ScriptDao has no bulk clear — delete row by row
                         // (download FILES are never touched, only the journal).
-                        "scripts" -> for (s in AppDb.get(appCtx).scriptDao().all().first()) AppDb.get(appCtx).scriptDao().delete(s)
+                        "scripts" -> for (s in AppDb.get(appCtx).scriptDao().all().first()) {
+                            AppDb.get(appCtx).scriptDao().delete(s)
+                            com.zephyr.browser.userscripts.GmStore.clear(appCtx, s.id)   // v1.9.27
+                        }
                         "downloads" -> if (ranges[selectedRange].millis > 0) {
                             AppDb.get(appCtx).downloadDao().deleteSince(since)
                         } else for (d in AppDb.get(appCtx).downloadDao().all().first()) AppDb.get(appCtx).downloadDao().delete(d)
@@ -2398,6 +2408,7 @@ class MenuPrefsFragment : Fragment() {
             "privacy" to (R.drawable.ic_shield to R.string.menu_privacy),
             "site" to (R.drawable.ic_website to R.string.menu_site_settings),
             "history" to (R.drawable.ic_history to R.string.menu_history),
+            "recent" to (R.drawable.im_recent to R.string.menu_recent_closed),   // v1.9.27
             "downloads" to (R.drawable.ic_download to R.string.menu_downloads),
             "bookmarks" to (R.drawable.ic_bookmark to R.string.menu_bookmarks),
             "ai" to (R.drawable.ic_ai to R.string.ai_chat),

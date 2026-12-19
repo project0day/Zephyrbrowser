@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="us_no_private">Los scripts no se instalan desde pestañas privadas</string>
+    <string name="us_version">Versión %s</string>
+    <string name="us_installed">(instalada: %s)</string>
+    <string name="us_runs_on">Funciona en:</string>
+    <string name="us_connects">Puede conectarse a:</string>
+    <string name="us_any_site">cualquier sitio</string>
+    <string name="us_requires">Carga bibliotecas:</string>
+    <string name="us_trust">El script podrá leer y cambiar estos sitios. Instala solo scripts de confianza.</string>
+    <string name="us_install">Instalar</string>
+    <string name="us_update">Actualizar</string>
+    <string name="us_code">Código</string>
+    <string name="us_done">«%s» instalado</string>
+    <string name="us_require_failed">No se pudieron cargar las bibliotecas del script; no se instaló</string>
+    <string name="us_updated_n">Scripts actualizados: %d</string>
+    <string name="set_script_update">Actualizar scripts automáticamente</string>
+    <string name="h_script_update">Una vez al día, buscar nuevas versiones de los scripts instalados (Greasy Fork y otros)</string>
+</resources>

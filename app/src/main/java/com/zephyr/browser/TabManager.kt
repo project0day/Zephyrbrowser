@@ -103,6 +103,10 @@ class TabManager(private val context: Context) {
         /** v1.9.23: the tab was opened by a link from another app (Prefs.backToApp):
          *  Back from its first page closes it and returns to that app, as in Chrome. */
         var fromApp: Boolean = false
+        /** v1.9.27: GM_registerMenuCommand buttons of the scripts on the open page */
+        val scriptCommands = ArrayList<com.zephyr.browser.userscripts.GmBridge.Command>()
+        /** v1.9.27: this tab's userscript bridge (null in private tabs) */
+        var gmBridge: com.zephyr.browser.userscripts.GmBridge? = null
         /** v1.9.23: the panel this tab's page was opened from, and the WebView
          *  history index of that page — Back from it shows the panel again. */
         var returnPanel: String? = null
@@ -181,9 +185,13 @@ class TabManager(private val context: Context) {
         listener?.invoke(tab)
     }
 
-    fun closeTab(tab: Tab, selectReplacement: Boolean = true) {
+    /** [remember]: v1.9.27 — the tab goes to RecentlyClosed (false for tabs the
+     *  user never chose to open: an ad popup, the blank start tab). Returns its
+     *  entry there, or null. */
+    fun closeTab(tab: Tab, selectReplacement: Boolean = true, remember: Boolean = true): RecentlyClosed.Entry? {
         MediaControls.clear(tab.id)   // v1.9.20: its media card goes with it
         val idx = tabs.indexOf(tab)
+        val closed = if (!remember) null else RecentlyClosed.record(context, tab, idx, historyOf(tab))
         captureThumbnail(tab)
         deleteThumbnail(tab)   // v1.4.2 FIX 4: no orphaned preview files
         destroy(tab)
@@ -215,6 +223,28 @@ class TabManager(private val context: Context) {
         }
         // v1.9.27: the private session ends with its last tab
         if (tab.incognito && tabs.none { it.incognito }) PrivateProfile.clear()
+        return closed
+    }
+
+    /** v1.9.27: the tab's Back / Forward history, live or as it went to sleep. */
+    private fun historyOf(tab: Tab): Bundle? {
+        val wv = tab.webView ?: return tab.savedState
+        return try { Bundle().also { wv.saveState(it) }.takeIf { !it.isEmpty } } catch (_: Exception) { null }
+    }
+
+    /** v1.9.27: brings a closed tab back where it stood, with its history when this
+     *  process still has it (a reopened tab is restored as a slept one is). */
+    fun reopenClosed(e: RecentlyClosed.Entry, select: Boolean = true): Tab {
+        val tab = Tab(++seq, e.url, false)
+        tab.title = e.title
+        tab.group = e.group
+        tab.desktop = e.desktop
+        tab.savedState = e.state
+        tab.needsInitialLoad = true
+        tabs.add(if (e.index in 0..tabs.size) e.index else tabs.size, tab)
+        if (select) { current = tab; tab.lastUsed = System.currentTimeMillis(); listener?.invoke(tab) }
+        else listChanged?.invoke()
+        return tab
     }
 
     fun regularTabs(): List<Tab> = tabs.filter { !it.incognito }
@@ -355,6 +385,10 @@ class TabManager(private val context: Context) {
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, BackgroundPlay.HOOK, setOf("*"))
                 // v1.9.27: files a page builds in JS stay readable for the download (Scripts.BLOB_KEEP)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, Scripts.BLOB_KEEP, setOf("*"))
+                // v1.9.27: the userscript bridge pinned before any page script (GmBridge.BOOT);
+                // private tabs run no userscripts and get no bridge
+                if (!tab.incognito) androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv,
+                    com.zephyr.browser.userscripts.GmBridge.BOOT, setOf("*"))
                 // v1.9.26: the YouTube ad blocker before the player's first line (JsBridge.YT_ADBLOCK)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, Scripts.YT_ADBLOCK,
                     setOf("https://youtube.com", "https://*.youtube.com"))

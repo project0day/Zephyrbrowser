@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="us_no_private">Scripts are not installed from private tabs</string>
+    <string name="us_version">Version %s</string>
+    <string name="us_installed">(installed: %s)</string>
+    <string name="us_runs_on">Runs on:</string>
+    <string name="us_connects">May connect to:</string>
+    <string name="us_any_site">any site</string>
+    <string name="us_requires">Loads libraries:</string>
+    <string name="us_trust">The script will be able to read and change these sites. Install only scripts you trust.</string>
+    <string name="us_install">Install</string>
+    <string name="us_update">Update</string>
+    <string name="us_code">Code</string>
+    <string name="us_done">«%s» installed</string>
+    <string name="us_require_failed">The script\'s libraries could not be loaded — it was not installed</string>
+    <string name="us_updated_n">Scripts updated: %d</string>
+    <string name="set_script_update">Update scripts automatically</string>
+    <string name="h_script_update">Once a day, check installed userscripts (Greasy Fork and others) for new versions</string>
+</resources>
