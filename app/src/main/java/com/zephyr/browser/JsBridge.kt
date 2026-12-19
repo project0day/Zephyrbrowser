@@ -1259,6 +1259,33 @@ object Scripts {
                 return u.indexOf('/youtubei/v1/player')>=0||u.indexOf('/youtubei/v1/get_watch')>=0;
               }catch(e){ return false; }
             }
+            // ===== H. as AdGuard Base does it (its m.youtube.com / youtube.com rules,
+            // user: «Soul browser, тоже WebView, утуб грузится сразу без рекламы»).
+            // The page's ad status reads «blocked by nothing» (set-constant), and on
+            // the phone site the player request tells YouTube the user acted just
+            // now (lactMilliseconds) — the same JSON.stringify rule AdGuard ships
+            // for m.youtube.com. Only requests without an ad playback context.
+            try{ Object.defineProperty(window,'google_ad_status',{configurable:false,get:function(){ return 1; },set:function(){}}); }catch(eG){}
+            if(location.hostname==='m.youtube.com'){
+              try{
+                var origStringify=JSON.stringify;
+                var lact=function(pc,now){
+                  if(pc&&pc.adPlaybackContext===undefined&&pc.contentPlaybackContext) pc.contentPlaybackContext.lactMilliseconds=now;
+                };
+                JSON.stringify=function(v){
+                  try{
+                    var h=location.href;
+                    if(v&&typeof v==='object'&&v.context&&v.context.client&&
+                       h.indexOf('/shorts/')<0&&h.indexOf('youtube.com/tv')<0&&h.indexOf('youtube.com/embed/')<0){
+                      var now=String(Date.now());
+                      lact(v.playbackContext,now);
+                      if(v.playerRequest) lact(v.playerRequest.playbackContext,now);
+                    }
+                  }catch(eL){}
+                  return origStringify.apply(this,arguments);
+                };
+              }catch(eS){}
+            }
             // ===== C. ytInitialPlayerResponse trap (inlined in the watch-page HTML) =====
             // v1.9.27: ytInitialData (the watch page's own first answer) carries ad
             // slots as well — trapped the same way

@@ -2,6 +2,8 @@ package com.zephyr.browser
 
 import android.content.Context
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 
@@ -17,6 +19,17 @@ object AdBlockManager {
     private val pendingBlocked = AtomicLong(0)
     @Volatile private var customReady = false
 
+    /**
+     * v1.9.27 (crash: OutOfMemoryError, the Java heap went from ~200 MB to the
+     * 384 MB limit in seconds while filters were switched in Settings): every
+     * filter switch starts [reloadAll] on its own coroutine, and reloads ran in
+     * PARALLEL — each one cleared the engine, then each one added ALL lists, so
+     * two or three quick switches left two or three copies of every rule in
+     * memory. Loading the lists into the engine is now one job at a time; the
+     * start-up load takes the same lock.
+     */
+    private val listsLock = Mutex()
+
     fun init(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -27,17 +40,19 @@ object AdBlockManager {
             try {
                 val db = appContext.db
                 var anyStale = false
-                for (fl in db.filterListDao().allOnce()) {
-                    if (!fl.enabled) continue
-                    val file = filterFile(fl.id)
-                    if (file.exists()) {
-                        engine.addList(file.readText())
+                listsLock.withLock {
+                    for (fl in db.filterListDao().allOnce()) {
+                        if (!fl.enabled) continue
+                        val file = filterFile(fl.id)
+                        if (file.exists()) {
+                            engine.addList(file.readText())
+                        }
+                        // v1.7.8: auto-refresh installed lists that are older than 3 days —
+                        // stale lists were silently rotting after the v1.7.2 install
+                        if (System.currentTimeMillis() - fl.updatedAt > 3 * 24 * 3600_000L) anyStale = true
                     }
-                    // v1.7.8: auto-refresh installed lists that are older than 3 days —
-                    // stale lists were silently rotting after the v1.7.2 install
-                    if (System.currentTimeMillis() - fl.updatedAt > 3 * 24 * 3600_000L) anyStale = true
                 }
-                if (anyStale) refreshStaleLists()
+                if (anyStale) refreshStaleLists()   // outside the lock: it calls reloadAll
             } catch (_: Exception) {
             } finally {
                 customReady = true
@@ -193,7 +208,7 @@ object AdBlockManager {
     }
 
     /** Rebuild engine from builtin + enabled lists. */
-    suspend fun reloadAll() {
+    suspend fun reloadAll() = listsLock.withLock {
         engine.clear()
         engine.addList(BUILTIN_RULES)
         val db = appContext.db

@@ -282,20 +282,24 @@ class MediaPlaybackService : Service() {
 /** v1.9.20: injected at document start into EVERY frame (iframe players too).
  *  Reports play/pause/ended of audible media to Zephyr.onMediaState and runs
  *  commands from the notification: window.__zMediaCmd(cmd, arg) acts on this
- *  frame's media and forwards the command to all child frames by postMessage. */
+ *  frame's media and forwards the command to all child frames by postMessage.
+ *  v1.9.27 (user: «на главной утуба, где только поиск, при сворачивании
+ *  открывается плавающий плеер»): measured, m.youtube.com reuses the watched
+ *  video's element for the muted feed preview — it resets the source
+ *  ("emptied", no "pause") and plays muted, so the tab kept «playing». Playing
+ *  now means audible right now, re-checked on emptied and volumechange too. */
 const val MEDIA_HOOK = """(function(){if(window.__zMedia)return;window.__zMedia=1;
 var last=null;
 function meta(){var t='',a='',art='';try{var m=navigator.mediaSession&&navigator.mediaSession.metadata;
 if(m){t=m.title||'';a=m.artist||'';if(m.artwork&&m.artwork.length)art=m.artwork[m.artwork.length-1].src||'';}}catch(e){}
 if(!t){try{if(window.top===window)t=document.title||'';}catch(e){}}return [t,a,art];}
+function aud(v){return !v.paused&&!v.ended&&!v.muted&&v.volume>0&&!(isFinite(v.duration)&&v.duration>0&&v.duration<4);}
 function rep(v){try{var Z=window.Zephyr;if(!Z||!Z.onMediaState)return;var m=meta();
 var vd=v.tagName==='VIDEO';
-Z.onMediaState(!v.paused&&!v.ended,m[0],m[1],m[2],isFinite(v.duration)?v.duration:0,v.currentTime||0,location.host,vd?(v.videoWidth||16):0,vd?(v.videoHeight||9):0);}catch(e){}}
+Z.onMediaState(aud(v),m[0],m[1],m[2],isFinite(v.duration)?v.duration:0,v.currentTime||0,location.host,vd?(v.videoWidth||16):0,vd?(v.videoHeight||9):0);}catch(e){}}
 function on(e){var v=e.target;if(!v||!v.tagName)return;var tg=v.tagName;if(tg!=='VIDEO'&&tg!=='AUDIO')return;
-if(e.type!=='pause'&&e.type!=='ended'){if(v.muted||v.volume===0)return;if(isFinite(v.duration)&&v.duration>0&&v.duration<4)return;}
-else if(v!==last)return;
-last=v;rep(v);}
-['play','playing','pause','ended'].forEach(function(n){document.addEventListener(n,on,true);});
+if(aud(v)){last=v;rep(v);}else if(v===last)rep(v);}
+['play','playing','pause','ended','emptied','volumechange'].forEach(function(n){document.addEventListener(n,on,true);});
 var pipCss='[data-zf-focus]{position:fixed!important;left:0!important;top:0!important;right:auto!important;bottom:auto!important;width:100vw!important;height:calc(100vw * var(--zf-r,0.5625))!important;max-width:none!important;max-height:none!important;margin:0!important;transform:none!important;z-index:2147483647!important;background:#000!important;object-fit:contain!important}'+
 '[data-zf-anc]{transform:none!important;filter:none!important;contain:none!important;will-change:auto!important;perspective:none!important;z-index:auto!important;backdrop-filter:none!important}';
 function pipStyle(el,a){var st=document.getElementById('__zf_pip');
