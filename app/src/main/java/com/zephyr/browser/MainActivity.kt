@@ -5650,7 +5650,20 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(inPip, newConfig)
-        if (inPip) showPipSurface() else hidePipSurface()
+        if (inPip) { showPipSurface(); return }
+        hidePipSurface()
+        // v1.9.27 (user: «развернуть из окна — открывается браузер с плавающим,
+        // жму ещё раз — только тогда сайт; крестик на окне — видео играет
+        // дальше»): leaving the system window is one of two things, told apart
+        // by the lifecycle as Android documents it. ✕ closed it: the activity
+        // stays stopped — the player is closed for good (media paused, the
+        // floating player and the media card gone). Expand: the user wants the
+        // video — straight back to its page, not to the floating player.
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            closeFloatingPlayer()
+        } else {
+            expandFloatingPlayer()
+        }
     }
 
     private class PipFloatPlace(val lp: ViewGroup.LayoutParams, val x: Float, val y: Float)
@@ -6726,6 +6739,9 @@ class MainActivity : AppCompatActivity() {
             tab?.webView?.let { wv ->
                 try { wv.evaluateJavascript(pauseMediaJs(), null) } catch (_: Exception) {}
             }
+            // v1.9.27: the player was closed, not paused — its card leaves the
+            // shade too (a later pause report of this tab no longer brings it back)
+            tab?.let { MediaControls.clear(it.id) }
             detachFloatingUi()
         } catch (t: Throwable) {
             try { Toast.makeText(this, t.javaClass.simpleName, Toast.LENGTH_SHORT).show() } catch (_: Exception) {}
