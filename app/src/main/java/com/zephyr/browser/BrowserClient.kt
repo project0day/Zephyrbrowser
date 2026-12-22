@@ -149,7 +149,7 @@ open class BrowserClient(
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         // server redirects of the main frame pass here, not through shouldInterceptRequest
         if (request.isForMainFrame) mainFrameUrl[view] = request.url.toString()
-        return activity.handleUrlLoading(view, request.url)
+        return activity.externalApps.handleUrlLoading(view, request.url)
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {

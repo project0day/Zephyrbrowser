@@ -357,7 +357,7 @@ class TabManager(private val context: Context) {
         // plain WebView (it is one).
         tab.hasDrawn = false
         val wv = SelWebView(context) { action, text ->
-            (context as? MainActivity)?.onSelectionAction(action, text)
+            (context as? MainActivity)?.translation?.onSelectionAction(action, text)
         }
         // A private tab gets its own cookies / site data / cache (PrivateProfile) — set
         // before anything else touches the WebView

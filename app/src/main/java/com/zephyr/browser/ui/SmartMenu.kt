@@ -357,8 +357,8 @@ article:!!document.querySelector('article,[itemprop=articleBody],main p+p+p'),vi
         navRow.addView(navBtn(R.drawable.ic_back, R.string.smart_back, onPage) { activity.navBack() })
         navRow.addView(navBtn(R.drawable.ic_forward, R.string.nav_forward, wv?.canGoForward() == true) { activity.navForward() })
         navRow.addView(navBtn(R.drawable.ic_reload, R.string.nav_reload, onPage) { activity.navReload() })
-        navRow.addView(navBtn(R.drawable.ic_star_add, R.string.add_bookmark, onPage) { activity.addBookmark() })
-        navRow.addView(navBtn(R.drawable.ic_share, R.string.nav_share, onPage) { activity.shareCurrent() })
+        navRow.addView(navBtn(R.drawable.ic_star_add, R.string.add_bookmark, onPage) { activity.tools.addBookmark() })
+        navRow.addView(navBtn(R.drawable.ic_share, R.string.nav_share, onPage) { activity.tools.shareCurrent() })
         root.addView(View(ctx).apply {
             setBackgroundColor(ColorUtils.setAlphaComponent(fg, 0x14))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)

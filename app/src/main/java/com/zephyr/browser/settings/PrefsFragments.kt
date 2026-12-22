@@ -140,7 +140,7 @@ class AppearancePrefsFragment : PrefsScreen() {
             val names = ids.map { getString(com.zephyr.browser.PageTheme.nameRes(it)) }.toTypedArray()
             fun set(id: Int) {
                 Prefs.setPageAppearance(id)
-                (activity as? com.zephyr.browser.MainActivity)?.applyPageAppearance(id)
+                (activity as? com.zephyr.browser.MainActivity)?.styles?.applyPageAppearance(id)
                 appearanceValueView?.text = appearanceValue()
             }
             ZDialogBuilder(ctx)

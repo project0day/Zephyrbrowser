@@ -1548,7 +1548,7 @@ object AiAssistantSheet {
             contentDescription = ctx.getString(R.string.ai_voice)
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
             setOnClickListener {
-                activity.startAiVoiceInput { spoken ->
+                activity.files.startAiVoiceInput { spoken ->
                     val cur = input.text.toString()
                     input.setText(if (cur.isBlank()) spoken else cur.trimEnd() + " " + spoken)
                     input.setSelection(input.text.length)
@@ -1600,9 +1600,9 @@ object AiAssistantSheet {
             AiUi.withIcons(ctx, menu)
             menu.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    1 -> activity.openAiCamera()
-                    2 -> activity.pickAiAttachment(true) { uris -> ingest(uris) }
-                    else -> activity.pickAiAttachment(false) { uris -> ingest(uris) }
+                    1 -> activity.files.openAiCamera()
+                    2 -> activity.files.pickAiAttachment(true) { uris -> ingest(uris) }
+                    else -> activity.files.pickAiAttachment(false) { uris -> ingest(uris) }
                 }
                 true
             }

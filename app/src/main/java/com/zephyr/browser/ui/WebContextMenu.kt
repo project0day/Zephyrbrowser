@@ -21,7 +21,7 @@ object WebContextMenu {
              referer: String?, userAgent: String?) {
         if (imageUrl == null && linkUrl == null) return
         val s = ActionSheet(activity)
-        fun act(id: String, url: String) = activity.contextAction(id, url, null)
+        fun act(id: String, url: String) = activity.contextMenu.contextAction(id, url, null)
         fun str(id: Int) = activity.getString(id)
         val text = linkText?.trim()?.takeIf { it.isNotEmpty() && it != linkUrl }
 

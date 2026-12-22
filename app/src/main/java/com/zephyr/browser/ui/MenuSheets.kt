@@ -79,15 +79,15 @@ object MenuSheets {
         "payments" to Triple(R.drawable.im_payments, R.string.menu_payments) { activity.openPanel("payments") },
         "desktop" to Triple(R.drawable.im_desktop, R.string.menu_desktop) { activity.toggleDesktopMode() },
         "find" to Triple(R.drawable.im_find, R.string.menu_find) { activity.showFindBar() },
-        "addbookmark" to Triple(R.drawable.im_addbookmark, R.string.menu_add_bookmark) { activity.addBookmark() },
+        "addbookmark" to Triple(R.drawable.im_addbookmark, R.string.menu_add_bookmark) { activity.tools.addBookmark() },
         // "add to quick access" — home-screen quick tile from the site menu.
-        "addquick" to Triple(R.drawable.im_addquick, R.string.menu_add_quick) { activity.addToQuickAccess() },
-        "translate" to Triple(R.drawable.im_translate, R.string.menu_translate) { activity.translateCurrent() },
-        "reader" to Triple(R.drawable.im_reader, R.string.menu_reader) { activity.openReader() },
-        "addhomescreen" to Triple(R.drawable.im_addhomescreen, R.string.menu_add_home) { activity.addToHomeScreen() },
-        "share" to Triple(R.drawable.im_share, R.string.menu_share) { activity.shareCurrent() },
-        "copylink" to Triple(R.drawable.im_copylink, R.string.menu_copy_link) { activity.copyCurrentLink() },
-        "external" to Triple(R.drawable.im_external, R.string.menu_open_external) { activity.openInExternalBrowser() },
+        "addquick" to Triple(R.drawable.im_addquick, R.string.menu_add_quick) { activity.tools.addToQuickAccess() },
+        "translate" to Triple(R.drawable.im_translate, R.string.menu_translate) { activity.translation.translateCurrent() },
+        "reader" to Triple(R.drawable.im_reader, R.string.menu_reader) { activity.tools.openReader() },
+        "addhomescreen" to Triple(R.drawable.im_addhomescreen, R.string.menu_add_home) { activity.tools.addToHomeScreen() },
+        "share" to Triple(R.drawable.im_share, R.string.menu_share) { activity.tools.shareCurrent() },
+        "copylink" to Triple(R.drawable.im_copylink, R.string.menu_copy_link) { activity.tools.copyCurrentLink() },
+        "external" to Triple(R.drawable.im_external, R.string.menu_open_external) { activity.tools.openInExternalBrowser() },
         "clearsite" to Triple(R.drawable.im_clearsite, R.string.menu_clear_site) { activity.clearSiteDataCurrent() },
         "closeall" to Triple(R.drawable.im_closeall, R.string.ts_close_all) { confirmCloseAll(activity) },
         "appearance" to Triple(R.drawable.im_appearance, R.string.menu_page_appearance) { showAppearancePicker(activity) },
@@ -103,18 +103,18 @@ object MenuSheets {
         "bookmarks" to Triple(R.drawable.im_bookmarks, R.string.menu_bookmarks) { activity.openPanel("bookmarks") },
         "ai" to Triple(R.drawable.im_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) },
         // Photograph something and tell the assistant what to do with it
-        "camai" to Triple(R.drawable.im_camai, R.string.cam_title) { activity.openAiCamera() },
-        "voice" to Triple(R.drawable.im_voice, R.string.voice_search) { activity.startVoiceSearch() },
-        "imagesearch" to Triple(R.drawable.im_imagesearch, R.string.image_search) { activity.openImageSearch(com.zephyr.browser.Prefs.engineId) },
-        "source" to Triple(R.drawable.im_source, R.string.page_source) { activity.showPageSource() },
-        "screenshot" to Triple(R.drawable.im_screenshot, R.string.menu_screenshot) { activity.captureScreenshot() },
-        "pdf" to Triple(R.drawable.im_pdf, R.string.menu_save_pdf) { activity.saveAsPdf() },
+        "camai" to Triple(R.drawable.im_camai, R.string.cam_title) { activity.files.openAiCamera() },
+        "voice" to Triple(R.drawable.im_voice, R.string.voice_search) { activity.voice.startVoiceSearch() },
+        "imagesearch" to Triple(R.drawable.im_imagesearch, R.string.image_search) { activity.voice.openImageSearch(com.zephyr.browser.Prefs.engineId) },
+        "source" to Triple(R.drawable.im_source, R.string.page_source) { activity.tools.showPageSource() },
+        "screenshot" to Triple(R.drawable.im_screenshot, R.string.menu_screenshot) { activity.tools.captureScreenshot() },
+        "pdf" to Triple(R.drawable.im_pdf, R.string.menu_save_pdf) { activity.tools.saveAsPdf() },
         // New: built-in DNS settings screen (deep-linked by id, like "vpn"→proxy)
         "dns" to Triple(R.drawable.im_dns, R.string.menu_dns) { openSettingsScreenId("dns") },
         // Burn and the offline pair were rows only — now they can sit on the
         // horizontal tile strip too, which is where a panic button belongs
         "burn" to Triple(R.drawable.im_burn, R.string.burn_title) { activity.burnEverything() },
-        "saveoffline" to Triple(R.drawable.im_saveoffline, R.string.menu_save_offline) { activity.saveOffline() },
+        "saveoffline" to Triple(R.drawable.im_saveoffline, R.string.menu_save_offline) { activity.tools.saveOffline() },
         "offline" to Triple(R.drawable.im_offline, R.string.set_offline) { activity.openPanel("offline") },
         // Files app / QR scanner / site styles — pinnable like every other action
         "files" to Triple(R.drawable.im_files, R.string.files_title) {
@@ -132,14 +132,14 @@ object MenuSheets {
             @Suppress("DEPRECATION")
             activity.overridePendingTransition(R.anim.panel_in, R.anim.hold)
         },
-        "styles" to Triple(R.drawable.im_styles, R.string.menu_styles) { activity.openSiteStyles() },
+        "styles" to Triple(R.drawable.im_styles, R.string.menu_styles) { activity.styles.openSiteStyles() },
         // The video sniffer entry — no more floating pill, the sheet lives here
-        "video" to Triple(R.drawable.im_video, R.string.sniff_menu) { activity.showVideoSheet() },
+        "video" to Triple(R.drawable.im_video, R.string.sniff_menu) { activity.media.showVideoSheet() },
         // Floating player — shrink the CURRENT tab's live WebView into a
         // draggable mini window and keep browsing (music/video keeps
         // playing); the row is injected into the saved order below so it is
         // visible by default right after the sniffer row.
-        "floating" to Triple(R.drawable.im_floating, R.string.fl_menu) { activity.floatCurrentTab() }
+        "floating" to Triple(R.drawable.im_floating, R.string.fl_menu) { activity.floating.floatCurrentTab() }
         )
         return raw.mapValues { (id, t) -> Triple(t.first, t.second) { MenuUsage.hit(id); t.third() } }
     }
@@ -363,28 +363,28 @@ object MenuSheets {
             "payments" to { menuRow(activity, dismiss, R.drawable.im_payments, R.string.menu_payments) { activity.openPanel("payments") } },
             "desktop" to { desktopSwitchRow() },
             "find" to { menuRow(activity, dismiss, R.drawable.im_find, R.string.menu_find) { activity.showFindBar() } },
-            "addbookmark" to { menuRow(activity, dismiss, R.drawable.im_addbookmark, R.string.menu_add_bookmark) { activity.addBookmark() } },
+            "addbookmark" to { menuRow(activity, dismiss, R.drawable.im_addbookmark, R.string.menu_add_bookmark) { activity.tools.addBookmark() } },
             // "add to quick access" row (same action as the tile above).
-            "addquick" to { menuRow(activity, dismiss, R.drawable.im_addquick, R.string.menu_add_quick) { activity.addToQuickAccess() } },
-            "translate" to { menuRow(activity, dismiss, R.drawable.im_translate, R.string.menu_translate) { activity.translateCurrent() } },
-            "reader" to { menuRow(activity, dismiss, R.drawable.im_reader, R.string.menu_reader) { activity.openReader() } },
+            "addquick" to { menuRow(activity, dismiss, R.drawable.im_addquick, R.string.menu_add_quick) { activity.tools.addToQuickAccess() } },
+            "translate" to { menuRow(activity, dismiss, R.drawable.im_translate, R.string.menu_translate) { activity.translation.translateCurrent() } },
+            "reader" to { menuRow(activity, dismiss, R.drawable.im_reader, R.string.menu_reader) { activity.tools.openReader() } },
             // Offline reading — save the current page as an archive, and the
             // saved-pages list as its own row (also in Settings → Data and panels).
-            "saveoffline" to { menuRow(activity, dismiss, R.drawable.im_saveoffline, R.string.menu_save_offline) { activity.saveOffline() } },
+            "saveoffline" to { menuRow(activity, dismiss, R.drawable.im_saveoffline, R.string.menu_save_offline) { activity.tools.saveOffline() } },
             "offline" to { menuRow(activity, dismiss, R.drawable.im_offline, R.string.set_offline) { activity.openPanel("offline") } },
-            "addhomescreen" to { menuRow(activity, dismiss, R.drawable.im_addhomescreen, R.string.menu_add_home) { activity.addToHomeScreen() } },
-            "share" to { menuRow(activity, dismiss, R.drawable.im_share, R.string.menu_share) { activity.shareCurrent() } },
-            "copylink" to { menuRow(activity, dismiss, R.drawable.im_copylink, R.string.menu_copy_link) { activity.copyCurrentLink() } },
-            "external" to { menuRow(activity, dismiss, R.drawable.im_external, R.string.menu_open_external) { activity.openInExternalBrowser() } },
+            "addhomescreen" to { menuRow(activity, dismiss, R.drawable.im_addhomescreen, R.string.menu_add_home) { activity.tools.addToHomeScreen() } },
+            "share" to { menuRow(activity, dismiss, R.drawable.im_share, R.string.menu_share) { activity.tools.shareCurrent() } },
+            "copylink" to { menuRow(activity, dismiss, R.drawable.im_copylink, R.string.menu_copy_link) { activity.tools.copyCurrentLink() } },
+            "external" to { menuRow(activity, dismiss, R.drawable.im_external, R.string.menu_open_external) { activity.tools.openInExternalBrowser() } },
             "clearsite" to { menuRow(activity, dismiss, R.drawable.im_clearsite, R.string.menu_clear_site) { activity.clearSiteDataCurrent() } },
             "closeall" to { menuRow(activity, dismiss, R.drawable.im_closeall, R.string.ts_close_all) { confirmCloseAll(activity) } },
             "appearance" to { menuRow(activity, dismiss, R.drawable.im_appearance, R.string.menu_page_appearance) { showAppearancePicker(activity) } },
             // Video-from-page row (only useful on a real page, still fine anywhere)
-            "video" to { menuRow(activity, dismiss, R.drawable.im_video, R.string.sniff_menu) { activity.showVideoSheet() } },
-            "camai" to { menuRow(activity, dismiss, R.drawable.im_camai, R.string.cam_title) { activity.openAiCamera() } },
+            "video" to { menuRow(activity, dismiss, R.drawable.im_video, R.string.sniff_menu) { activity.media.showVideoSheet() } },
+            "camai" to { menuRow(activity, dismiss, R.drawable.im_camai, R.string.cam_title) { activity.files.openAiCamera() } },
             // Floating-player row — toggle the current tab into the mini window /
             // back (see floatCurrentTab); armored there, toast if no media.
-            "floating" to { menuRow(activity, dismiss, R.drawable.im_floating, R.string.fl_menu) { activity.floatCurrentTab() } },
+            "floating" to { menuRow(activity, dismiss, R.drawable.im_floating, R.string.fl_menu) { activity.floating.floatCurrentTab() } },
             "settings" to { menuRow(activity, dismiss, R.drawable.im_settings, R.string.menu_settings) {
                 openSettingsScreen(activity, null)
             } }
@@ -407,18 +407,18 @@ object MenuSheets {
             "downloads" to { menuRow(activity, dismiss, R.drawable.im_downloads, R.string.menu_downloads) { activity.openPanel("downloads") } },
             "bookmarks" to { menuRow(activity, dismiss, R.drawable.im_bookmarks, R.string.menu_bookmarks) { activity.openPanel("bookmarks") } },
             "ai" to { menuRow(activity, dismiss, R.drawable.im_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) } },
-            "voice" to { menuRow(activity, dismiss, R.drawable.im_voice, R.string.voice_search) { activity.startVoiceSearch() } },
-            "imagesearch" to { menuRow(activity, dismiss, R.drawable.im_imagesearch, R.string.image_search) { activity.openImageSearch(com.zephyr.browser.Prefs.engineId) } },
-            "source" to { menuRow(activity, dismiss, R.drawable.im_source, R.string.page_source) { activity.showPageSource() } },
-            "screenshot" to { menuRow(activity, dismiss, R.drawable.im_screenshot, R.string.menu_screenshot) { activity.captureScreenshot() } },
-            "pdf" to { menuRow(activity, dismiss, R.drawable.im_pdf, R.string.menu_save_pdf) { activity.saveAsPdf() } },
+            "voice" to { menuRow(activity, dismiss, R.drawable.im_voice, R.string.voice_search) { activity.voice.startVoiceSearch() } },
+            "imagesearch" to { menuRow(activity, dismiss, R.drawable.im_imagesearch, R.string.image_search) { activity.voice.openImageSearch(com.zephyr.browser.Prefs.engineId) } },
+            "source" to { menuRow(activity, dismiss, R.drawable.im_source, R.string.page_source) { activity.tools.showPageSource() } },
+            "screenshot" to { menuRow(activity, dismiss, R.drawable.im_screenshot, R.string.menu_screenshot) { activity.tools.captureScreenshot() } },
+            "pdf" to { menuRow(activity, dismiss, R.drawable.im_pdf, R.string.menu_save_pdf) { activity.tools.saveAsPdf() } },
             // DuckDuckGo-style fire button
             "burn" to { menuRow(activity, dismiss, R.drawable.im_burn, R.string.burn_title) { activity.burnEverything() } },
             // These three were offered in Settings → Menu but had no ROW here, so a
             // ticked row silently never appeared. Rows reuse the tile actions.
             "qr" to { menuRow(activity, dismiss, R.drawable.im_qr, R.string.qr_title) { actionSpecs["qr"]?.third?.invoke() } },
             "files" to { menuRow(activity, dismiss, R.drawable.im_files, R.string.files_title) { actionSpecs["files"]?.third?.invoke() } },
-            "styles" to { menuRow(activity, dismiss, R.drawable.im_styles, R.string.menu_styles) { activity.openSiteStyles() } }
+            "styles" to { menuRow(activity, dismiss, R.drawable.im_styles, R.string.menu_styles) { activity.styles.openSiteStyles() } }
         )
         val allRowSpecs = rowSpecs + extraRowSpecs
         // One-time — surface the "Floating player" row for every install whose
@@ -468,7 +468,7 @@ object MenuSheets {
         // Prefs.menuRowsOrder); dropped the printed group captions — the user found them
         // clunky. The menu commands of the userscripts on this page (GM_registerMenuCommand)
         activity.tabs.current?.scriptCommands?.toList()?.forEach { c ->
-            col.addView(textRow(activity, R.drawable.im_scripts, c.caption) { dismiss(); activity.runScriptCommand(c) })
+            col.addView(textRow(activity, R.drawable.im_scripts, c.caption) { dismiss(); activity.scriptUi.runScriptCommand(c) })
         }
         for (id in rowOrder) {
             allRowSpecs[id]?.let { col.addView(it()) }
@@ -568,7 +568,7 @@ object MenuSheets {
      *  Delegates to MainActivity — the picker is now PER-SITE (the choice is stored
      *  for the current domain; "as in settings" resets to the global). */
     fun showAppearancePicker(activity: MainActivity) {
-        activity.showAppearancePicker()
+        activity.styles.showAppearancePicker()
     }
 
     // =====================================================================
@@ -731,7 +731,7 @@ object MenuSheets {
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("Zephyr", url))
                 Toast.makeText(activity, R.string.copied, Toast.LENGTH_SHORT).show()
             }
-            headerAction(R.drawable.im_share, activity.getString(R.string.site_share)) { activity.shareLink(url, host) }
+            headerAction(R.drawable.im_share, activity.getString(R.string.site_share)) { activity.tools.shareLink(url, host) }
 
             // each tile: the site's own value, or the default for all sites (grey)
             for ((title, list) in listOf(R.string.ss_group_permissions to com.zephyr.browser.SiteSetting.PERMISSIONS,
@@ -835,7 +835,7 @@ object MenuSheets {
         })
         // Save the extracted article into the Reader LIBRARY (offline, styled)
         bar.addView(barBtn(R.drawable.ic_download_done, activity.getString(R.string.reader_save_lib)) {
-            activity.saveReaderArticle(json)
+            activity.tools.saveReaderArticle(json)
         })
         bar.addView(barBtn(R.drawable.ic_speaker, activity.getString(R.string.reader_listen)) {
             if (speaking) {
@@ -951,7 +951,7 @@ object MenuSheets {
         }
         actions.addView(pillBtn(activity.getString(R.string.delete), filled = false) {
             sheet.dismiss()
-            activity.saveSiteStyle(domain, "", true, apply = true)
+            activity.styles.saveSiteStyle(domain, "", true, apply = true)
             Toast.makeText(activity, R.string.deleted, Toast.LENGTH_SHORT).show()
         })
         actions.addView(pillBtn(activity.getString(R.string.styles_share), filled = false) {
@@ -968,7 +968,7 @@ object MenuSheets {
         })
         actions.addView(pillBtn(activity.getString(R.string.save_apply), filled = true) {
             sheet.dismiss()
-            activity.saveSiteStyle(domain, input.text.toString(), true, apply = true)
+            activity.styles.saveSiteStyle(domain, input.text.toString(), true, apply = true)
             Toast.makeText(activity, R.string.saved, Toast.LENGTH_SHORT).show()
         })
         col.addView(actions)
@@ -1064,8 +1064,8 @@ object MenuSheets {
             else -> 0xFFC4C7C5.toInt()
         }
         fun choose(id: Int) {
-            if (scopeSite) activity.setSiteAppearance(id)   // per-site override
-            else { com.zephyr.browser.Prefs.setPageAppearance(id); activity.applyAppearanceLive() }
+            if (scopeSite) activity.styles.setSiteAppearance(id)   // per-site override
+            else { com.zephyr.browser.Prefs.setPageAppearance(id); activity.styles.applyAppearanceLive() }
         }
         val grid = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val customRows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -1147,11 +1147,11 @@ object MenuSheets {
             if (sel == com.zephyr.browser.PageTheme.CUSTOM) {
                 val p = com.zephyr.browser.PageTheme.palette(com.zephyr.browser.PageTheme.CUSTOM)!!
                 customRows.addView(customColorRow(activity, activity.getString(R.string.appearance_custom_bg), p.bg, null) {
-                    pickCustomColor(activity, background = true) { activity.applyAppearanceLive(); renderCards() }
+                    pickCustomColor(activity, background = true) { activity.styles.applyAppearanceLive(); renderCards() }
                 })
                 customRows.addView(customColorRow(activity, activity.getString(R.string.appearance_custom_fg), p.fg,
                     if (com.zephyr.browser.Prefs.pageCustomFg == 0) activity.getString(R.string.appearance_custom_auto) else null) {
-                    pickCustomColor(activity, background = false) { activity.applyAppearanceLive(); renderCards() }
+                    pickCustomColor(activity, background = false) { activity.styles.applyAppearanceLive(); renderCards() }
                 })
             }
         }
@@ -1171,7 +1171,7 @@ object MenuSheets {
                 setTextColor(android.content.res.ColorStateList.valueOf(themedColor(activity, R.attr.colorOnSurfaceVariant)))
                 isClickable = true
                 setOnClickListener {
-                    activity.setSiteAppearance(null)
+                    activity.styles.setSiteAppearance(null)
                     renderCards()
                 }
                 layoutParams = LinearLayout.LayoutParams(

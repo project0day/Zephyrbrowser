@@ -24,7 +24,7 @@ class ChromeClient(private val activity: MainActivity) : WebChromeClient() {
         fileChooserParams: FileChooserParams?
     ): Boolean {
         if (filePathCallback == null) return false
-        activity.chooseFile(filePathCallback, fileChooserParams)
+        activity.files.chooseFile(filePathCallback, fileChooserParams)
         return true
     }
 

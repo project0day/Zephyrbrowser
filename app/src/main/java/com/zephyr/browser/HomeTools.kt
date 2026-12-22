@@ -90,9 +90,9 @@ object HomeTools {
             "history", "bookmarks", "downloads", "passwords", "scripts", "tasks", "workspace",
             "workflows", "templates", "autofill", "payments", "offline", "library" -> activity.openPanel(id)
             "ai" -> activity.openAiChat(Prefs.engineId)
-            "voice" -> activity.startVoiceSearch()
-            "imagesearch" -> activity.openImageSearch(Prefs.engineId)
-            "camai" -> activity.openAiCamera()
+            "voice" -> activity.voice.startVoiceSearch()
+            "imagesearch" -> activity.voice.openImageSearch(Prefs.engineId)
+            "camai" -> activity.files.openAiCamera()
             "newtab" -> activity.tabs.newTab(Urls.DEFAULT_HOME, false)
             "private" -> activity.tabs.newTab(Urls.DEFAULT_HOME, true)
             "closeall" -> MenuSheets.confirmCloseAll(activity)

@@ -145,7 +145,7 @@ class GmBridge(
     fun open(token: String?, url: String?, background: Boolean) {
         script(token) ?: return
         val u = url?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return
-        main.post { activity.openTabFromScript(u, background) }
+        main.post { activity.scriptUi.openTabFromScript(u, background) }
     }
 
     /**
