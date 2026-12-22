@@ -2,7 +2,6 @@ package com.zephyr.browser
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Bundle
 import kotlinx.coroutines.launch
 import android.os.Handler
@@ -47,7 +46,9 @@ class TabManager(private val context: Context) {
         var desktop: Boolean = false
         var appearance: Int = -1   // -1 = global default
         var lastUsed: Long = System.currentTimeMillis()
-        var thumbnail: Bitmap? = null   // page preview for the tab switcher
+        /** Picture of the tab's page and the page it shows (see [TabPreviews]) */
+        var thumbnail: Bitmap? = null
+        var thumbnailUrl: String = ""
         // Tab group name in the switcher ("" = ungrouped); persisted with the session
         var group: String = ""
         // PINNED tab — first section in the switcher, never LRU-evicted, skipped by
@@ -70,6 +71,16 @@ class TabManager(private val context: Context) {
         var pendingScrollRestore: Boolean = false
         /** Page background sampled after load — the nav bar takes it (0 = unknown). */
         var siteColor: Int = 0
+        /** The tab's WebView has shown a page (see [TabManager.paintBase]). */
+        var hasDrawn: Boolean = false
+        /** The page goes on under our bars; without scripts it cannot keep clear of them. */
+        val flowsUnderBars: Boolean get() = webView?.settings?.javaScriptEnabled != false
+        /** [NavColor.hook] as registered in the WebView, and the insets it carries. */
+        var edgeScript: androidx.webkit.ScriptHandler? = null
+        var edgeScriptFor: Pair<Int, Int>? = null
+        /** What the page was last told our bars cover, px (-1 = not yet). */
+        var pageTopInset: Int = 0
+        var pageBottomInset: Int = 0
         /** Preview changed since it was last written to disk */
         var thumbDirty: Boolean = false
         /** What the page's media last reported (MEDIA_HOOK). The video
@@ -151,7 +162,17 @@ class TabManager(private val context: Context) {
 
     private var seq = System.currentTimeMillis() / 1000
 
+    val previews = TabPreviews(context)
+
+    /** Picture of the page the user is leaving. From the switcher it was taken
+     *  when that opened: drawing a heavy page again only delays the tap. */
+    private fun captureLeaving() { if (!switcherOpen) current?.let { capture(it) } }
+
+    /** The floated page is a mini window (or detached): not a picture of the tab. */
+    fun capture(tab: Tab) { if (tab !== evictProtected) previews.capture(tab) }
+
     fun newTab(url: String, incognito: Boolean, select: Boolean = true): Tab {
+        if (select) captureLeaving()
         val tab = Tab(++seq, url, incognito)
         tab.desktop = Prefs.desktopDefault   // honor the global toggle at birth
         // No cap that silently closes the user's tabs. Memory is bounded where it
@@ -178,10 +199,7 @@ class TabManager(private val context: Context) {
      */
     fun select(tab: Tab, deferHomePage: Boolean = false) {
         if (current === tab) return
-        // Capture preview of the tab we are leaving (for the switcher): from the
-        // switcher the previews were captured a moment ago when it opened —
-        // redrawing a heavy page in software here was most of the delay
-        if (!switcherOpen) current?.let { captureThumbnail(it) }
+        captureLeaving()
         current = tab
         tab.lastUsed = System.currentTimeMillis()
         if (!(deferHomePage && tab.isHome)) ensureWebView(tab)
@@ -195,8 +213,7 @@ class TabManager(private val context: Context) {
         MediaControls.clear(tab.id)   // Its media card goes with it
         val idx = tabs.indexOf(tab)
         val closed = if (!remember) null else RecentlyClosed.record(context, tab, idx, historyOf(tab))
-        captureThumbnail(tab)
-        deleteThumbnail(tab)   // No orphaned preview files
+        previews.delete(tab)
         destroy(tab)
         tabs.remove(tab)
         tab.savedState = null
@@ -238,6 +255,7 @@ class TabManager(private val context: Context) {
     /** Brings a closed tab back where it stood, with its history when this
      *  process still has it (a reopened tab is restored as a slept one is). */
     fun reopenClosed(e: RecentlyClosed.Entry, select: Boolean = true): Tab {
+        if (select) captureLeaving()
         val tab = Tab(++seq, e.url, false)
         tab.title = e.title
         tab.group = e.group
@@ -337,6 +355,7 @@ class TabManager(private val context: Context) {
         // IS the MainActivity that constructed it; the safe cast keeps every
         // other caller shape working. Everything below still treats it as a
         // plain WebView (it is one).
+        tab.hasDrawn = false
         val wv = SelWebView(context) { action, text ->
             (context as? MainActivity)?.onSelectionAction(action, text)
         }
@@ -379,8 +398,10 @@ class TabManager(private val context: Context) {
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, COOKIE_HOOK, setOf("*"))
                 // The site's theme-color for the toolbar (SiteColor.kt)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, SiteColor.HOOK, setOf("*"))
-                // The page's bottom color for the navigation bar (NavColor.kt)
-                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, NavColor.HOOK, setOf("*"))
+                // The page's edge colors and its place under our bars (NavColor.kt)
+                tab.edgeScript = null
+                tab.edgeScriptFor = null
+                armEdges(tab, wv)
                 // Page looks by palette (PageTheme.kt) — before the first paint
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, PageTheme.HOOK, setOf("*"))
                 // The playing tab stays «visible» while the browser is away (BackgroundPlay.kt)
@@ -434,7 +455,7 @@ class TabManager(private val context: Context) {
                 WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, false)
             }
         } catch (_: Exception) {}
-        wv.setBackgroundColor(PageTheme.baseColor(eff, tab.incognito))
+        paintBase(tab, wv)
         val js = ds?.javaScript ?: Prefs.jsEnabled
         val images = ds?.images ?: Prefs.imagesEnabled
         val popups = ds?.popups ?: Prefs.popupsEnabled
@@ -530,203 +551,30 @@ class TabManager(private val context: Context) {
         applyBrowserIdentity(wv.settings, on)
     }
 
-    /** Capture a scaled page preview of the tab's WebView (called on switch/close/pause). */
-    fun captureThumbnail(tab: Tab) {
-        val wv = tab.webView ?: return
-        if (tab.isHome) { tab.thumbnail = null; return }
-        // The floated WebView is a 16:9 mini window, and once it is closed it hangs
-        // detached — both drew an empty frame that REPLACED the good preview. The
-        // floating tab is skipped, and a blank capture (a single flat color:
-        // detached view, video surface) never overwrites a real one.
-        if (tab === evictProtected) return
+    /** What [tab]'s WebView shows where the page paints nothing: the theme until its
+     *  first page has drawn (no white flash in a new tab), then what pages expect. */
+    fun paintBase(tab: Tab, wv: WebView) {
+        val base = PageTheme.baseColor(effectiveAppearance(tab), tab.incognito)
+        wv.setBackgroundColor(if (tab.hasDrawn || base != 0xFFFFFFFF.toInt()) base
+            else ThemePalette.color(context, R.attr.zBackground, base))
+    }
+
+    fun onFirstDraw(wv: WebView) {
+        val tab = tabs.firstOrNull { it.webView === wv } ?: return
+        if (!tab.hasDrawn) { tab.hasDrawn = true; paintBase(tab, wv) }
+    }
+
+    /** What our bars cover of a page, px (top, bottom): new documents start with it. */
+    var edges: Pair<Int, Int> = 0 to 0
+
+    fun armEdges(tab: Tab, wv: WebView) {
+        if (tab.edgeScriptFor == edges || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         try {
-            if (wv.width <= 0 || wv.height <= 0) return
-            val w = 480
-            val h = (wv.height * (w.toFloat() / wv.width)).toInt().coerceAtLeast(1)
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            canvas.scale(w.toFloat() / wv.width, h.toFloat() / wv.height)
-            wv.draw(canvas)
-            if (isBlank(bmp) && tab.thumbnail?.isRecycled == false) { bmp.recycle(); return }
-            // The old preview is NOT recycled — the home card, a switcher card or
-            // a pending disk write may still hold it (crash: «recycled bitmap»;
-            // lost previews). The GC frees it once nobody does.
-            tab.thumbnail = bmp
-            tab.thumbDirty = true
+            tab.edgeScript?.remove()
+            tab.edgeScript = androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
+                wv, NavColor.hook(edges.first, edges.second, context.resources.displayMetrics.density), setOf("*"))
+            tab.edgeScriptFor = edges
         } catch (_: Exception) {}
-    }
-
-    /** true when a capture is one flat color (nothing real was drawn). */
-    private fun isBlank(b: Bitmap): Boolean {
-        val first = b.getPixel(0, 0)
-        val stepX = (b.width / 9).coerceAtLeast(1)
-        val stepY = (b.height / 13).coerceAtLeast(1)
-        var y = stepY / 2
-        while (y < b.height) {
-            var x = stepX / 2
-            while (x < b.width) {
-                val p = b.getPixel(x, y)
-                if (kotlin.math.abs(((p shr 16) and 0xFF) - ((first shr 16) and 0xFF)) > 10 ||
-                    kotlin.math.abs(((p shr 8) and 0xFF) - ((first shr 8) and 0xFF)) > 10 ||
-                    kotlin.math.abs((p and 0xFF) - (first and 0xFF)) > 10) return false
-                x += stepX
-            }
-            y += stepY
-        }
-        return true
-    }
-
-    /**
-     * Capture the HOME screen (no WebView there) as the tab preview.
-     * captureThumbnail() keeps returning null for home tabs — this sibling method is
-     * called by MainActivity.openTabSwitcher() for the CURRENT home tab so its card
-     * shows a real screenshot instead of the branded home mock. UI thread only
-     * (draws a live view).
-     */
-    /** Every
-     *  home tab looks the same, so they share ONE picture of the home screen.
-     *  It is taken whenever the switcher opens over the home screen, kept on
-     *  disk, and loaded at start; until the very first capture the cards use
-     *  the branded mock. Home tabs never keep a preview of their own. */
-    var homePreview: Bitmap? = null
-        private set
-    /** The incognito home screen looks different (purple), so it has its own
-     *  picture — kept in memory only, never written to disk. */
-    var homePreviewIncognito: Bitmap? = null
-        private set
-
-    fun homePreviewFor(incognito: Boolean): Bitmap? =
-        if (incognito) homePreviewIncognito else homePreview
-    private fun homePreviewFile() = File(context.filesDir, "home_preview.jpg")
-
-    fun captureHomePreview(view: android.view.View, incognito: Boolean) {
-        try {
-            if (view.width <= 0 || view.height <= 0) return
-            val w = 480
-            val h = (view.height * (w.toFloat() / view.width)).toInt().coerceAtLeast(1)
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            canvas.scale(w.toFloat() / view.width, h.toFloat() / view.height)
-            view.draw(canvas)
-            if (incognito) { homePreviewIncognito = bmp; return }
-            homePreview = bmp
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                try { homePreviewFile().outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) } } catch (_: Exception) {}
-            }
-        } catch (_: Exception) {}
-    }
-
-    fun loadHomePreview() {
-        if (homePreview != null) return
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            val b = try { homePreviewFile().takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.absolutePath) } } catch (_: Exception) { null }
-            if (b != null) main.post { if (homePreview == null) homePreview = b }
-        }
-    }
-
-    /** Freshen previews of every LIVE tab (called when the switcher opens). */
-    fun captureAllThumbnails() {
-        for (t in tabs) {
-            if (t.webView != null) captureThumbnail(t)
-        }
-    }
-
-    // Thumbnails persisted to filesDir/thumbs/<tabId>.png ---------------- Survive LRU eviction AND app
-    // restarts (tab ids are saved with the session).
-
-    private fun thumbsDir(): File = File(context.filesDir, "thumbs").apply { mkdirs() }
-    private fun thumbFile(id: Long): File = File(thumbsDir(), "$id.png")
-    private fun thumbUrlFile(id: Long): File = File(thumbsDir(), "$id.url")
-
-    /** Async write of the tab's in-memory preview to disk (fire-and-forget).
-     *  Incognito previews are NEVER written to disk — the private section shows
-     *  a blurred teaser instead of a real screenshot. */
-    fun persistThumbnail(tab: Tab) {
-        val bmp = tab.thumbnail ?: return
-        val f = thumbFile(tab.id)
-        if (tab.incognito) {
-            // also sweep any stale file left by earlier versions
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                try { if (f.exists()) f.delete() } catch (_: Exception) {}
-            }
-            return
-        }
-        // The URL is written next to the image — loadPersistedThumbnail only trusts
-        // a file whose recorded URL matches (stale previews from a re-used tab id
-        // could otherwise put ANOTHER site's screenshot on a fresh tab card).
-        val url = tab.pageUrlSnapshot.ifEmpty { tab.startUrl }
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            try {
-                f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
-                thumbUrlFile(tab.id).writeText(url)
-                tab.thumbDirty = false
-            } catch (_: Exception) { f.delete() }
-        }
-    }
-
-    /** Async load of a persisted preview — cb on the MAIN thread (null if none).
-     *  Incognito tabs never have persisted previews. */
-    fun loadPersistedThumbnail(tab: Tab, cb: (Bitmap?) -> Unit) {
-        if (tab.thumbnail != null) { cb(tab.thumbnail); return }
-        if (tab.incognito) { cb(null); return }
-        val f = thumbFile(tab.id)
-        val expectedUrl = tab.pageUrlSnapshot.ifEmpty { tab.startUrl }
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            var bmp: Bitmap? = null
-            try {
-                if (f.exists()) {
-                    // Sidecar URL check — a preview from a DIFFERENT page (e.g.
-                    // an old id collision) is discarded instead of shown.
-                    val uf = thumbUrlFile(tab.id)
-                    val ok = if (uf.exists()) {
-                        try { Urls.domainOf(uf.readText()) == Urls.domainOf(expectedUrl) } catch (_: Exception) { false }
-                    } else {
-                        // pre-1.7.5 file without a sidecar: only trusted for NON-home
-                        // tabs — a fresh home tab must never inherit an old screenshot.
-                        expectedUrl != Urls.DEFAULT_HOME
-                    }
-                    // 16-bit — half the memory; a card-sized preview shows no difference
-                    if (ok) bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath,
-                        android.graphics.BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
-                }
-            } catch (_: Exception) {}
-            val result = bmp
-            main.post {
-                // Keep the decoded preview — every switcher rebuild (closing a tab
-                // rebuilds the grid) showed placeholders, then the images: flicker
-                if (result != null && tab.thumbnail == null && !tab.incognito) tab.thumbnail = result
-                cb(result)
-            }
-        }
-    }
-
-    /** Decodes the saved previews of the session ahead of time (after the
-     *  start has settled), so the first opening of the tab switcher shows every
-     *  card with its picture at once instead of filling them in one by one. */
-    fun prewarmThumbnails() {
-        for (t in tabs.toList()) {
-            if (t.thumbnail == null && !t.isHome && !t.incognito) loadPersistedThumbnail(t) { }
-        }
-    }
-
-    private fun deleteThumbnail(tab: Tab) {
-        val f = thumbFile(tab.id)
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            try { if (f.exists()) f.delete() } catch (_: Exception) {}
-        }
-    }
-
-    /** Delete preview files that belong to no live tab (startup sweep). */
-    fun sweepOrphanThumbnails() {
-        val dir = File(context.filesDir, "thumbs")
-        if (!dir.isDirectory) return
-        val liveIds = tabs.map { it.id }.toHashSet()
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            try { dir.listFiles()?.forEach { f ->
-                val n = f.name.substringBefore('.').toLongOrNull()
-                if (n == null || n !in liveIds) f.delete()
-            } } catch (_: Exception) {}
-        }
     }
 
     fun effectiveAppearance(tab: Tab): Int = if (tab.appearance >= 0) tab.appearance else Prefs.pageAppearance
@@ -759,8 +607,8 @@ class TabManager(private val context: Context) {
     fun sleep(tab: Tab) {
         val wv = tab.webView ?: return
         tab.scrollY = wv.scrollY
-        captureThumbnail(tab)
-        persistThumbnail(tab)   // Preview survives eviction
+        capture(tab)
+        previews.persist(tab)
         // Snapshot WebView state BEFORE destroying it — selecting the tab again
         // restores the session (history kept).
         try {
@@ -808,16 +656,6 @@ class TabManager(private val context: Context) {
             wv.destroy()
         } catch (_: Exception) {}
         tab.webView = null
-    }
-
-    fun destroyAll() {
-        MediaControls.clear()
-        tabs.toList().forEach {
-            deleteThumbnail(it)
-            destroy(it)
-        }
-        tabs.clear()
-        current = null
     }
 
     // domain settings cache (host -> settings); refreshed by MainActivity on changes
@@ -869,6 +707,7 @@ class TabManager(private val context: Context) {
                     // screen goes in its own field, for the "Continue" card only
                     put("url", t.pageUrlSnapshot.ifEmpty { t.startUrl })
                     t.pageUnderHome?.let { put("under", it) }
+                    if (t.title.isNotEmpty()) put("t", t.title)
                     put("lu", t.lastUsed)   // "Continue" = the most recent tab, also after a restart
                     put("incognito", t.incognito)
                     put("desktop", t.desktop)
@@ -950,6 +789,7 @@ class TabManager(private val context: Context) {
                 t.pinned = o.optBoolean("p", false)   // Pinned tabs survive restarts
                 t.scrollY = o.optInt("sy", 0)
                 t.pendingScrollRestore = t.scrollY > 0
+                t.title = o.optString("t")
                 t.lastUsed = o.optLong("lu", t.lastUsed)
                 t.savedUnder = o.optString("under").takeIf { it.startsWith("http") }
                 restored.add(t)

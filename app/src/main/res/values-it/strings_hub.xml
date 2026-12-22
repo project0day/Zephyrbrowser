@@ -55,6 +55,12 @@
     <string name="weather_city_hint">es. Roma</string>
     <string name="weather_city_msg">Lascia vuoto per rilevare automaticamente la città (in base all\'indirizzo di rete; una VPN può dare un risultato sbagliato).</string>
     <string name="nav_bar_style">Colore della barra di navigazione</string>
+    <string name="floating_bar">Barra fluttuante</string>
+    <string name="floating_bar_sum">Home, indirizzo, schede e menu in un\'unica barra sopra la pagina. Richiede la barra in alto</string>
+    <string name="top_haze_strength">Densità del velo in alto</string>
+    <string name="nav_haze_strength">Densità del velo in basso</string>
+    <string name="nav_haze">Velo sotto i pulsanti</string>
+    <string name="nav_haze_sum">La pagina si vede sotto i pulsanti di navigazione. Se disattivato, la barra ha un colore pieno</string>
     <string-array name="nav_bar_styles">
         <item>Come il sito</item>
         <item>Come la barra degli strumenti</item>

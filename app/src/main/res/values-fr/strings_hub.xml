@@ -55,6 +55,12 @@
     <string name="weather_city_hint">ex. Paris</string>
     <string name="weather_city_msg">Laissez vide pour détecter la ville automatiquement (d\'après l\'adresse réseau ; un VPN peut la fausser).</string>
     <string name="nav_bar_style">Couleur de la barre de navigation</string>
+    <string name="floating_bar">Barre flottante</string>
+    <string name="floating_bar_sum">Accueil, adresse, onglets et menu dans une seule barre sur la page. Nécessite la barre en haut</string>
+    <string name="top_haze_strength">Densité du voile en haut</string>
+    <string name="nav_haze_strength">Densité du voile en bas</string>
+    <string name="nav_haze">Voile sous les boutons</string>
+    <string name="nav_haze_sum">La page reste visible sous les boutons de navigation. Désactivé, la barre a une couleur unie</string>
     <string-array name="nav_bar_styles">
         <item>Comme le site</item>
         <item>Comme la barre d\'outils</item>

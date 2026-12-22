@@ -17,6 +17,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.zephyr.browser.PrivateColors
 import com.zephyr.browser.FaviconLoader
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
@@ -26,11 +27,9 @@ import com.zephyr.browser.TabManager
  * Tab switcher:
  * - NO segmented "Regular/Private" bar — compact ICON tabs live in the HEADER row,
  *   centered, aligned with the "Tabs" title (user request);
- * - Cards are full-bleed page THUMBNAILS with the favicon + title + domain overlaid
- *   INSIDE the card on a bottom scrim;
- * - fresh capture on open (MainActivity.captureAllThumbnails) so the current tab
- *   always shows a real screenshot; tabs without a preview get a branded
- *   favicon placeholder instead of the old house icon;
+ * - a card is the picture of the page: the site and the close button on a dark
+ *   strip over its top, the page's title over its bottom. Without a picture the
+ *   site's icon stands in;
  * - swipe a card left/right to close it.
  */
 class TabSwitcherView @JvmOverloads constructor(
@@ -56,7 +55,20 @@ class TabSwitcherView @JvmOverloads constructor(
     var onSectionChange: ((Boolean) -> Unit)? = null
 
     /** Which section is displayed (drives the whole palette — leak fix). */
-    private var incognitoSection = false
+    var incognitoSection = false
+
+    /** The color this screen is painted in; the system bars continue it. */
+    val surface: Int get() = sectionBg(incognitoSection)
+
+    /** What the navigation bar covers at the bottom: cards scroll clear of it. */
+    var bottomInset: Int = 0
+        set(v) {
+            if (field == v) return
+            field = v
+            list.setPadding(dp(12), dp(8), dp(12), dp(96) + v)
+            (fab.layoutParams as LayoutParams).bottomMargin = dp(28) + v
+            fab.requestLayout()
+        }
 
     // Live search over tab titles/urls (empty = show everything)
     private var searchQuery = ""
@@ -323,16 +335,39 @@ class TabSwitcherView @JvmOverloads constructor(
         refresh()
     }
 
-    /** Synced from MainActivity when the current tab mode changes. */
-    fun setIncognito(incognito: Boolean) {
-        setBackgroundColor(sectionBg(incognitoSection))
-    }
-
     /** Set by MainActivity.openTabSwitcher — the next refresh plays the cascade */
     var playEntrance = false
 
+    /** A built card and what it was built from: a change to one tab rebuilds one card. */
+    private class Built(var from: String, val view: View)
+    private val built = HashMap<Long, Built>()
+
+    private fun lookOf(tab: TabManager.Tab, cardW: Int, thumbH: Int): String {
+        val mgr = tabManager()
+        val shot = if (tab.isHome) mgr?.previews?.homeShot(tab.incognito) else tab.thumbnail
+        return listOf(tab.isHome, tab.title, tab.pageUrlSnapshot, System.identityHashCode(shot), tab.pinned,
+            mgr?.current === tab, incognitoSection, cardW, thumbH, Prefs.accentOrDefault(accentColor())).joinToString("|")
+    }
+
+    private fun cellOf(tab: TabManager.Tab, cardW: Int, thumbH: Int): View {
+        val look = lookOf(tab, cardW, thumbH)
+        built[tab.id]?.takeIf { it.from == look }?.let { b ->
+            (b.view.parent as? android.view.ViewGroup)?.removeView(b.view)
+            for (v in listOf(b.view, (b.view as FrameLayout).getChildAt(0))) {
+                v.animate().cancel()
+                v.alpha = 1f; v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f
+            }
+            return b.view
+        }
+        val card = tabCard(tab, cardW, thumbH)
+        card.setOnLongClickListener { showGroupDialog(tab); true }
+        return swipeClose(card, tab).also { built[tab.id] = Built(look, it) }
+    }
+
     fun refresh() {
         val mgr = tabManager() ?: return
+        // an opening builds afresh: site icons may have arrived since
+        if (playEntrance) built.clear() else built.keys.retainAll(mgr.tabs.map { it.id }.toSet())
         var tabs = if (incognitoSection) mgr.privateTabs() else mgr.regularTabs()
         setBackgroundColor(sectionBg(incognitoSection))
         // Live search — filter cards by title/url before sectioning
@@ -394,12 +429,7 @@ class TabSwitcherView @JvmOverloads constructor(
                     }
                     list.addView(row)
                 }
-                val card = tabCard(tab, cardW, thumbH)
-                card.setOnLongClickListener {
-                    showGroupDialog(tab)
-                    true
-                }
-                val wrap = swipeClose(card, tab)
+                val wrap = cellOf(tab, cardW, thumbH)
                 if (tab.id == currentId) currentCard = wrap
                 wrap.layoutParams = LinearLayout.LayoutParams(cardW, thumbH).apply {
                     if (i % 2 == 0) marginEnd = gap
@@ -926,7 +956,7 @@ class TabSwitcherView @JvmOverloads constructor(
         val isCurrent = tabManager()?.current?.id == tab.id
         val inc = incognitoSection
         // Home tabs all show the one shared picture of the home screen
-        val shot: Bitmap? = if (tab.isHome) tabManager()?.homePreviewFor(tab.incognito) else tab.thumbnail
+        val shot: Bitmap? = if (tab.isHome) tabManager()?.previews?.homeShot(tab.incognito) else tab.thumbnail
 
         val card = FrameLayout(context).apply {
             layoutParams = FrameLayout.LayoutParams(cardW, thumbH)
@@ -941,30 +971,23 @@ class TabSwitcherView @JvmOverloads constructor(
         val bg = GradientDrawable().apply {
             cornerRadius = dp(18).toFloat()
             setColor(if (tab.isHome) {
-                if (inc) 0xFF241A3D.toInt() else surfaceColor()
+                if (inc) PrivateColors.SURFACE else surfaceColor()
             } else {
                 if (inc) 0xFF2A1F47.toInt() else cardSurface()
             })
         }
         card.background = bg
         card.clipToOutline = true
-        // FIX: the stroke was on the BACKGROUND, so the screenshot — a
-        // MATCH_PARENT child — painted straight over it the moment it loaded.
-        // That is why it flashed only while the placeholder was up. A
-        // foreground outline is drawn after the children, so it survives.
+        // The outline is a foreground: the picture covers the background. The
+        // current tab wears the accent.
         card.foreground = GradientDrawable().apply {
             cornerRadius = dp(18).toFloat()
-            setColor(0x00000000)
-            setStroke(
-                dp(1).coerceAtLeast(1),
-                if (inc) 0x40FFFFFF
-                else (themeColor(
-                    com.google.android.material.R.attr.colorOutline, 0xFF9AA0A6.toInt()
-                ) and 0x00FFFFFF) or 0x66000000
-            )
+            if (isCurrent) setStroke(dp(3), if (inc) PrivateColors.ACCENT else Prefs.accentOrDefault(accentColor()))
+            else setStroke(dp(1), if (inc) 0x40FFFFFF
+                else (themeColor(com.google.android.material.R.attr.colorOutline, 0xFF9AA0A6.toInt()) and 0x00FFFFFF) or 0x66000000)
         }
 
-        if (shot != null && !shot.isRecycled) {
+        if (shot != null) {
             // The PRIVATE section never shows a readable screenshot — the capture is
             // downscale/upscale-blurred (works on every API level, no RenderEffect
             // needed) and a branded incognito badge sits on top.
@@ -985,145 +1008,89 @@ class TabSwitcherView @JvmOverloads constructor(
                 card.addView(incognitoBadge())
             }
         } else {
-            // Evicted/restarted tabs — pull the PERSISTED preview from disk
-            // asynchronously; until it lands (or if none) show the branded placeholder,
-            // or — the branded HOME MOCK for home tabs.
-            val asyncShot = ImageView(context).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                visibility = View.GONE
-                layoutParams = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-            }
-            card.addView(asyncShot)
-            val placeholder: View = if (tab.isHome) homeMock(inc, cardW) else faviconPlaceholder(tab, inc)
+            // Not in memory (after a restart): the saved picture replaces the
+            // placeholder once it is read
+            val placeholder: View = if (tab.isHome) homeMock(inc, cardW) else faviconPlaceholder(tab)
             card.addView(placeholder)
-            val mgr = tabManager()
-            if (mgr != null && !tab.isHome) mgr.loadPersistedThumbnail(tab) { bmp ->
-                // The switcher may have been rebuilt/closed meanwhile — only touch a card
-                // that is still attached and whose tab has no newer in-memory preview:
-                // the loader keeps the decoded preview as tab.thumbnail BEFORE this
-                // callback — the old «thumbnail == null» test then turned the very bitmap
-                // away. The card may also not be attached yet (built during the activity
-                // re-creation): a detached ImageView takes it fine.
-                val newer = tab.thumbnail?.takeIf { !it.isRecycled && it !== bmp }
-                if (bmp != null && !bmp.isRecycled && newer == null) {
-                    asyncShot.setImageBitmap(bmp)
-                    topCrop(asyncShot, bmp, cardW)
-                    asyncShot.visibility = View.VISIBLE
-                    placeholder.visibility = View.GONE
-                }
+            if (!tab.isHome) tabManager()?.previews?.load(tab) { saved ->
+                if (saved == null) return@load
+                built[tab.id]?.from = lookOf(tab, cardW, thumbH)
+                card.removeView(placeholder)
+                card.addView(ImageView(context).apply {
+                    setImageBitmap(saved)
+                    topCrop(this, saved, cardW)
+                }, 0, FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             }
         }
 
-        // bottom scrim with favicon + title INSIDE the card
-        card.addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                colors = intArrayOf(0x00000000.toInt(), 0xB3000000.toInt())
-                cornerRadius = 0f
-            }
+        if (!tab.isHome) card.addView(TextView(context).apply {
+            text = tab.title.ifEmpty { tab.pageUrlSnapshot }
+            textSize = 12f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(dp(11), dp(22), dp(11), dp(10))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x00000000, 0x99000000.toInt(), 0xCC000000.toInt()))
             layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM)
-            val caption = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(9), dp(7), dp(9), dp(7))
-            }
-            caption.addView(ImageView(context).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15))
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }.also { iv ->
-                if (tab.isHome) {
-                    // Home cards carry the Zephyr mark — never a leftover site
-                    // favicon.
-                    iv.setImageBitmap(zephyrMark())
-                } else if (shot != null && !shot.isRecycled) {
-                    // over a real thumbnail → small bright favicon
-                    iv.setImageBitmap(FaviconLoader.load(context, tab.pageUrlSnapshot, tab.title))
-                } else iv.visibility = View.GONE
-            })
-            caption.addView(TextView(context).apply {
-                text = if (tab.isHome) context.getString(R.string.nav_home)
-                else tab.title.ifEmpty { tab.pageUrlSnapshot }
-                textSize = 11.5f
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setTextColor(0xFFFFFFFF.toInt())
-                typeface = if (isCurrent) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setPadding(dp(5), 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(caption)
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
         })
+        card.addView(cardHeader(tab, card))
+        return card
+    }
 
-        // PIN badge over the thumbnail (top-left, inside)
-        if (tab.pinned) {
-            card.addView(ImageView(context).apply {
-                setImageResource(R.drawable.ic_pin)
-                setPadding(dp(5), dp(5), dp(5), dp(5))
-                layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), Gravity.TOP or Gravity.START).apply {
-                    topMargin = dp(6); leftMargin = dp(6)
-                }
-                imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
-                elevation = dp(4).toFloat()
-                contentDescription = context.getString(R.string.ts_pinned)
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (inc) 0xCC3B2B5E.toInt() else 0x8A000000.toInt())
-                }
-            })
-        }
-
-        // close X over the thumbnail (top-right, inside)
-        card.addView(ImageButton(context).apply {
+    /** The strip over the top of a card: pin, the site's icon and name, close. */
+    private fun cardHeader(tab: TabManager.Tab, card: View): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundColor(if (tab.incognito) 0xF82E1E4F.toInt() else 0xF516181C.toInt())
+        setPadding(dp(11), 0, 0, 0)
+        layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(38), Gravity.TOP)
+        val white = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
+        if (tab.pinned) addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_pin)
+            imageTintList = white
+            contentDescription = context.getString(R.string.ts_pinned)
+            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply { marginEnd = dp(6) }
+        })
+        addView(ImageView(context).apply {
+            // home cards carry the Zephyr mark, never a leftover site icon
+            setImageBitmap(if (tab.isHome) zephyrMark() else FaviconLoader.load(context, tab.pageUrlSnapshot, tab.title))
+            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+        })
+        addView(TextView(context).apply {
+            text = if (tab.isHome) context.getString(R.string.nav_home)
+            else com.zephyr.browser.Urls.domainOf(tab.pageUrlSnapshot).removePrefix("www.").ifEmpty { tab.title }
+            textSize = 12.5f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(white)
+            setPadding(dp(7), 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        addView(ImageButton(context).apply {
             setImageResource(R.drawable.ic_close)
-            setPadding(dp(5), dp(5), dp(5), dp(5))
-            layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.TOP or Gravity.END).apply {
-                topMargin = dp(6); marginEnd = dp(6)
-            }
-            imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
-            elevation = dp(4).toFloat()
+            imageTintList = white
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            background = RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), null, null)
             contentDescription = context.getString(R.string.close)
-            // The card fades/shrinks away first; the grid is rebuilt only after
-            // that
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(38))
+            // the card fades away first; the grid is rebuilt only after that
             setOnClickListener {
                 isEnabled = false
                 card.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(150)
                     .withEndAction { onClose?.invoke(tab) }.start()
             }
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (inc) 0xCC3B2B5E.toInt() else 0x8A000000.toInt())
-            }
-            try {
-                foreground = RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(0x33FFFFFF), null, null)
-            } catch (_: Exception) {}
         })
-
-        // Current tab marker: accent stroke
-        if (isCurrent) {
-            (card.background as GradientDrawable).setStroke(dp(2).coerceAtLeast(2),
-                if (inc) 0xFFA78BFA.toInt() else Prefs.accentOrDefault(accentColor()))
-        }
-        return card
     }
 
     // ---------------- card content placeholders ----------------
 
-    /**
-     * Heavy pixel-blur of a screenshot — downscale to ~18px and upscale back with
-     * bilinear filtering (classic trick, identical visual result to a Gaussian blur
-     * at card size, works on API 24+ without RenderEffect).
-     */
-    private fun blurredShot(src: Bitmap): Bitmap = try {
-        val w = 18
-        val h = (src.height * (w.toFloat() / src.width)).toInt().coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(src, w, h, true)
-        Bitmap.createScaledBitmap(small, src.width, src.height, true)
-    } catch (_: Exception) { src }
+    /** A few pixels of the picture: stretched over the card they read as a blur. */
+    private fun blurredShot(src: Bitmap): Bitmap =
+        Bitmap.createScaledBitmap(src, 18, (src.height * 18 / src.width).coerceAtLeast(1), true)
 
     /**
      * The unique Zephyr incognito badge drawn over blurred private previews — a
@@ -1151,7 +1118,7 @@ class TabSwitcherView @JvmOverloads constructor(
                 }
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(0xFF7C5CE0.toInt(), 0xFF4A3488.toInt(), 0xFF2E1E4F.toInt())
+                    intArrayOf(0xFF7C5CE0.toInt(), 0xFF4A3488.toInt(), PrivateColors.TOP)
                 ).apply { shape = GradientDrawable.OVAL }
                 clipToOutline = true
                 addView(ImageView(context).apply {
@@ -1166,7 +1133,7 @@ class TabSwitcherView @JvmOverloads constructor(
             text = context.getString(R.string.ts_private_badge)
             textSize = 11f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(0xFFEDE7FB.toInt())
+            setTextColor(PrivateColors.ON_SURFACE)
             gravity = Gravity.CENTER
             maxLines = 1
             setPadding(dp(10), dp(8), dp(10), dp(4))
@@ -1192,13 +1159,13 @@ class TabSwitcherView @JvmOverloads constructor(
         else (cardSurface() and 0x00FFFFFF) or (0x80 shl 24)
         val pillFill = if (inc) 0xFF3B2B5E.toInt()
         else (onSurfaceColor() and 0x00FFFFFF) or (0x1F000000).toInt()
-        val accent = if (inc) 0xFFA78BFA.toInt() else accentColor()
+        val accent = if (inc) PrivateColors.ACCENT else accentColor()
         val markFill = (accent and 0x00FFFFFF) or (0x33 shl 24)
 
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(14), dp(16), dp(14), dp(36))
+            setPadding(dp(14), dp(54), dp(14), dp(14))   // below the card's header
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
 
@@ -1300,7 +1267,7 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /** Branded favicon placeholder for non-home tabs without a preview. */
-    private fun faviconPlaceholder(tab: TabManager.Tab, inc: Boolean): View {
+    private fun faviconPlaceholder(tab: TabManager.Tab): View {
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -1312,15 +1279,6 @@ class TabSwitcherView @JvmOverloads constructor(
             }
             iv.setImageBitmap(FaviconLoader.load(context, tab.pageUrlSnapshot, tab.title))
             addView(iv)
-            addView(TextView(context).apply {
-                text = if (tab.isHome) context.getString(R.string.nav_home)
-                else com.zephyr.browser.Urls.domainOf(tab.pageUrlSnapshot).ifEmpty { tab.title }
-                textSize = 11.5f
-                maxLines = 1
-                gravity = Gravity.CENTER
-                setPadding(dp(6), dp(8), dp(6), 0)
-                setTextColor(if (inc) 0xFFB7A7DA.toInt() else onSurfaceVariantColor())
-            })
         }
     }
 
@@ -1328,12 +1286,12 @@ class TabSwitcherView @JvmOverloads constructor(
 
     private fun styleChrome(shown: Int, regularCount: Int, privateCount: Int) {
         val inc = incognitoSection
-        val headerFg = if (inc) 0xFFEDE7FB.toInt() else onSurfaceColor()
-        val sub = if (inc) 0xFFB7A7DA.toInt() else onSurfaceVariantColor()
-        val accent = if (inc) 0xFFA78BFA.toInt() else accentColor()
+        val headerFg = if (inc) PrivateColors.ON_SURFACE else onSurfaceColor()
+        val sub = if (inc) PrivateColors.ON_VARIANT else onSurfaceVariantColor()
+        val accent = if (inc) PrivateColors.ACCENT else accentColor()
         val selBg = if (inc) 0xFF3B2B5E.toInt() else 0x1A8AB4F8
-        val selFg = if (inc) 0xFFEDE7FB.toInt() else accent
-        val fg = if (inc) 0xFFB7A7DA.toInt() else sub
+        val selFg = if (inc) PrivateColors.ON_SURFACE else accent
+        val fg = if (inc) PrivateColors.ON_VARIANT else sub
 
         hdrTitle.setTextColor(headerFg)
         hdrCount.text = context.getString(R.string.ts_count_fmt, shown)
@@ -1370,7 +1328,7 @@ class TabSwitcherView @JvmOverloads constructor(
         // empty state tint
         (emptyView.getChildAt(1) as? TextView)?.setTextColor(sub)
         (emptyView.getChildAt(0) as? ImageView)?.imageTintList =
-            android.content.res.ColorStateList.valueOf(if (inc) 0xFFB7A7DA.toInt() else sub)
+            android.content.res.ColorStateList.valueOf(if (inc) PrivateColors.ON_VARIANT else sub)
     }
 
     private fun styleFab() {
@@ -1378,7 +1336,7 @@ class TabSwitcherView @JvmOverloads constructor(
             shape = GradientDrawable.OVAL
             orientation = GradientDrawable.Orientation.TL_BR
             // Custom accent (Prefs) drives the regular-section FAB gradient
-            colors = if (incognitoSection) intArrayOf(0xFF6D28D9.toInt(), 0xFFA78BFA.toInt())
+            colors = if (incognitoSection) intArrayOf(0xFF6D28D9.toInt(), PrivateColors.ACCENT)
             else {
                 val acc = Prefs.accentOrDefault(accentColor())
                 intArrayOf(acc, androidx.core.graphics.ColorUtils.blendARGB(acc, 0xFFFFFFFF.toInt(), 0.30f))

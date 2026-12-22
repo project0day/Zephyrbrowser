@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hp_title">Diaporama</string>
+    <string name="hp_on">Afficher les photos à tour de rôle</string>
+    <string name="hp_on_sum">L’écran d’accueil change de photo tout seul</string>
+    <string name="hp_add">Ajouter des photos de la galerie</string>
+    <string name="hp_every">Changer la photo</string>
+    <string name="hp_remove">Retirer la photo</string>
+    <string name="hp_full">Le diaporama est plein : retirez d’abord une photo</string>
+    <string name="hp_added">Photos ajoutées : %1$d</string>
+    <string-array name="hp_every_items">
+        <item>Chaque minute</item>
+        <item>À chaque ouverture</item>
+        <item>Chaque heure</item>
+        <item>Chaque jour</item>
+    </string-array>
+</resources>

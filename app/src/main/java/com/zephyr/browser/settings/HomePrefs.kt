@@ -20,6 +20,7 @@ import com.zephyr.browser.HomeToolsEditor
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.panels.PanelUi
+import com.zephyr.browser.HomePhotos
 import com.zephyr.browser.ui.HomeBackground
 import com.zephyr.browser.ui.HomeStyleKit
 import com.zephyr.browser.ui.ZDialogBuilder
@@ -113,6 +114,7 @@ class HomePrefsFragment : PrefsScreen() {
         card.addView(label(ctx, R.string.sx_bg_color))
         card.addView(colorRow(ctx))
         col.addView(card)
+        slideshow(ctx, col)
 
         col.addView(header(ctx, R.string.sx_content))
         col.addView(columnsRow(ctx))
@@ -421,6 +423,7 @@ class HomePrefsFragment : PrefsScreen() {
             2 -> {
                 col.addView(photoPicker(ctx))
                 col.addView(SettingsUi.note(ctx, R.string.sx_photo_hint))
+                slideshow(ctx, col)
             }
             else -> {
                 col.addView(swatchGrid(ctx, HomeBackground.COLORS.map { c ->
@@ -597,11 +600,13 @@ class HomePrefsFragment : PrefsScreen() {
                 text = getString(R.string.bg_wallpaper_pick)
                 textSize = 14.5f
                 typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
                 setTextColor(SettingsUi.themedColor(ctx, R.attr.colorOnSurface))
                 setPadding(0, ctx.dp(8), 0, 0)
             })
             if (Prefs.wallpaperUri.isNotEmpty()) addView(TextView(ctx).apply {
                 text = getString(R.string.bg_photo_set)
+                gravity = Gravity.CENTER
                 textSize = 12.5f
                 setTextColor(onVar)
             })
@@ -717,8 +722,9 @@ class HomePrefsFragment : PrefsScreen() {
     private fun hex(c: Int) = "#%06X".format(0xFFFFFF and c)
 
     /** Decodes the saved wallpaper at preview size off the main thread. */
-    private fun loadWallpaper(ctx: Context, into: ImageView) {
-        val path = Prefs.wallpaperUri
+    private fun loadWallpaper(ctx: Context, into: ImageView) = loadPhoto(ctx, Prefs.wallpaperUri, 480, into)
+
+    private fun loadPhoto(ctx: Context, path: String, width: Int, into: ImageView) {
         io.launch {
             val bmp = try {
                 fun open() = if (path.startsWith("content:")) ctx.contentResolver.openInputStream(Uri.parse(path))
@@ -726,7 +732,7 @@ class HomePrefsFragment : PrefsScreen() {
                 val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 open()?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
                 var sample = 1
-                while (bounds.outWidth / (sample * 2) >= 480) sample *= 2
+                while (bounds.outWidth / (sample * 2) >= width) sample *= 2
                 open()?.use { android.graphics.BitmapFactory.decodeStream(it, null,
                     android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) }
             } catch (_: Exception) { null }
@@ -775,6 +781,96 @@ class HomePrefsFragment : PrefsScreen() {
             .show()
     }
 
+    private fun slideshow(ctx: Context, col: LinearLayout) {
+        val photos = HomePhotos.list(ctx)
+        col.addView(SettingsUi.sectionHeader(ctx, getString(R.string.hp_title)))
+        if (photos.isNotEmpty()) {
+            col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_image, getString(R.string.hp_on),
+                getString(R.string.hp_on_sum), HomePhotos.isOn(ctx)) { on ->
+                if (on) HomePhotos.turnOn(ctx) else Prefs.setWallpaper("")
+                rebuild()
+            })
+            col.addView(photoStrip(ctx, photos))
+        }
+        col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_add, getString(R.string.hp_add),
+            "${photos.size} / ${HomePhotos.MAX}") { pickHomePhotos(HomePhotos.MAX - photos.size) })
+        if (photos.isNotEmpty()) col.addView(SettingsUi.choiceRow(ctx, R.drawable.ic_history, getString(R.string.hp_every),
+            resources.getStringArray(R.array.hp_every_items), Prefs.homePhotoEvery) { Prefs.setHomePhotoEvery(it) })
+    }
+
+    /** The photos in their order; a tap on the cross takes one out. */
+    private fun photoStrip(ctx: Context, photos: List<File>): View {
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(ctx.dp(14), ctx.dp(8), ctx.dp(14), ctx.dp(8))
+        }
+        for (f in photos) {
+            val picture = ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply {
+                    cornerRadius = ctx.dp(14).toFloat()
+                    setColor(SettingsUi.themedColor(ctx, R.attr.colorSurfaceVariant))
+                }
+                clipToOutline = true
+            }
+            loadPhoto(ctx, f.absolutePath, 200, picture)
+            val cell = android.widget.FrameLayout(ctx)
+            cell.addView(picture, android.widget.FrameLayout.LayoutParams(ctx.dp(72), ctx.dp(112)))
+            cell.addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_close)
+                imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
+                setPadding(ctx.dp(5), ctx.dp(5), ctx.dp(5), ctx.dp(5))
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+                contentDescription = getString(R.string.hp_remove)
+                setOnClickListener { HomePhotos.remove(ctx, f); rebuild() }
+            }, android.widget.FrameLayout.LayoutParams(ctx.dp(26), ctx.dp(26), Gravity.TOP or Gravity.END)
+                .apply { setMargins(0, ctx.dp(4), ctx.dp(4), 0) })
+            row.addView(cell, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = ctx.dp(8) })
+        }
+        return android.widget.HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
+
+    /** The system photo picker: only the chosen photos are shared, no storage permission. */
+    private fun pickHomePhotos(room: Int) {
+        if (room <= 0) { Toast.makeText(context ?: return, R.string.hp_full, Toast.LENGTH_SHORT).show(); return }
+        val documents = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        val picker = if (android.os.Build.VERSION.SDK_INT < 33) null
+        else Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply {
+            type = "image/*"
+            if (room > 1) putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,
+                room.coerceAtMost(android.provider.MediaStore.getPickImagesMaxLimit()))
+        }
+        for (i in listOfNotNull(picker, documents)) try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(i, SettingsActivity.RC_HOME_PHOTOS)
+            return
+        } catch (_: Exception) {}
+    }
+
+    private fun addHomePhotos(data: Intent) {
+        val ctx = context?.applicationContext ?: return
+        val uris = data.clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } }
+            ?: listOfNotNull(data.data)
+        io.launch {
+            val added = HomePhotos.add(ctx, uris)
+            withContext(Dispatchers.Main) {
+                if (added > 0 && !HomePhotos.isOn(ctx)) HomePhotos.turnOn(ctx)
+                Toast.makeText(ctx, if (added > 0) ctx.getString(R.string.hp_added, added)
+                    else ctx.getString(R.string.bg_photo_failed), Toast.LENGTH_SHORT).show()
+                bgTab = 2
+                if (isAdded) rebuild()
+            }
+        }
+    }
+
     private fun pickWallpaper() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -792,6 +888,9 @@ class HomePrefsFragment : PrefsScreen() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == SettingsActivity.RC_WALLPAPER && resultCode == android.app.Activity.RESULT_OK) {
             data?.data?.let { copyWallpaper(it) }
+        }
+        if (requestCode == SettingsActivity.RC_HOME_PHOTOS && resultCode == android.app.Activity.RESULT_OK) {
+            data?.let { addHomePhotos(it) }
         }
     }
 

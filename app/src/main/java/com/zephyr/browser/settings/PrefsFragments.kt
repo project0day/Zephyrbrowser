@@ -118,9 +118,17 @@ class AppearancePrefsFragment : PrefsScreen() {
         barValue = SettingsUi.summaryOf(barRow)
         col.addView(barRow)
         col.addView(navRow(ctx, R.drawable.ic_list, R.string.set_menu, R.string.root_sum_menu, "menu"))
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_widgets, getString(R.string.floating_bar),
+            getString(R.string.floating_bar_sum), Prefs.floatingBar) { Prefs.setFloatingBar(it) })
+        col.addView(SettingsUi.sliderRow(ctx, R.drawable.ic_palette, getString(R.string.top_haze_strength),
+            1, 10, Prefs.topHazeStrength) { Prefs.setTopHazeStrength(it) })
 
         val navNames = resources.getStringArray(R.array.nav_bar_styles)
         col.addView(SettingsUi.sectionHeader(ctx, getString(R.string.nav_bar_style)))
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_palette, getString(R.string.nav_haze),
+            getString(R.string.nav_haze_sum), Prefs.navHaze) { Prefs.setNavHaze(it) })
+        col.addView(SettingsUi.sliderRow(ctx, R.drawable.ic_palette, getString(R.string.nav_haze_strength),
+            1, 10, Prefs.navHazeStrength) { Prefs.setNavHazeStrength(it) })
         col.addView(SettingsUi.choiceRow(ctx, R.drawable.ic_palette, getString(R.string.nav_bar_style),
             navNames, Prefs.navBarStyle) { Prefs.setNavBarStyle(it) })
     }

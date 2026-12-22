@@ -197,6 +197,10 @@ interface BookmarkDao {
     suspend fun delete(b: BookmarkEntity)
     @Query("DELETE FROM bookmarks")
     suspend fun clear()
+    @Query("SELECT * FROM bookmarks WHERE title LIKE '%&%;%'")
+    suspend fun withEntities(): List<BookmarkEntity>
+    @Query("UPDATE bookmarks SET title = :title WHERE id = :id")
+    suspend fun rename(id: Long, title: String)
     @Query("UPDATE bookmarks SET position = :pos WHERE id = :id")
     suspend fun updatePosition(id: Long, pos: Int)
 }
@@ -226,6 +230,8 @@ interface HistoryDao {
     suspend fun page(limit: Int, offset: Int): List<HistoryEntity>
     @Query("SELECT * FROM history WHERE title LIKE '%' || :q || '%' OR url LIKE '%' || :q || '%' ORDER BY visitedAt DESC LIMIT :limit")
     suspend fun searchLimited(q: String, limit: Int): List<HistoryEntity>
+    @Query("SELECT title FROM history WHERE url = :url AND title != '' ORDER BY visitedAt DESC LIMIT 1")
+    suspend fun titleOf(url: String): String?
     @Query("SELECT COUNT(*) FROM history WHERE visitedAt >= :from AND visitedAt < :to")
     suspend fun countBetween(from: Long, to: Long): Int
     @Insert

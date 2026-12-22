@@ -69,9 +69,14 @@ import org.json.JSONTokener
 class MainActivity : AppCompatActivity(), SystemBars.Host {
 
     /** The status and navigation bars: every color and icon change goes through here. */
-    override val systemBars by lazy { SystemBars(window) { keepSystemBarsHiddenIfFullscreen() } }
+    private val navHaze by lazy { EdgeHaze(atTop = false, fadePx = dp(20)) }
+    /** Under the status bar and the floating address bar */
+    private val topHaze by lazy { EdgeHaze(atTop = true, fadePx = dp(28)) }
+    override val systemBars by lazy { SystemBars(window, navHaze) { keepSystemBarsHiddenIfFullscreen() } }
 
     companion object {
+        /** Height of the floating address bar, dp */
+        private const val FLOATING_BAR_H = 50
         /** RequestFocusNodeHref answer for the long-press sheet. */
         private const val MSG_FOCUS_HREF = 9001
         /** How often idle tabs are checked for sleeping. */
@@ -252,6 +257,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         val crashed = CrashRecovery.consume(this)
         PrivateProfile.wipe()   // No private session survives the process
         val restored = tabs.restoreSession()
+        nameRestoredTabs(restored)
         if (restored.isEmpty()) {
             tabs.newTab(Urls.DEFAULT_HOME, Prefs.alwaysIncognito, select = true)
             // The last run crashed and the tabs were not restored by
@@ -272,11 +278,11 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             }
         }
         // Drop preview files of tabs that are no longer in the session
-        tabs.sweepOrphanThumbnails()
-        tabs.loadHomePreview()   // The shared home-card picture
+        tabs.previews.sweep(tabs.tabs)
+        tabs.previews.loadHome()
         // Saved previews decoded once the start has settled → the first
         // tab-switcher opening is instant
-        main.postDelayed({ if (!isFinishing) tabs.prewarmThumbnails() }, 2500)
+        main.postDelayed({ if (!isFinishing) tabs.previews.prewarm(tabs.tabs) }, 2500)
         // The panels can now hand URLs straight into this live instance (same
         // process — no intent system involved in carrying the payload).
         PendingOpen.sink = panelSink
@@ -547,7 +553,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         // instead of only inside a window nobody is looking at
         onScreen = false
         main.removeCallbacks(nightTick)   // Stop the night-schedule minute ticker
-        tabs.current?.let { tabs.captureThumbnail(it) }
+        tabs.current?.let { tabs.capture(it) }
         // WebView.onPause() suspends JS/layout but does NOT reliably stop HTML5
         // media — a YouTube video kept playing audio in the background. Every
         // tab's media elements are paused from JS as well, and a fullscreen video
@@ -564,7 +570,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         // Previews lived only in memory until the switcher opened — Xiaomi
         // unloads the app in the background and they were gone. Changed ones go
         // to disk now.
-        for (t in tabs.tabs.toList()) if (t.thumbDirty && !t.incognito) tabs.persistThumbnail(t)
+        tabs.tabs.forEach { tabs.previews.persist(it) }
         tabs.saveSession()
         // WebView writes cookies to disk only every ~30 s — a login made right
         // before the app was swiped away could be lost. Persist them the moment we
@@ -709,8 +715,13 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             onToggle = { toggleTranslation() }
             onClose = { tabs.current?.translateBarClosed = true; updateTranslateBar() }
         }
+        findViewById<FrameLayout>(R.id.contentStage).let { stage ->
+            stage.addView(View(this).apply { background = topHaze }, stage.indexOfChild(errorOverlay) + 1,
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
         findViewById<FrameLayout>(R.id.contentStage).addView(translateBar,
             com.zephyr.browser.ui.TranslateBar.layoutParams(this))
+        watchInsets()
         findInput = findViewById(R.id.findInput)
         findCount = findViewById(R.id.findCount)
         findViewById<ImageButton>(R.id.btnHome).setOnClickListener { goHome() }
@@ -771,31 +782,49 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         applyBottomSearchBarPosition()
     }
 
+    /** The address bar is one pill over the page instead of a bar above it. */
+    private val floatingBar: Boolean
+        get() = Prefs.floatingBar && !Prefs.bottomSearchBar && Build.VERSION.SDK_INT >= 30
+
+    /** Puts the address bar over the content stage (floating), above or below it. */
+    private fun placeBar() {
+        val stage = findViewById<FrameLayout>(R.id.contentStage)
+        val column = stage.parent as LinearLayout
+        val wasFloating = topBar.parent === stage
+        val inPlace = if (floatingBar) wasFloating
+            else !wasFloating && (column.indexOfChild(topBar) > column.indexOfChild(stage)) == Prefs.bottomSearchBar
+        if (inPlace) return
+        (topBar.parent as ViewGroup).removeView(topBar)
+        val w = ViewGroup.LayoutParams.MATCH_PARENT
+        val h = ViewGroup.LayoutParams.WRAP_CONTENT
+        when {
+            floatingBar -> stage.addView(topBar, FrameLayout.LayoutParams(w, h, Gravity.TOP).apply {
+                marginStart = dp(8); marginEnd = dp(8)
+            })
+            Prefs.bottomSearchBar -> column.addView(topBar, LinearLayout.LayoutParams(w, h))
+            else -> column.addView(topBar, 0, LinearLayout.LayoutParams(w, h))
+        }
+        topBar.minimumHeight = dp(if (floatingBar) FLOATING_BAR_H else 54)
+        if (wasFloating != floatingBar) applyChrome()
+    }
+
+    /** Where what hangs below the address bar starts inside the content stage. */
+    private fun underBar(): Int = (if (floatingBar) contentTop else 0) + dp(6)
+
     fun applyBottomSearchBarPosition() {
+        placeBar()
         applyNavBarColor()   // Bottom omnibox → nav bar matches the toolbar
         try {
-            val parent = topBar.parent as? LinearLayout ?: return
-            val contentStage = findViewById<View>(R.id.contentStage) ?: return
             val wantBottom = Prefs.bottomSearchBar
-            val topIndex = parent.indexOfChild(topBar)
-            val contentIndex = parent.indexOfChild(contentStage)
-            val isBottomNow = topIndex > contentIndex
-            if (wantBottom != isBottomNow) {
-                parent.removeView(topBar)
-                if (wantBottom) {
-                    parent.addView(topBar)
-                } else {
-                    parent.addView(topBar, 0)
-                }
-            }
             // The suggestion list lives inside the content stage — it has to hang
             // off the SAME edge as the bar, otherwise the omnibox sits at the
             // bottom while its suggestions drop from the top of the page.
             (suggestionsPanel.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
                 val g = if (wantBottom) Gravity.BOTTOM else Gravity.TOP
-                if (lp.gravity != g) {
+                val top = if (wantBottom) 0 else underBar()
+                if (lp.gravity != g || urlOverlayPanel?.visibility != View.VISIBLE && lp.topMargin != top) {
                     lp.gravity = g
-                    lp.topMargin = if (wantBottom) 0 else dp(6)
+                    lp.topMargin = top
                     lp.bottomMargin = if (wantBottom) dp(6) else 0
                     suggestionsPanel.layoutParams = lp
                 }
@@ -857,6 +886,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         // (re)bind the URL text — index 0, the URL now leads the row and the
         // three action buttons sit after it (right-aligned)
         (row.getChildAt(0) as? TextView)?.text = url
+        (panel.layoutParams as FrameLayout.LayoutParams).topMargin = underBar()
         panel.visibility = View.VISIBLE
         scrim.visibility = View.VISIBLE
         panel.bringToFront(); scrim.bringToFront(); panel.bringToFront()
@@ -865,7 +895,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         try {
             val lp = suggestionsPanel.layoutParams as? FrameLayout.LayoutParams
             if (lp != null) {
-                lp.topMargin = dp(6) + dp(56)
+                lp.topMargin = underBar() + dp(56)
                 suggestionsPanel.layoutParams = lp
             }
         } catch (_: Exception) {}
@@ -876,7 +906,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
                 if (panel.height <= 0) { panel.post(this); return }
                 try {
                     val lp = suggestionsPanel.layoutParams as? FrameLayout.LayoutParams ?: return
-                    lp.topMargin = dp(6) + panel.height + dp(2)
+                    lp.topMargin = underBar() + panel.height + dp(2)
                     suggestionsPanel.layoutParams = lp
                     suggestionsPanel.bringToFront()
                 } catch (_: Exception) {}
@@ -994,8 +1024,8 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         // the action row while the row was on screen)
         try {
             val lp = suggestionsPanel.layoutParams as? FrameLayout.LayoutParams
-            if (lp != null && lp.topMargin != dp(6)) {
-                lp.topMargin = dp(6)
+            if (lp != null && lp.topMargin != underBar()) {
+                lp.topMargin = underBar()
                 suggestionsPanel.layoutParams = lp
             }
         } catch (_: Exception) {}
@@ -1256,11 +1286,10 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             // Quick cross-fade of the newly attached page
             Anim.fadeIn(wv, 120)
         }
-        applyIncognitoUi(tab.incognito)
+        applyChrome()
         updateOmniboxForTab(tab)
         updateTabCounter()
         if (tabSwitcher.visibility == View.VISIBLE) tabSwitcher.refresh()
-        homeView.setIncognito(tab.incognito)
     }
 
     private fun wireWebView(wv: WebView, tab: TabManager.Tab) {
@@ -1283,7 +1312,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             // The WebView paints ITS OWN background before any page content — a
             // white base flashed through on every dark-page navigation and during
             // translation. The base now follows the effective page appearance.
-            wv.setBackgroundColor(PageTheme.baseColor(tabs.effectiveAppearance(tab), tab.incognito))
+            tabs.paintBase(tab, wv)
             // On editable fields hitTestResult returns EDIT_TYPE (not UNKNOWN),
             // so the old "type != UNKNOWN → consume" branch returned true while
             // showContextMenu() bailed on its null extra — the native selection
@@ -1524,9 +1553,11 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         tabs.current?.fromApp = false
         tabs.current?.let { it.homeLink = if (it.webView?.url?.startsWith("http") == true) link else TabManager.HOME_NONE }
         // The page as the user leaves it is the "Continue" card's preview
-        tabs.current?.takeIf { !it.isHome && !it.incognito && !Prefs.alwaysIncognito && Prefs.homeSitePreviews &&
-            homeView.visibility != View.VISIBLE && tabSwitcher.visibility != View.VISIBLE }
-            ?.webView?.let { wv -> wv.url?.takeIf { it.startsWith("http") }?.let { SitePreviews.capture(wv, it, force = true) } }
+        tabs.current?.takeIf { !it.isHome && homeView.visibility != View.VISIBLE && !switcherVisible }?.let { t ->
+            tabs.capture(t)
+            val shot = t.thumbnail
+            if (shot != null && !t.incognito && !Prefs.alwaysIncognito) SitePreviews.offer(shot, t.thumbnailUrl)
+        }
         hideSuggestions()
         omniboxInput.clearFocus()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(omniboxInput.windowToken, 0)
@@ -1652,6 +1683,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         // INSIDE it (HomePageView.animateContentIn animates the content column over an
         // opaque background — nothing can bleed through).
         homeHeldFor = null   // Home asked for again — no longer waiting on a page
+        hideError()          // it belongs to the page, and lies above the home screen
         homeView.alpha = 1f
         homeView.animate().cancel()
         homeView.visibility = View.VISIBLE
@@ -1661,8 +1693,8 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         // it (JS pause + onPause + delayed second pass for auto-resuming
         // kinogo-style players; see suspendBackgroundMedia).
         suspendBackgroundMedia()
-        applyNavBarColor()
         refreshSiteColor(animate = false)
+        paintBars()
     }
 
     /** The tab whose new page the home screen waits for (see navigate). */
@@ -1681,7 +1713,13 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         homeHeldFor = null
     }
 
-    fun onPageCommitVisible() = releaseHome()
+    /** The document being shown is an error page of the WebView. */
+    private var mainFrameFailed = false
+
+    fun onPageCommitVisible() {
+        releaseHome()
+        if (!mainFrameFailed) hideError()
+    }
 
     /** The page tapped on home will not show (Back, a download): the tab is
      *  home again, over the page it covered before. */
@@ -1694,8 +1732,8 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     private fun hideHome() {
         homeHeldFor = null
         homeView.visibility = View.GONE
-        applyNavBarColor()
         refreshSiteColor(animate = false)
+        paintBars()
     }
 
     /**
@@ -1965,7 +2003,9 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         // pageInnerScroll / SmartPull)
         pageInnerScroll = false
         hideUrlBarOverlay()
-        hideError()
+        // An error screen stays until this page draws: under it is the WebView's own
+        // error page, or the home screen
+        mainFrameFailed = false
         // The «one autofill prompt per page» key lasts one page load
         autofillPromptKey = null
         val tab = tabs.current ?: return
@@ -2020,6 +2060,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
 
     fun onPageFinished(view: WebView, url: String) {
         releaseHome()   // A page that never reported a visible commit
+        if (!mainFrameFailed) hideError()
         val tab = tabs.current ?: return
         val underHome = homeCovers(tab)
         if (!underHome) tab.pageUrlSnapshot = url
@@ -2044,10 +2085,10 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             loadFaviconFor(url)
         }
         AdBlockManager.flushBlocked()
-        // The page reports its bottom color itself (NavColor.HOOK, at document
+        // The page reports its bottom color itself (NavColor.hook, at document
         // start); this only covers WebViews without document-start scripts
         if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            view.evaluateJavascript(NavColor.HOOK, null)
+            view.evaluateJavascript(NavColor.hook(tabs.edges.first, tabs.edges.second, resources.displayMetrics.density), null)
             view.evaluateJavascript(PageTheme.HOOK, null)
         }
         // Snapshot for the home cards — only while the page is really on screen
@@ -2879,8 +2920,10 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         }
     }
 
-    fun onReceivedTitle(title: String) {
-        tabs.current?.let { it.title = title }
+    /** A title belongs to the tab of its WebView: background tabs load too. */
+    fun onReceivedTitle(view: WebView, title: String) {
+        tabs.tabs.firstOrNull { it.webView === view }?.title = title
+        if (!isCurrentView(view)) return
         // The letter-avatar fallback uses the tab title's initial — refresh the
         // omnibox icon when the title lands (Google SERP → "G" instead of the
         // previous page's leftover).
@@ -2952,7 +2995,9 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
 
     fun onMainFrameError(url: String, description: String, code: Int) {
         if (url == "about:blank") return
+        mainFrameFailed = true
         releaseHome()   // The error page replaces the held home screen
+        if (tabs.current?.let { homeCovers(it) } == true) return   // the user has gone home meanwhile
         // There were TWO error UIs fighting each other — this overlay and a
         // separate offline banner. One is enough, so the overlay itself now
         // states the real reason when the device is simply offline.
@@ -3027,8 +3072,8 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     private fun showError(title: String, text: String) {
         errorOverlay.findViewById<TextView>(R.id.errorTitle).text = title
         errorOverlay.findViewById<TextView>(R.id.errorText).text = text
+        errorOverlay.findViewById<View>(R.id.btnErrorRetry).isEnabled = true
         errorOverlay.visibility = View.VISIBLE
-        errorOverlay.bringToFront()
     }
 
     private fun hideError() {
@@ -3316,7 +3361,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
                 Toast.makeText(this, R.string.net_still_offline, Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            hideError()
+            it.isEnabled = false   // until the answer: the page, or the error again
             reload()
         }
     }
@@ -3359,74 +3404,118 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
 
     // ---------------- incognito styling (TOR-like purple gradient) ----------------
 
-    private fun applyIncognitoUi(incognito: Boolean) {
-        if (incognito) {
+    /** The mode of what is on screen: the switcher shows either section, whatever
+     *  the current tab is (closing the last private tab selects a normal one). */
+    private fun chromeIsPrivate(): Boolean =
+        if (switcherVisible) tabSwitcher.incognitoSection else tabs.current?.incognito == true
+
+    /** Paints the toolbar, the system bars and the views behind them for the mode in force. */
+    private fun applyChrome() {
+        homeView.setIncognito(tabs.current?.incognito == true)
+        if (chromeIsPrivate()) {
             rootView.setBackgroundResource(R.drawable.bg_incognito_root)
             // The toolbar is the TOP of the gradient (status bar tint 0xFF2E1E4F
             // continues seamlessly into it); was a flat #241A3D.
-            topBar.setBackgroundResource(R.drawable.bg_incognito_bar)
+            if (floatingBar) paintBar(PrivateColors.TOP) else topBar.setBackgroundResource(R.drawable.bg_incognito_bar)
             paintOmnibox(editing = omniboxInput.hasFocus())
-            omniboxInput.setTextColor(0xFFEDE7FB.toInt())
-            omniboxInput.setHintTextColor(0xFFB7A7DA.toInt())
-            tabCounter.setTextColor(0xFFEDE7FB.toInt())
-            // SetBackgroundResource(same resid) early-returns in View (the existing
-            // drawable is kept) — so the purple tint set here SURVIVED the switch back to
-            // a regular tab. The tint is now applied
-            // EXPLICITLY (mutate!) in BOTH branches.
-            tabCounter.setBackgroundResource(R.drawable.bg_tab_counter)
-            tabCounter.background?.mutate()?.setTint(0xFF3B2B5E.toInt())
-            // System bars are part of the gradient now — clearly purple, not the old
-            // flat grey-ish #1B1230.
-            systemBars.setStatus(0xFF2E1E4F.toInt())
-            systemBars.setNav(0xFF1F1740.toInt())
-            setLightStatusIcons(false)   // dark purple bg → white icons
-            setLightNavIcons(false)      // Nav bar icons too (was white-on-dark by luck)
-            homeView.setIncognito(true)
-            tabSwitcher.setIncognito(true)
+            omniboxInput.setTextColor(PrivateColors.ON_SURFACE)
+            omniboxInput.setHintTextColor(PrivateColors.ON_VARIANT)
+            tintTabCounter(PrivateColors.ON_VARIANT)
         } else {
             rootView.setBackgroundResource(0)
             val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
             rootView.setBackgroundColor(bg)
-            topBar.setBackgroundColor(resolveThemeColor(R.attr.zToolbar))
+            paintBar(resolveThemeColor(R.attr.zToolbar))
             paintOmnibox(editing = omniboxInput.hasFocus())
             // The views whose XML takes these colors from the theme follow the user
             // theme too (the address field, find bar, error page)
             omniboxInput.setTextColor(resolveThemeColor(R.attr.colorOnSurface))
             omniboxInput.setHintTextColor(resolveThemeColor(R.attr.colorOnSurfaceVariant))
-            tabCounter.setTextColor(resolveThemeColor(R.attr.colorOnSurfaceVariant))
+            tintTabCounter(resolveThemeColor(R.attr.colorOnSurfaceVariant))
             // the user theme last: it overrides the defaults above (it used to be
             // overwritten by them — text in a custom-colored field kept theme colors)
             ThemePalette.active(this)?.let { t ->
-                omniboxInput.setTextColor(ThemePalette.onColor(t.field))
-                omniboxInput.setHintTextColor(ThemePalette.onColor(t.field, 0.6f))
-                tabCounter.setTextColor(ThemePalette.onColor(t.toolbar, 0.8f))
+                val field = if (floatingBar) floatingColor(t.toolbar) else t.field
+                omniboxInput.setTextColor(ThemePalette.onColor(field))
+                omniboxInput.setHintTextColor(ThemePalette.onColor(field, 0.6f))
+                tintTabCounter(ThemePalette.onColor(t.toolbar, 0.75f))
                 findBar.setBackgroundColor(t.toolbar)
                 errorOverlay.setBackgroundColor(t.background)
             }
-            // (see the incognito branch): clear the tint explicitly.
-            tabCounter.setBackgroundResource(R.drawable.bg_tab_counter)
-            tabCounter.background?.mutate()?.setTintList(null)
-            systemBars.setStatus(statusBarColorFor(bg))
-            systemBars.setNav(bg)
-            // Restore the THEME's status bar icon appearance (light theme
-            // → dark icons, dark theme → white icons).
-            setLightStatusIcons(themeUsesLightStatusIcons())
-            // Light themes got a LIGHT navigation bar with the DEFAULT (white) nav icons
-            // — invisible buttons. Icon appearance
-            // now follows the theme, same as the status bar.
-            setLightNavIcons(themeUsesLightStatusIcons())
-            homeView.setIncognito(false)
-            tabSwitcher.setIncognito(false)
-            applyNavBarColor()
         }
         applyIconTints()
         // The theme is painted — a site color goes on top of it
         chromeColor = 0
+        paintBars()
         siteColorFor(tabs.current).takeIf { it != 0 }?.let { paintSiteChrome(it); chromeColor = it }
         // Incognito/theme repaints write statusBarColor /
         // systemUiVisibility and RESURRECTED the hidden status bar while a
         // fullscreen video was playing — re-assert the immersive hide then.
         keepSystemBarsHiddenIfFullscreen()
+    }
+
+    /** The address bar in [color]: a full-width bar, or the floating pill. */
+    private fun paintBar(color: Int) {
+        if (!floatingBar) { topBar.setBackgroundColor(color); return }
+        val fill = floatingColor(color)
+        topBar.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(FLOATING_BAR_H) / 2f
+            setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(fill, 0xF2))
+            setStroke(dp(1), ThemePalette.onColor(fill, 0.10f))
+        }
+    }
+
+    /** The pill stands out from the haze of the same [color] around it. */
+    private fun floatingColor(color: Int): Int =
+        ThemePalette.mix(color, 0xFFFFFFFF.toInt(), if (ThemePalette.isDarkColor(color)) 0.10f else 0.6f)
+
+    /** With the site's color on, a page that declares none gives the haze its background's; 0 = the theme's color. */
+    private fun pageHaze(): Int {
+        val tab = tabs.current ?: return 0
+        if (!Prefs.siteColor || !floatingBar || tab.isHome || homeView.visibility == View.VISIBLE) return 0
+        return if (PageTheme.isFilter(tabs.effectiveAppearance(tab))) 0 else tab.siteColor
+    }
+
+    /** The status bar in [color], or the haze of it when the screen goes on beneath. */
+    private fun paintStatus(color: Int) {
+        topHaze.color = color or 0xFF000000.toInt()
+        systemBars.setStatus(color, clear = floatingBar && !switcherVisible)
+    }
+
+    /** Sessions saved before titles were kept: the history knows the pages' names. */
+    private fun nameRestoredTabs(restored: List<TabManager.Tab>) {
+        val nameless = restored.filter { it.title.isEmpty() && !it.incognito }
+            .associateWith { it.pageUnderHome ?: it.pageUrlSnapshot.ifEmpty { it.startUrl } }
+            .filterValues { it.startsWith("http") }
+        if (nameless.isEmpty()) return
+        ioScope.launch {
+            val dao = com.zephyr.browser.db.AppDb.get(applicationContext).historyDao()
+            val names = nameless.mapValues { (_, url) -> try { dao.titleOf(url) } catch (_: Exception) { null } }
+            main.post { for ((t, name) in names) if (t.title.isEmpty() && !name.isNullOrBlank()) t.title = name }
+        }
+    }
+
+    /** The number and its frame in one color, like the icons beside it. */
+    private fun tintTabCounter(color: Int) {
+        tabCounter.setTextColor(color)
+        (tabCounter.background?.mutate() as? android.graphics.drawable.GradientDrawable)?.setStroke(
+            resources.getDimensionPixelSize(R.dimen.tab_counter_stroke), color)
+    }
+
+    /** The system bars for what is on screen now; fullscreen paints its own. */
+    private fun paintBars() {
+        if (fullscreenContainer.visibility == View.VISIBLE) return
+        val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
+        when {
+            switcherVisible -> tabSwitcher.surface.let {
+                paintStatus(it); setLightStatusIcons(!ThemePalette.isDarkColor(it))
+            }
+            chromeIsPrivate() -> { paintStatus(PrivateColors.TOP); setLightStatusIcons(false) }
+            chromeColor != 0 -> { paintStatus(chromeColor); setLightStatusIcons(!ThemePalette.isDarkColor(chromeColor)) }
+            pageHaze() != 0 -> pageHaze().let { paintStatus(it); setLightStatusIcons(!ThemePalette.isDarkColor(it)) }
+            else -> { paintStatus(statusBarColorFor(bg)); setLightStatusIcons(themeUsesLightStatusIcons()) }
+        }
+        applyNavBarColor()
     }
 
     /** Status bar icon appearance. `light` = "light status bar" = DARK icons
@@ -3471,12 +3560,11 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     }
 
     private fun applyIconTints() {
-        val tab = tabs.current
-        val incognito = tab?.incognito == true
+        val incognito = chromeIsPrivate()
         // On a user theme the icons follow its bar color (any color stays readable)
         val custom = ThemePalette.active(this)
-        val tint = if (incognito) 0xFFB7A7DA.toInt() else custom?.let { ThemePalette.onColor(it.toolbar, 0.75f) } ?: resolveThemeColor(R.attr.colorOnSurfaceVariant)
-        val lockTint = if (incognito) 0xFFEDE7FB.toInt() else custom?.let { ThemePalette.onColor(it.field, 0.75f) } ?: resolveThemeColor(R.attr.colorOnSurfaceVariant)
+        val tint = if (incognito) PrivateColors.ON_VARIANT else custom?.let { ThemePalette.onColor(it.toolbar, 0.75f) } ?: resolveThemeColor(R.attr.colorOnSurfaceVariant)
+        val lockTint = if (incognito) PrivateColors.ON_SURFACE else custom?.let { ThemePalette.onColor(it.field, 0.75f) } ?: resolveThemeColor(R.attr.colorOnSurfaceVariant)
         findViewById<ImageButton>(R.id.btnHome).imageTintList = android.content.res.ColorStateList.valueOf(tint)
         findViewById<ImageButton>(R.id.btnMenu).imageTintList = android.content.res.ColorStateList.valueOf(tint)
         btnSiteSecurity.imageTintList = android.content.res.ColorStateList.valueOf(lockTint)
@@ -3489,7 +3577,9 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
      *  or the built-in theme — in display and in edit state. The focus change used
      *  to put the built-in edit drawable back whatever the mode was. */
     private fun paintOmnibox(editing: Boolean) {
-        if (tabs.current?.incognito == true) {
+        // the floating bar is one pill: the field in it has no shape of its own
+        if (floatingBar) { omniboxPill.background = null; return }
+        if (chromeIsPrivate()) {
             omniboxPill.setBackgroundResource(R.drawable.bg_incognito_omnibox)
             return
         }
@@ -3505,9 +3595,9 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     private var chromeAnim: android.animation.ValueAnimator? = null
 
     /** The color the chrome should wear for [tab]: its page's theme-color when the
-     *  setting is on and a normal page is on screen (never home, private, fullscreen). */
+     *  setting is on and a normal page is on screen (never home, private, fullscreen, the switcher). */
     private fun siteColorFor(tab: TabManager.Tab?): Int {
-        if (!Prefs.siteColor || tab == null || tab.incognito || tab.isHome) return 0
+        if (!Prefs.siteColor || tab == null || tab.incognito || tab.isHome || switcherVisible) return 0
         // Under a page palette the site's declared color is not what shows
         if (PageTheme.palette(tabs.effectiveAppearance(tab)) != null) return 0
         if (homeView.visibility == View.VISIBLE || fullscreenContainer.visibility == View.VISIBLE) return 0
@@ -3520,13 +3610,13 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
 
     /** Paints the toolbar, status bar, address field and icons in [bar]. */
     private fun paintSiteChrome(bar: Int) {
-        topBar.setBackgroundColor(bar)
-        systemBars.setStatus(bar)
-        val field = siteFieldColor(bar)
+        paintBar(bar)
+        paintStatus(bar)
+        val field = if (floatingBar) floatingColor(bar) else siteFieldColor(bar)
         omniboxPill.background?.mutate()?.setTint(field)
         omniboxInput.setTextColor(ThemePalette.onColor(field))
         omniboxInput.setHintTextColor(ThemePalette.onColor(field, 0.6f))
-        tabCounter.setTextColor(ThemePalette.onColor(bar, 0.85f))
+        tintTabCounter(ThemePalette.onColor(bar, 0.75f))
         val tint = android.content.res.ColorStateList.valueOf(ThemePalette.onColor(bar, 0.75f))
         findViewById<ImageButton>(R.id.btnHome).imageTintList = tint
         findViewById<ImageButton>(R.id.btnMenu).imageTintList = tint
@@ -3546,7 +3636,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         val from = if (chromeColor != 0) chromeColor else themeBar
         val to = if (want != 0) want else themeBar
         chromeColor = want
-        fun settle() { if (want == 0) applyIncognitoUi(tabs.current?.incognito == true) else paintSiteChrome(want) }
+        fun settle() { if (want == 0) applyChrome() else paintSiteChrome(want) }
         if (!animate || from == 0 || to == 0) { settle(); return }
         chromeAnim = android.animation.ValueAnimator.ofArgb(from, to).apply {
             duration = 220
@@ -3564,11 +3654,10 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     /**
      * With the address bar on top, the status bar continues it — the toolbar color
      * (the built-in themes have toolbar == background, a user theme may not). With
-     * the bar at the bottom the page meets the status bar: [bg]. The tab switcher
-     * covers the toolbar with a page-colored surface — [bg] while it is open.
+     * the bar at the bottom the page meets the status bar: [bg].
      */
     private fun statusBarColorFor(bg: Int): Int =
-        if (Prefs.bottomSearchBar || switcherVisible) bg else resolveThemeColor(R.attr.zToolbar)
+        if (Prefs.bottomSearchBar) bg else resolveThemeColor(R.attr.zToolbar)
 
     fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -3589,17 +3678,14 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
                 if (t.isHome) returnToPageUnderHome(t) else tabs.select(t)
             }
         }
-        // a tab that shows the home screen has a picture of the home screen as its
-        // preview — its card uses the snapshot of the page instead
-        homeView.continueThumb = { id ->
-            tabs.tabs.firstOrNull { it.id == id }?.takeIf { !it.isHome }?.thumbnail?.takeIf { !it.isRecycled }
-        }
-        homeView.continueThumbAsync = { id, cb ->
+        // the tab's own picture; a page never seen by this browser session falls
+        // back to the snapshot of its site
+        homeView.continueThumb = { id, cb ->
             val t = tabs.tabs.firstOrNull { it.id == id }
-            if (t == null) cb(null)
-            else if (t.isHome) SitePreviews.get(t.pageUnderHome ?: "") { b -> cb(b) }
-            // a bitmap that is NOT tab.thumbnail (decoded fresh from disk) → the card owns it
-            else tabs.loadPersistedThumbnail(t) { b -> cb(b) }   // previews are never recycled now — sharing is safe
+            if (t == null) cb(null) else tabs.previews.load(t) { shot ->
+                if (shot != null || t.incognito) cb(shot)
+                else SitePreviews.get(t.pageUnderHome ?: t.pageUrlSnapshot, cb)
+            }
         }
         homeView.continueProvider = {
             // Back from a tab's first page covers it with the home screen
@@ -3624,7 +3710,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         tabSwitcher.onSelect = { tab, card ->
             // The preview is taken BEFORE select() — leaving a tab refreshes
             // previews, and the card shows exactly this picture
-            val shot = if (tab.isHome) tabs.homePreviewFor(tab.incognito) else tab.thumbnail
+            val shot = if (tab.isHome) tabs.previews.homeShot(tab.incognito) else tab.thumbnail
             val from = card?.takeIf { Prefs.tabAnimations }?.let { com.zephyr.browser.ui.TabZoom.boundsOf(it) }
             tabs.select(tab)
             closeTabSwitcher()
@@ -3702,10 +3788,8 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
-        // Browsing the PRIVATE section inside the switcher re-tints the system bars +
-        // toolbar purple while the switcher is open (home content is hidden behind
-        // it, so a full applyIncognitoUi is safe here).
-        tabSwitcher.onSectionChange = { inc -> applyIncognitoUi(inc) }
+        // The bars and the toolbar behind follow the section on screen
+        tabSwitcher.onSectionChange = { applyChrome() }
     }
 
     /** Logical switcher state — true while open; guards the async close animation. */
@@ -3715,23 +3799,14 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         hideUrlBarOverlay()
         switcherVisible = true
         tabs.switcherOpen = true   // Persisted — survives process death
-        tabSwitcher.setSection(tabs.current?.incognito == true)
-        // the status bar now meets the switcher, not the toolbar (statusBarColorFor)
-        applyIncognitoUi(tabs.current?.incognito == true)
-        // Freshen page previews right before showing — the current tab's WebView is attached &
-        // sized, so its card gets a live screenshot: only the page ON SCREEN can be drawn —
-        // the other WebViews are detached (a blank capture, thrown away), yet each one was
-        // rendered in software here, up to 8 of them. They were captured when they were left
-        // (TabManager.select / onPause).
-        tabs.current?.takeIf { !it.isHome }?.let { tabs.captureThumbnail(it) }
-        // The CURRENT home tab has no WebView — capture the home screen itself so its
-        // card shows a real screenshot. MUST run before refresh() below; other
-        // (non-current) home tabs fall back to the branded home mock in cards.
-        if (tabs.current?.isHome == true && homeView.visibility == View.VISIBLE) {
-            tabs.captureHomePreview(homeView, tabs.current?.incognito == true)
+        tabSwitcher.incognitoSection = tabs.current?.incognito == true
+        applyChrome()
+        // Only the page on screen can be drawn; the others were captured as they were left
+        tabs.current?.let { cur ->
+            if (!cur.isHome) tabs.capture(cur)
+            else if (homeView.visibility == View.VISIBLE) tabs.previews.captureHome(homeView, cur.incognito)
         }
-        // Previews also go to disk → cards have images after an app restart
-        for (t in tabs.tabs.toList()) if (t.thumbDirty) tabs.persistThumbnail(t)
+        tabs.tabs.forEach { tabs.previews.persist(it) }
         // Pop-in (fade + scale). Initial state is set BEFORE the view becomes
         // visible so the first frame is already faded/scaled.
         tabSwitcher.alpha = 0f
@@ -3757,9 +3832,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         } else {
             tabSwitcher.visibility = View.GONE
         }
-        // Restore the CURRENT tab's chrome — the user may have been browsing the other
-        // section in the switcher (onSectionChange temporarily re-tinted the bars).
-        applyIncognitoUi(tabs.current?.incognito == true)
+        applyChrome()
     }
 
     // ---------------- engine actions ----------------
@@ -4077,7 +4150,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             val lp = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP
-            ).apply { setMargins(dp(10), dp(10), dp(10), 0) }
+            ).apply { setMargins(dp(10), underBar() + dp(4), dp(10), 0) }
             parent.addView(this, lp)
             offlineBar = this
         }
@@ -5537,6 +5610,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
             level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
         if (pressure && Prefs.tabSleep && ::tabs.isInitialized) tabs.sleepAllBackground()
+        if (pressure && ::tabs.isInitialized && !switcherVisible) tabs.previews.trim(tabs.tabs)
     }
 
     /** A WebView's renderer died. Before, the CURRENT tab was closed whatever
@@ -5815,11 +5889,12 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         } catch (_: Exception) {}
         try { fullscreenContainer.setBackgroundColor(android.graphics.Color.BLACK) } catch (_: Exception) {}
         // The window kept painting the THEME color into statusBarColor
-        // (applyIncognitoUi) — so whenever the bar was visible (peeked, or
+        // (applyChrome) — so whenever the bar was visible (peeked, or
         // resurrected by a late clobber) it showed the theme tint while the nav bar
         // looked properly black. In fullscreen BOTH bars are now painted pure BLACK
         // with white icons — identical appearance, exactly like the navigation bar.
         paintBarsForFullscreen()
+        androidx.core.view.ViewCompat.requestApplyInsets(rootView)
         // Page-load / theme / incognito callbacks firing right after the video
         // goes fullscreen re-write statusBarColor & systemUiVisibility and
         // resurrect the status bar one shot (the nav bar survived only because
@@ -5875,50 +5950,124 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         setLightNavIcons(false)
     }
 
-    /** Restores the REAL bar colors after fullscreen — incognito keeps
-     *  its purple gradient pair, normal tabs get the theme background + the
-     *  theme's icon appearance (mirrors applyIncognitoUi). */
-    private fun restoreBarsAfterFullscreen() {
-        try {
-            if (tabs.current?.incognito == true) {
-                systemBars.setStatus(0xFF2E1E4F.toInt())
-                systemBars.setNav(0xFF1F1740.toInt())
-                setLightStatusIcons(false)
-                setLightNavIcons(false)
-            } else {
-                val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
-                systemBars.setStatus(statusBarColorFor(bg))
-                systemBars.setNav(bg)
-                setLightStatusIcons(themeUsesLightStatusIcons())
-                setLightNavIcons(themeUsesLightStatusIcons())
-                applyNavBarColor()
-            }
-        } catch (_: Exception) {}
-    }
-
     /**
-     * The system navigation bar follows the PAGE — its bottom edge color is
-     * sampled after load, so the bar reads as part of the site (like Chrome
-     * edge-to-edge). Home → theme background; bottom omnibox → toolbar color
-     * (the bar then sits right under it). Mode 1 = always toolbar color, mode 2
-     * = always background. Incognito and fullscreen keep their own paint.
+     * The system navigation bar. By default the page goes on under it, veiled in
+     * the page's own color ([NavHaze]); a page that keeps something at its bottom
+     * edge stops above a solid bar of that color instead. The other styles are
+     * solid bars. Private mode keeps its purple.
      */
     fun applyNavBarColor() {
-        try {
-            if (fullscreenContainer.visibility == View.VISIBLE) return
-            val tab = tabs.current
-            if (tab?.incognito == true) return
-            val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
-            val color = when {
-                Prefs.navBarStyle == 1 || Prefs.bottomSearchBar -> resolveThemeColor(R.attr.zToolbar)
-                Prefs.navBarStyle == 2 -> bg
-                tab == null || homeView.visibility == View.VISIBLE || tab.isHome -> bg
-                tab.siteColor != 0 && !PageTheme.isFilter(tabs.effectiveAppearance(tab)) -> tab.siteColor
-                else -> bg
-            } or 0xFF000000.toInt()
-            systemBars.setNav(color)
-            setLightNavIcons(androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.5)
-        } catch (_: Exception) {}
+        if (fullscreenContainer.visibility == View.VISIBLE) return
+        val haze = Prefs.navHaze && !Prefs.bottomSearchBar && Build.VERSION.SDK_INT >= 30
+        setEdgeToEdge(haze || floatingBar)
+        val tab = tabs.current
+        val onPage = !switcherVisible && tab != null && !tab.isHome && homeView.visibility != View.VISIBLE
+        val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
+        val color = when {
+            switcherVisible -> tabSwitcher.surface
+            chromeIsPrivate() -> PrivateColors.NAV
+            Prefs.bottomSearchBar || !haze && Prefs.navBarStyle == Prefs.NAV_TOOLBAR -> resolveThemeColor(R.attr.zToolbar)
+            !onPage || tab == null || !haze && Prefs.navBarStyle == Prefs.NAV_BACKGROUND -> bg
+            tab.siteColor != 0 && !PageTheme.isFilter(tabs.effectiveAppearance(tab)) -> tab.siteColor
+            else -> bg
+        } or 0xFF000000.toInt()
+        navHaze.strength = Prefs.navHazeStrength
+        val pageFlows = haze && tab != null && tab.flowsUnderBars
+        systemBars.setNav(color, hazy = haze && navInset > 0)
+        setLightNavIcons(androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.5)
+        applyBottomInset(pageFlows)
+        tabs.edges = (if (floatingBar) contentTop else 0) to (if (haze) navInset else 0)
+        applyTopInset(tab, if (pageFlows && imeInset <= navInset) navInset else 0)
+    }
+
+    // ---- the window under the system bars ----
+
+    private var edgeToEdge = false
+    private var navInset = 0
+    private var imeInset = 0
+    private var statusInset = 0
+
+    /** Where the content clears the floating address bar. */
+    private val contentTop: Int get() = statusInset + dp(4 + FLOATING_BAR_H + 6)
+
+    private fun setEdgeToEdge(on: Boolean) {
+        if (edgeToEdge == on) return
+        edgeToEdge = on
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, !on)
+        androidx.core.view.ViewCompat.requestApplyInsets(rootView)
+    }
+
+    /** Edge to edge, the window no longer keeps clear of the bars and the keyboard
+     *  by itself: the root does at the top and the sides, [applyBottomInset] below. */
+    private fun watchInsets() {
+        rootView.foreground = navHaze
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, insets ->
+            if (!edgeToEdge) {
+                v.setPadding(0, 0, 0, 0)
+                navInset = 0; imeInset = 0; statusInset = 0
+                navHaze.barHeight = 0
+                applyNavBarColor()
+                return@setOnApplyWindowInsetsListener insets
+            }
+            val fullscreen = fullscreenContainer.visibility == View.VISIBLE
+            val b = if (fullscreen) androidx.core.graphics.Insets.NONE else insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(b.left, if (floatingBar) 0 else b.top, b.right, 0)
+            if (!fullscreen) statusInset = if (floatingBar) b.top else 0
+            navInset = b.bottom
+            imeInset = if (fullscreen) 0 else insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            navHaze.barHeight = navInset
+            applyNavBarColor()
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    /** What the floating address bar and the status bar take at the top of each view. */
+    private fun applyTopInset(tab: TabManager.Tab?, pageBottom: Int) {
+        val top = if (floatingBar) contentTop else 0
+        val flows = floatingBar && tab != null && tab.flowsUnderBars
+        fun margin(v: View, by: Int) {
+            val lp = v.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+            if (lp.topMargin != by) { lp.topMargin = by; v.layoutParams = lp }
+        }
+        if (floatingBar) margin(topBar, statusInset + dp(4))
+        margin(webContainer, if (flows) 0 else top)
+        margin(findViewById(R.id.pageProgress), if (floatingBar) top - dp(4) else 0)
+        homeView.topInset = top
+        tabSwitcher.setPadding(0, statusInset, 0, 0)
+        topHaze.barHeight = top
+        topHaze.strength = Prefs.topHazeStrength
+        tab?.let { givePageInsets(it, if (flows) top else 0, pageBottom) }
+    }
+
+    /** Has the page of [tab] keep its start and its own bars clear of ours ([NavColor]). */
+    private fun givePageInsets(tab: TabManager.Tab, top: Int, bottom: Int) {
+        val wv = tab.webView ?: return
+        tabs.armEdges(tab, wv)
+        if (tab.pageTopInset == top && tab.pageBottomInset == bottom) return
+        tab.pageTopInset = top
+        tab.pageBottomInset = bottom
+        wv.evaluateJavascript("window.__zInsets&&__zInsets($top,$bottom)", null)
+        (wv.parent as? SwipeRefreshLayout)?.setProgressViewOffset(false, top - dp(40), top + dp(64))
+    }
+
+    /** What the keyboard or the navigation bar takes at the bottom of each view. */
+    private fun applyBottomInset(pageFlows: Boolean) {
+        val typing = imeInset > navInset
+        val under = if (typing) 0 else navInset
+        (findViewById<View>(R.id.contentStage).parent as? View)?.let {
+            val pad = if (typing) imeInset else 0
+            if (it.paddingBottom != pad) it.setPadding(0, 0, 0, pad)
+        }
+        homeView.bottomInset = under
+        tabSwitcher.bottomInset = if (typing) imeInset else navInset
+        fun lift(v: View, by: Int) {
+            val lp = v.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+            if (lp.bottomMargin != by) { lp.bottomMargin = by; v.layoutParams = lp }
+        }
+        lift(webContainer, if (pageFlows) 0 else under)
+        lift(findBar, under)
+        lift(translateBar, under + dp(12))
     }
 
     fun exitFullscreen() {
@@ -5956,13 +6105,14 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             // Bars get their REAL colors back — incognito purple pair or the
             // theme background (was: flat !isDarkTheme() which ignored both
             // incognito and the theme's own light-bar attr).
-            restoreBarsAfterFullscreen()
+            paintBars()
+            androidx.core.view.ViewCompat.requestApplyInsets(rootView)
             // Bring the window back — clear FLAG_FULLSCREEN and restore the theme
             // window background (black leaked through the window background
             // otherwise, e.g. behind transparent bars after fullscreen).
             try {
                 window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-                val wbg = if (tabs.current?.incognito == true) 0xFF241A3D.toInt() else run {
+                val wbg = if (tabs.current?.incognito == true) PrivateColors.SURFACE else run {
                     ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
                 }
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(wbg))
@@ -6037,7 +6187,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             webContainer.removeAllViews()
             val dm = resources.displayMetrics
             val marginX = dp(12)
-            val topSafe = dp(24)     // status bar / cutout zone
+            val topSafe = rootView.paddingTop + statusInset + dp(24)
             val bottomSafe = dp(80)  // nav bar / gesture area
             floatAspect = floatAspectOf(tab)
             val size = floatWindowSize(dm)
@@ -6123,7 +6273,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             // 3) the mini window around the live video view
             val dm = resources.displayMetrics
             val marginX = dp(12)
-            val topSafe = dp(24)
+            val topSafe = rootView.paddingTop + statusInset + dp(24)
             val bottomSafe = dp(80)
             floatAspect = floatAspectOf(tab)
             val size = floatWindowSize(dm)
@@ -6298,7 +6448,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     private fun attachFloatControls(win: FrameLayout, width: Int, height: Int) {
         val dm = resources.displayMetrics
         val marginX = dp(12)
-        val topSafe = dp(24)
+        val topSafe = rootView.paddingTop + statusInset + dp(24)
         val bottomSafe = dp(80)
         // the window may dip below the bottom bound so its center can reach the ✕
         fun dragMaxY() = (dm.heightPixels - (if (win.height > 0) win.height else height) * 0.35f).toFloat()
@@ -6573,17 +6723,6 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         tabs.evictProtected = null
     }
 
-    /** Unused (bar restore now mirrors applyIncognitoUi); kept for
-     *  the next theme-aware feature that needs it. */
-    @Suppress("unused")
-    private fun isDarkTheme(): Boolean {
-        val tv = intArrayOf(android.R.attr.isLightTheme)
-        val ta = theme.obtainStyledAttributes(tv)
-        val light = ta.getBoolean(0, true)
-        ta.recycle()
-        return !light
-    }
-
     // ---------------- JS dialogs ----------------
 
     fun showJsDialog(isAlert: Boolean, message: String, result: JsResult) {
@@ -6673,11 +6812,10 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
                     tab.title, Urls.domainOf(tab.pageUrlSnapshot).ifEmpty { e.host })
             }
             is PageChannel.Event.BottomColor -> {
-                if (tab.incognito) return
                 val c = SiteColor.parse(e.css)
-                if (c == 0 || c == tab.siteColor) return
-                tab.siteColor = c
-                if (tab === tabs.current) applyNavBarColor()
+                if (c != 0) tab.siteColor = c
+                tab.pageTopInset = -1   // the report may come from a new document
+                if (tab === tabs.current) paintBars()
             }
             is PageChannel.Event.ThemeColor -> {
                 tab.themeColor = SiteColor.parse(e.css)
@@ -7813,7 +7951,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     }
 
     fun recreateUi() {
-        applyIncognitoUi(tabs.current?.incognito == true)
+        applyChrome()
         applyBarLayout()
         updateOmniboxForTab(tabs.current)
         updateTabCounter()

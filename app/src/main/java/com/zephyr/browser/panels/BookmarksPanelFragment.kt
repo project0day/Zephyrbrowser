@@ -818,7 +818,7 @@ class BookmarksPanelFragment : Fragment() {
         val re = Regex("<a\\s+[^>]*href\\s*=\\s*\"([^\"]+)\"[^>]*>(.*?)</a>", RegexOption.IGNORE_CASE)
         for (m in re.findAll(text)) {
             val url = m.groupValues[1]
-            val title = m.groupValues[2].replace(Regex("<[^>]+>"), "").trim()
+            val title = com.zephyr.browser.HtmlText.decode(m.groupValues[2].replace(Regex("<[^>]+>"), "").trim())
             if (url.startsWith("http")) out.add(BookmarkEntity(title = title.ifEmpty { url }, url = url))
             if (out.size > 2000) break
         }

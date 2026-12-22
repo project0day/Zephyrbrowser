@@ -55,6 +55,12 @@
     <string name="weather_city_hint">e.g. Moscow</string>
     <string name="weather_city_msg">Leave empty to detect the city automatically (by network address; a VPN can make it wrong).</string>
     <string name="nav_bar_style">Navigation bar color</string>
+    <string name="floating_bar">Floating address bar</string>
+    <string name="floating_bar_sum">Home, address, tabs and menu in one pill over the page. Needs the bar at the top</string>
+    <string name="top_haze_strength">Haze density at the top</string>
+    <string name="nav_haze_strength">Haze density at the bottom</string>
+    <string name="nav_haze">Haze under the buttons</string>
+    <string name="nav_haze_sum">The page shows through under the navigation buttons. When off, the bar has a solid color</string>
     <string-array name="nav_bar_styles">
         <item>Match the site</item>
         <item>Match the toolbar</item>

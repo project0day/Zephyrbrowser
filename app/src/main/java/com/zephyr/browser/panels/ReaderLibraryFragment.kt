@@ -19,6 +19,7 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.zephyr.browser.PrivateColors
 import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.R
@@ -234,14 +235,14 @@ class ReaderLibraryFragment : Fragment() {
             setImageResource(R.drawable.ic_close)
             background = PanelUi.ripple(ctx)
             setPadding(dp(10), dp(10), dp(10), dp(10))
-            imageTintList = android.content.res.ColorStateList.valueOf(0xFFEDE7FB.toInt())
+            imageTintList = android.content.res.ColorStateList.valueOf(PrivateColors.ON_SURFACE)
             setOnClickListener { dialog.dismiss() }
         })
         bar.addView(TextView(ctx).apply {
             text = a.title
             textSize = 13f
             maxLines = 1
-            setTextColor(0xFFEDE7FB.toInt())
+            setTextColor(PrivateColors.ON_SURFACE)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(6); marginEnd = dp(6)
             }

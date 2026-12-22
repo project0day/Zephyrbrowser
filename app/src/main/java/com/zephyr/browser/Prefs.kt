@@ -29,6 +29,8 @@ object Prefs {
         val homeBgColor2 = intPreferencesKey("home_bg_color2")
         val homeBgAngle = intPreferencesKey("home_bg_angle")
         val wallpaperUri = stringPreferencesKey("wallpaper_uri")
+        val homePhotoEvery = intPreferencesKey("home_photo_every")
+        val homePhotoAt = longPreferencesKey("home_photo_at")
         val homeQuick = booleanPreferencesKey("home_quick")
         val homeRecents = booleanPreferencesKey("home_recents")
         val homeBookmarks = booleanPreferencesKey("home_bookmarks")
@@ -180,7 +182,11 @@ object Prefs {
         val homeWeather = booleanPreferencesKey("home_weather")       // weather chip on the Aurora home
         val auroraStyle = intPreferencesKey("aurora_style")           // 0 aurora 1 sunset 2 ocean 3 forest 4 neon 5 mono 6 off
         val weatherCity = stringPreferencesKey("weather_city")       // "" = auto (by network address)
-        val navBarStyle = intPreferencesKey("nav_bar_style")         // 0 site color 1 toolbar 2 background
+        val navBarStyle = intPreferencesKey("nav_bar_style")         // NAV_*
+        val navHaze = booleanPreferencesKey("nav_haze")
+        val navHazeStrength = intPreferencesKey("nav_haze_strength")
+        val floatingBar = booleanPreferencesKey("floating_bar")
+        val topHazeStrength = intPreferencesKey("top_haze_strength")
         val homeSitePreviews = booleanPreferencesKey("home_site_previews") // site snapshots on home cards
         val homeCardsBig = booleanPreferencesKey("home_cards_big")
         val incognitoWallpaper = booleanPreferencesKey("incognito_wallpaper")
@@ -290,6 +296,8 @@ object Prefs {
     var homeBgColor2: Int = 0; private set          // Gradient end color, 0 = plain color
     var homeBgAngle: Int = 0; private set           // Gradient direction (HomeBackground.DIRECTIONS)
     var wallpaperUri: String = ""; private set
+    var homePhotoEvery: Int = 1; private set        // HomePhotos.EVERY_*
+    var homePhotoAt: Long = 0L; private set         // when the shown photo was put up
     var homeQuick: Boolean = true; private set
     var homeRecents: Boolean = true; private set
     var homeBookmarks: Boolean = true; private set
@@ -432,7 +440,17 @@ object Prefs {
     var homeWeather: Boolean = true; private set     // Weather chip
     var auroraStyle: Int = 0; private set            // Urora palette (6 = plain)
     var weatherCity: String = ""; private set        // Chosen city ("" = auto)
-    var navBarStyle: Int = 0; private set            // Nav bar color mode
+    /** The page goes on under the navigation buttons, veiled; off = a solid bar of [navBarStyle] */
+    var navHaze: Boolean = true; private set
+    /** How dense the veils are, 1..10 */
+    var navHazeStrength: Int = 7; private set
+    var topHazeStrength: Int = 9; private set
+    /** The address bar is one pill over the page; off = a full-width bar above it */
+    var floatingBar: Boolean = true; private set
+    const val NAV_SITE = 0
+    const val NAV_TOOLBAR = 1
+    const val NAV_BACKGROUND = 2
+    var navBarStyle: Int = NAV_SITE; private set
     var homeSitePreviews: Boolean = true; private set   // Site snapshots on home
     /** Recents / bookmarks on home as big-preview cards (else the compact ones). */
     var homeCardsBig: Boolean = true; private set
@@ -446,7 +464,7 @@ object Prefs {
     var crashRestore: Boolean = true; private set       // offer the tabs back after a crash
     var instantBack: Boolean = true; private set        // back/forward cache + cache-first tab restore
     var tabAnimations: Boolean = true; private set      // a tab card grows into the page
-    var siteColor: Boolean = true; private set          // toolbar + status bar take the site's theme-color
+    var siteColor: Boolean = false; private set          // toolbar + status bar take the site's theme-color
     var progressGlow: Boolean = true; private set       // shimmering accent load bar
     var actionSheets: Boolean = true; private set       // One action sheet for page long-press, downloads and files
     var sslQuietSub: Boolean = true; private set        // Bad-cert subresources blocked without a dialog
@@ -597,6 +615,8 @@ object Prefs {
             homeBgColor2 = p[K.homeBgColor2] ?: 0
             homeBgAngle = p[K.homeBgAngle] ?: 0
             wallpaperUri = p[K.wallpaperUri] ?: ""
+            homePhotoEvery = (p[K.homePhotoEvery] ?: 1).coerceIn(0, 3)
+            homePhotoAt = p[K.homePhotoAt] ?: 0L
             homeQuick = p[K.homeQuick] ?: true
             homeRecents = p[K.homeRecents] ?: true
             homeBookmarks = p[K.homeBookmarks] ?: true
@@ -779,7 +799,11 @@ object Prefs {
             homeWeather = p[K.homeWeather] ?: true
             auroraStyle = (p[K.auroraStyle] ?: 0).coerceIn(0, 6)
             weatherCity = p[K.weatherCity] ?: ""
-            navBarStyle = (p[K.navBarStyle] ?: 0).coerceIn(0, 2)
+            navBarStyle = (p[K.navBarStyle] ?: NAV_SITE).coerceIn(NAV_SITE, NAV_BACKGROUND)
+            navHaze = p[K.navHaze] ?: true
+            navHazeStrength = (p[K.navHazeStrength] ?: 7).coerceIn(1, 10)
+            floatingBar = p[K.floatingBar] ?: true
+            topHazeStrength = (p[K.topHazeStrength] ?: 9).coerceIn(1, 10)
             homeSitePreviews = p[K.homeSitePreviews] ?: true
             homeCardsBig = p[K.homeCardsBig] ?: true
             incognitoWallpaper = p[K.incognitoWallpaper] ?: true
@@ -791,7 +815,7 @@ object Prefs {
             crashRestore = p[K.crashRestore] ?: true
             instantBack = p[K.instantBack] ?: true
             tabAnimations = p[K.tabAnimations] ?: true
-            siteColor = p[K.siteColor] ?: true
+            siteColor = p[K.siteColor] ?: false
             progressGlow = p[K.progressGlow] ?: true
             sslQuietSub = p[K.sslQuietSub] ?: true
             actionSheets = p[K.actionSheets] ?: true
@@ -904,6 +928,8 @@ object Prefs {
     fun setHomeBgColor(color: Int) { homeBgColor = color; mutate(K.homeBgColor, color) }
     fun setHomeBgColor2(color: Int) { homeBgColor2 = color; mutate(K.homeBgColor2, color) }
     fun setHomeBgAngle(dir: Int) { homeBgAngle = dir; mutate(K.homeBgAngle, dir) }
+    fun setHomePhotoEvery(v: Int) { homePhotoEvery = v.coerceIn(0, 3); mutate(K.homePhotoEvery, homePhotoEvery) }
+    fun setHomePhotoAt(at: Long) { homePhotoAt = at; mutate(K.homePhotoAt, at) }
     fun setWallpaper(uri: String) { wallpaperUri = uri; mutate(K.wallpaperUri, uri) }
     fun setToolbarActions(actions: String) { toolbarActions = actions; mutate(K.toolbarActions, actions) }
     fun setBarLayout(items: String) { barLayout = items; mutate(K.barLayout, items) }
@@ -1183,7 +1209,11 @@ object Prefs {
     fun setHomeWeather(on: Boolean) { homeWeather = on; mutate(K.homeWeather, on) }
     fun setAuroraStyle(v: Int) { auroraStyle = v.coerceIn(0, 6); mutate(K.auroraStyle, auroraStyle) }
     fun setWeatherCity(v: String) { weatherCity = v.trim(); mutate(K.weatherCity, weatherCity) }
-    fun setNavBarStyle(v: Int) { navBarStyle = v.coerceIn(0, 2); mutate(K.navBarStyle, navBarStyle) }
+    fun setNavBarStyle(v: Int) { navBarStyle = v.coerceIn(NAV_SITE, NAV_BACKGROUND); mutate(K.navBarStyle, navBarStyle) }
+    fun setNavHaze(on: Boolean) { navHaze = on; mutate(K.navHaze, on) }
+    fun setNavHazeStrength(v: Int) { navHazeStrength = v.coerceIn(1, 10); mutate(K.navHazeStrength, navHazeStrength) }
+    fun setFloatingBar(on: Boolean) { floatingBar = on; mutate(K.floatingBar, on) }
+    fun setTopHazeStrength(v: Int) { topHazeStrength = v.coerceIn(1, 10); mutate(K.topHazeStrength, topHazeStrength) }
     fun setHomeSitePreviews(on: Boolean) { homeSitePreviews = on; mutate(K.homeSitePreviews, on) }
     fun setHomeCardsBig(on: Boolean) { homeCardsBig = on; mutate(K.homeCardsBig, on) }
     fun setIncognitoWallpaper(on: Boolean) { incognitoWallpaper = on; mutate(K.incognitoWallpaper, on) }

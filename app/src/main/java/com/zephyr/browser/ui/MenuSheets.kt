@@ -23,6 +23,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.zephyr.browser.PrivateColors
 import com.zephyr.browser.AdBlockManager
 import com.zephyr.browser.MainActivity
 import com.zephyr.browser.Prefs
@@ -805,7 +806,7 @@ object MenuSheets {
                 background = ripple(activity)
                 setPadding(dp(activity, 10), dp(activity, 10), dp(activity, 10), dp(activity, 10))
                 layoutParams = LinearLayout.LayoutParams(dp(activity, 42), dp(activity, 42))
-                imageTintList = android.content.res.ColorStateList.valueOf(0xFFEDE7FB.toInt())
+                imageTintList = android.content.res.ColorStateList.valueOf(PrivateColors.ON_SURFACE)
                 contentDescription = desc
                 setOnClickListener { onClick() }
             }
@@ -815,7 +816,7 @@ object MenuSheets {
             textSize = 13f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(0xFFEDE7FB.toInt())
+            setTextColor(PrivateColors.ON_SURFACE)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(activity, 6); marginEnd = dp(activity, 6)
             }

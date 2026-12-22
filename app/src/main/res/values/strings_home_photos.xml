@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hp_title">Photo slideshow</string>
+    <string name="hp_on">Show photos in turn</string>
+    <string name="hp_on_sum">The home screen changes its photo by itself</string>
+    <string name="hp_add">Add photos from the gallery</string>
+    <string name="hp_every">Change the photo</string>
+    <string name="hp_remove">Remove photo</string>
+    <string name="hp_full">The slideshow is full: remove a photo first</string>
+    <string name="hp_added">Photos added: %1$d</string>
+    <string-array name="hp_every_items">
+        <item>Every minute</item>
+        <item>Every time it opens</item>
+        <item>Every hour</item>
+        <item>Every day</item>
+    </string-array>
+</resources>

@@ -16,13 +16,15 @@ import androidx.core.view.WindowInsetsControllerCompat
  * repaints meanwhile (returning to the app, a page's color arriving); taking
  * it away shows the base as it is now, not as it was when the cover went on.
  */
-class SystemBars(private val window: Window, private val afterPaint: () -> Unit = {}) {
+class SystemBars(private val window: Window, private val haze: EdgeHaze, private val afterPaint: () -> Unit = {}) {
 
     /** What a window on top shows in the bars: a shade over the status bar, its own navigation bar color. */
     class Cover(val statusShade: Int, val navColor: Int)
 
     private var status = 0
     private var nav = 0
+    private var navHazy = false
+    private var statusClear = false
     private var statusLight = false
     private var navLight = false
     private val covers = ArrayList<Cover>()
@@ -39,8 +41,10 @@ class SystemBars(private val window: Window, private val afterPaint: () -> Unit 
         navLight = c.isAppearanceLightNavigationBars
     }
 
-    fun setStatus(color: Int) { status = color; paint() }
-    fun setNav(color: Int) { nav = color; paint() }
+    /** [clear]: the screen goes on under the status bar and paints [color] there itself. */
+    fun setStatus(color: Int, clear: Boolean = false) { status = color; statusClear = clear; paint() }
+    /** [hazy]: the screen goes on under the navigation bar, veiled in [color]. */
+    fun setNav(color: Int, hazy: Boolean = false) { nav = color; navHazy = hazy; paint() }
     fun setStatusIcons(light: Boolean) { statusLight = light; paint() }
     fun setNavIcons(light: Boolean) { navLight = light; paint() }
 
@@ -51,11 +55,14 @@ class SystemBars(private val window: Window, private val afterPaint: () -> Unit 
 
     private fun paint() {
         val top = covers.lastOrNull()
+        val hazy = navHazy && top == null
+        haze.color = if (hazy) nav else 0
         try {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
             if (top == null) {
-                window.statusBarColor = status
-                window.navigationBarColor = nav
+                window.statusBarColor = if (statusClear) android.graphics.Color.TRANSPARENT else status
+                window.navigationBarColor = if (hazy) android.graphics.Color.TRANSPARENT else nav
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
                 icons(statusLight, navLight)
             } else {
                 window.statusBarColor = ColorUtils.compositeColors(top.statusShade, status or OPAQUE)

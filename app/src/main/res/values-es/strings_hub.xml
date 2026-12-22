@@ -55,6 +55,12 @@
     <string name="weather_city_hint">p. ej., Madrid</string>
     <string name="weather_city_msg">Déjalo vacío para detectar la ciudad automáticamente (por la dirección de red; una VPN puede hacer que el resultado sea incorrecto).</string>
     <string name="nav_bar_style">Color de la barra de navegación</string>
+    <string name="floating_bar">Barra flotante</string>
+    <string name="floating_bar_sum">Inicio, dirección, pestañas y menú en una sola barra sobre la página. Requiere la barra arriba</string>
+    <string name="top_haze_strength">Densidad del velo superior</string>
+    <string name="nav_haze_strength">Densidad del velo inferior</string>
+    <string name="nav_haze">Velo bajo los botones</string>
+    <string name="nav_haze_sum">La página se ve bajo los botones de navegación. Si se desactiva, la barra tiene un color sólido</string>
     <string-array name="nav_bar_styles">
         <item>Como el sitio</item>
         <item>Como la barra de herramientas</item>

@@ -99,7 +99,7 @@
                 android:paddingEnd="5dp"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp"
-                android:textStyle="bold"
+                android:fontFamily="sans-serif-medium"
                 android:clickable="true"
                 android:contentDescription="@string/tabs"
                 tools:text="3" />

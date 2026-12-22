@@ -170,6 +170,7 @@ open class BrowserClient(
      *  previous page (MainActivity.navigate) can go now. */
     override fun onPageCommitVisible(view: WebView, url: String) {
         CosmeticFilter.apply(view, url)
+        activity.tabs.onFirstDraw(view)
         if (activity.isCurrentView(view)) activity.onPageCommitVisible()
     }
 

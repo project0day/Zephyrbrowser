@@ -129,7 +129,7 @@ class ChromeClient(private val activity: MainActivity) : WebChromeClient() {
     }
 
     override fun onReceivedTitle(view: WebView?, title: String?) {
-        if (title != null) activity.onReceivedTitle(title)
+        if (view != null && title != null) activity.onReceivedTitle(view, title)
     }
 
     override fun onJsAlert(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean {

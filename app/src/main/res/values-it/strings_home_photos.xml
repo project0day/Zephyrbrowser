@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hp_title">Presentazione foto</string>
+    <string name="hp_on">Mostra le foto a turno</string>
+    <string name="hp_on_sum">La schermata iniziale cambia foto da sola</string>
+    <string name="hp_add">Aggiungi foto dalla galleria</string>
+    <string name="hp_every">Cambia foto</string>
+    <string name="hp_remove">Rimuovi foto</string>
+    <string name="hp_full">La presentazione è piena: rimuovi prima una foto</string>
+    <string name="hp_added">Foto aggiunte: %1$d</string>
+    <string-array name="hp_every_items">
+        <item>Ogni minuto</item>
+        <item>A ogni apertura</item>
+        <item>Ogni ora</item>
+        <item>Ogni giorno</item>
+    </string-array>
+</resources>

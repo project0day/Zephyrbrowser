@@ -55,6 +55,12 @@
     <string name="weather_city_hint">Например, Москва</string>
     <string name="weather_city_msg">Оставь пустым — город определится автоматически (по сети; с VPN может ошибаться).</string>
     <string name="nav_bar_style">Цвет панели навигации</string>
+    <string name="floating_bar">Плавающая панель</string>
+    <string name="floating_bar_sum">Домик, адрес, вкладки и меню в одной таблетке поверх страницы. Работает, когда панель сверху</string>
+    <string name="top_haze_strength">Плотность дымки сверху</string>
+    <string name="nav_haze_strength">Плотность дымки снизу</string>
+    <string name="nav_haze">Дымка под кнопками</string>
+    <string name="nav_haze_sum">Под кнопками навигации видно продолжение страницы. Если выключить, панель будет сплошного цвета</string>
     <string-array name="nav_bar_styles">
         <item>Под цвет сайта</item>
         <item>Как верхняя панель</item>

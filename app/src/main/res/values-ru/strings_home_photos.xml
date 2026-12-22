@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hp_title">Слайд-шоу</string>
+    <string name="hp_on">Показывать фото по очереди</string>
+    <string name="hp_on_sum">Главный экран сам меняет фотографию</string>
+    <string name="hp_add">Добавить фото из галереи</string>
+    <string name="hp_every">Менять фото</string>
+    <string name="hp_remove">Убрать фото</string>
+    <string name="hp_full">Слайд-шоу заполнено: сначала уберите фото</string>
+    <string name="hp_added">Добавлено фото: %1$d</string>
+    <string-array name="hp_every_items">
+        <item>Каждую минуту</item>
+        <item>При каждом открытии</item>
+        <item>Каждый час</item>
+        <item>Каждый день</item>
+    </string-array>
+</resources>

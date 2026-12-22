@@ -20,6 +20,7 @@ class SettingsActivity : AppCompatActivity() {
         // RC_OVPN_IMPORT removed with the OpenVPN engine (kept: filter import, wallpaper).
         const val RC_FILTER_IMPORT = 802
         const val RC_WALLPAPER = 803
+        const val RC_HOME_PHOTOS = 804
 
         /**
          * ThemeCard calls act.recreate() which restarts the activity at the ROOT

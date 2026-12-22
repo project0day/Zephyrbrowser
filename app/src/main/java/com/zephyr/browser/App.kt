@@ -58,6 +58,9 @@ class App : Application() {
         SpeedEngine.warmUp(this)
         // the home's sites and feeds are read before the first home draws
         com.zephyr.browser.ui.HomeData.warmUp(this)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try { HtmlText.repairBookmarks(com.zephyr.browser.db.AppDb.get(this@App)) } catch (_: Exception) {}
+        }
         // The VPN's app-wide owner (widget, screen, kill-switch, journal)
         com.zephyr.browser.proxy.VpnController.init(this)
         registerSystemDownloadReceiver()

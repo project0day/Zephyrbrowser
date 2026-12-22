@@ -55,6 +55,12 @@
     <string name="weather_city_hint">z. B. Berlin</string>
     <string name="weather_city_msg">Lass das Feld leer, um die Stadt automatisch zu ermitteln (über die Netzwerkadresse; ein VPN kann das Ergebnis verfälschen).</string>
     <string name="nav_bar_style">Farbe der Navigationsleiste</string>
+    <string name="floating_bar">Schwebende Adressleiste</string>
+    <string name="floating_bar_sum">Startseite, Adresse, Tabs und Menü in einer Leiste über der Seite. Nur mit der Leiste oben</string>
+    <string name="top_haze_strength">Dichte des Schleiers oben</string>
+    <string name="nav_haze_strength">Dichte des Schleiers unten</string>
+    <string name="nav_haze">Schleier unter den Tasten</string>
+    <string name="nav_haze_sum">Die Seite scheint unter den Navigationstasten durch. Ausgeschaltet hat die Leiste eine feste Farbe</string>
     <string-array name="nav_bar_styles">
         <item>Wie die Website</item>
         <item>Wie die Symbolleiste</item>

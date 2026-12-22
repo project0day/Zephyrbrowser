@@ -3,7 +3,6 @@ package com.zephyr.browser
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -29,6 +28,8 @@ object SitePreviews {
     private const val RATIO = 0.6f
     private const val MAX_FILES = 120
     private const val REFRESH_MS = 3 * 3600 * 1000L
+    /** A card needs something to show: less than this share of detail is no picture. */
+    private const val MIN_DETAIL = 0.02f
 
     private lateinit var dir: File
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -50,25 +51,26 @@ object SitePreviews {
 
     private fun file(k: String) = File(dir, "$k.jpg")
 
-    /** Main thread, page on screen. Cheap no-op when a fresh snapshot exists,
-     *  unless [force] (the user is leaving the page right now — that frame is the
-     *  one the home card should show). */
-    fun capture(wv: WebView, url: String, force: Boolean = false) {
+    /** Main thread, page on screen. A snapshot that is still fresh
+     *  is kept. */
+    fun capture(wv: WebView, url: String) {
         if (!::dir.isInitialized || !Prefs.homeSitePreviews || !url.startsWith("http")) return
         val k = key(url) ?: return
         val f = file(k)
-        if (!force && mem.get(k) != null && f.exists() && System.currentTimeMillis() - f.lastModified() < REFRESH_MS) return
-        if (!wv.isAttachedToWindow || wv.width <= 0 || wv.height <= 0) return
+        if (mem.get(k) != null && f.exists() && System.currentTimeMillis() - f.lastModified() < REFRESH_MS) return
+        offer(PageShot.of(wv, W) ?: return, url)
+    }
+
+    /** Makes the site's snapshot out of [shot], a picture of its page. */
+    fun offer(shot: Bitmap, url: String) {
+        if (!::dir.isInitialized || !Prefs.homeSitePreviews || !url.startsWith("http")) return
+        val k = key(url) ?: return
+        val f = file(k)
         try {
-            val h = (W * RATIO).toInt()
-            val bmp = Bitmap.createBitmap(W, h, Bitmap.Config.ARGB_8888)
-            val c = Canvas(bmp)
-            val s = W.toFloat() / wv.width
-            c.scale(s, s)
-            // same path as the tab previews (TabManager.captureThumbnail): draw()
-            // paints the visible viewport at the canvas origin
-            wv.draw(c)
-            if (flat(bmp)) { bmp.recycle(); return }
+            val h = (shot.width * RATIO).toInt().coerceAtMost(shot.height)
+            val strip = Bitmap.createBitmap(shot, 0, PageShot.detailTop(shot, h), shot.width, h)
+            val bmp = if (strip.width == W) strip else Bitmap.createScaledBitmap(strip, W, h * W / strip.width, true)
+            if (PageShot.isBlank(bmp, MIN_DETAIL)) return
             mem.put(k, bmp)
             missing.remove(k)
             io.launch {
@@ -88,7 +90,9 @@ object SitePreviews {
         if (k in missing) { cb(null); return }
         io.launch {
             val f = file(k)
+            // a nearly empty one (saved by an earlier version) is worse than the icon
             val b = try { if (f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null } catch (_: Exception) { null }
+                ?.takeUnless { PageShot.isBlank(it, MIN_DETAIL) }
             if (b != null) mem.put(k, b) else missing.add(k)
             main.post { cb(b) }
         }
@@ -106,20 +110,5 @@ object SitePreviews {
         val files = dir.listFiles() ?: return
         if (files.size <= MAX_FILES) return
         files.sortedBy { it.lastModified() }.take(files.size - MAX_FILES).forEach { it.delete() }
-    }
-
-    /** a capture that is one flat color (page not painted yet) is useless */
-    private fun flat(b: Bitmap): Boolean {
-        val first = b.getPixel(0, 0)
-        var y = 6
-        while (y < b.height) {
-            var x = 8
-            while (x < b.width) {
-                if (b.getPixel(x, y) != first) return false
-                x += 24
-            }
-            y += 14
-        }
-        return true
     }
 }

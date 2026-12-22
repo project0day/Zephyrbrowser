@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
+import com.zephyr.browser.PrivateColors
 import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.ui.Anim
@@ -63,13 +64,13 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
             contentDescription = getString(R.string.pl_back)
             setOnClickListener { finish() }
             imageTintList = android.content.res.ColorStateList.valueOf(
-                if (incognito) 0xFFEDE7FB.toInt()
+                if (incognito) PrivateColors.ON_SURFACE
                 else PanelUi.themedColor(this@PanelsActivity, R.attr.colorOnSurface))
         }
         val title = TextView(this).apply {
             textSize = 19f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(if (incognito) 0xFFEDE7FB.toInt()
+            setTextColor(if (incognito) PrivateColors.ON_SURFACE
             else PanelUi.themedColor(this@PanelsActivity, R.attr.colorOnSurface))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(6)
@@ -118,8 +119,8 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
         if (incognito) {
             // Full incognito chrome — gradient root + purple system bars (was: grey
             // theme bars even for incognito-opened panels).
-            window.statusBarColor = 0xFF2E1E4F.toInt()
-            window.navigationBarColor = 0xFF1F1740.toInt()
+            window.statusBarColor = PrivateColors.TOP
+            window.navigationBarColor = PrivateColors.NAV
             root.setBackgroundResource(R.drawable.bg_incognito_root)
             setLightStatusIcons(false)
             // The NAV bar icons too — the activity theme may be a LIGHT one (dark

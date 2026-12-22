@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.zephyr.browser.PrivateColors
 import com.zephyr.browser.FaviconLoader
 import com.zephyr.browser.DownloadEngine
 import com.zephyr.browser.HomeStyle
@@ -72,6 +73,12 @@ class HomePageView @JvmOverloads constructor(
         isLongClickable = false
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         contentDescription = null
+    }
+    /** The photo going out while the next one fades in over it. */
+    private val bgLeaving = ImageView(context).apply {
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private var bgColorView: View = View(context).apply {
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
@@ -141,6 +148,7 @@ class HomePageView @JvmOverloads constructor(
     init {
         // layer 0: background color + wallpaper (both non-interactive, behind everything)
         addView(bgColorView)
+        addView(bgLeaving)
         addView(bgLayer)
         // Scrim directly above the background, below the content
         addView(scrimView)
@@ -176,7 +184,7 @@ class HomePageView @JvmOverloads constructor(
         privateTitle = TextView(context).apply {
             text = context.getString(R.string.home_private_title)
             textSize = 20f
-            setTextColor(0xFFEDE7FB.toInt())
+            setTextColor(PrivateColors.ON_SURFACE)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
@@ -184,7 +192,7 @@ class HomePageView @JvmOverloads constructor(
         privateBanner.addView(TextView(context).apply {
             text = context.getString(R.string.home_private_subtitle)
             textSize = 13f
-            setTextColor(0xFFB7A7DA.toInt())
+            setTextColor(PrivateColors.ON_VARIANT)
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -287,8 +295,25 @@ class HomePageView @JvmOverloads constructor(
         if (stableW > 0 && (width != stableW || height != stableH)) {
             // window resized (keyboard) → pin the background to the original rect
             bgLayer.layout(bgLayer.left, bgLayer.top, bgLayer.left + stableW, bgLayer.top + stableH)
+            bgLeaving.layout(0, 0, stableW, stableH)
             bgColorView.layout(0, 0, stableW, stableH)
         }
+    }
+
+    /** The next photo of the slideshow, when its time comes while the screen is in view. */
+    private val photoTick = object : Runnable {
+        override fun run() {
+            if (com.zephyr.browser.HomePhotos.advance(context, opening = false)) applyBackground()
+            postDelayed(this, com.zephyr.browser.HomePhotos.MINUTE)
+        }
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        removeCallbacks(photoTick)
+        if (!isVisible || !com.zephyr.browser.HomePhotos.isOn(context)) return
+        if (com.zephyr.browser.HomePhotos.advance(context, opening = true)) applyBackground()
+        postDelayed(photoTick, com.zephyr.browser.HomePhotos.MINUTE)
     }
 
     override fun onAttachedToWindow() {
@@ -305,6 +330,35 @@ class HomePageView @JvmOverloads constructor(
         // destroying it on a transient detach would blank the custom home page.
         stopClockTicker()
         stopDlTicker()
+    }
+
+    /** What the navigation bar covers at the bottom: the background goes on under
+     *  it, the content can be scrolled clear of it. */
+    var bottomInset: Int = 0
+        set(v) {
+            if (field == v) return
+            field = v
+            applyInsets()
+        }
+
+    /** The same for the floating address bar at the top. */
+    var topInset: Int = 0
+        set(v) {
+            if (field == v) return
+            field = v
+            applyInsets()
+        }
+
+    private fun applyInsets() {
+        scroll.setPadding(0, topInset, 0, bottomInset)
+        customWeb?.let(::insetCustomWeb)
+    }
+
+    private fun insetCustomWeb(w: View) {
+        w.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply {
+            topMargin = topInset
+            bottomMargin = bottomInset
+        }
     }
 
     /** Horizontally swipeable row. */
@@ -393,7 +447,7 @@ class HomePageView @JvmOverloads constructor(
         val privatePhoto = incognito && Prefs.incognitoWallpaper && Prefs.wallpaperUri.isNotEmpty()
         if (incognito && !privatePhoto) {
             bgColorView.setBackgroundResource(R.drawable.bg_incognito_root)
-            bgLayer.setImageDrawable(null)
+            clearPhoto()
             scrimView.visibility = View.GONE
             return
         }
@@ -414,7 +468,7 @@ class HomePageView @JvmOverloads constructor(
         // its top and turned one colour into two.
         scrimView.visibility = if (Prefs.wallpaperUri.isNotEmpty()) View.VISIBLE else View.GONE
         val path = Prefs.wallpaperUri
-        if (path.isNotEmpty()) loadWallpaper(path) else bgLayer.setImageDrawable(null)
+        if (path.isNotEmpty()) loadWallpaper(path) else clearPhoto()
     }
 
     /** Decodes the photo background off the main thread, from the local copy in filesDir. */
@@ -425,9 +479,30 @@ class HomePageView @JvmOverloads constructor(
             val target = (resources.displayMetrics.widthPixels * 2).coerceAtLeast(1440)
             val bmp = decodeSampled(path, target)
             withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (Prefs.wallpaperUri == path) bgLayer.setImageBitmap(bmp)
+                if (Prefs.wallpaperUri == path) showPhoto(path, bmp)
             }
         }
+    }
+
+    private fun clearPhoto() {
+        bgLayer.setImageDrawable(null)
+        bgLeaving.setImageDrawable(null)
+        shownPhoto = ""
+    }
+
+    private var shownPhoto = ""
+
+    private fun showPhoto(path: String, bmp: Bitmap?) {
+        val old = bgLayer.drawable
+        val next = old != null && bmp != null && shownPhoto != path && isShown
+        shownPhoto = path
+        bgLayer.animate().cancel()
+        bgLayer.alpha = 1f
+        bgLeaving.setImageDrawable(if (next) old else null)
+        bgLayer.setImageBitmap(bmp)
+        if (!next) return
+        bgLayer.alpha = 0f
+        bgLayer.animate().alpha(1f).setDuration(700).withEndAction { bgLeaving.setImageDrawable(null) }.start()
     }
 
     private fun decodeSampled(source: String, target: Int): Bitmap? {
@@ -505,7 +580,7 @@ class HomePageView @JvmOverloads constructor(
             textSize = 12f
             letterSpacing = 0.07f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(if (incognito) 0xFFB7A7DA.toInt() else onSurfaceVariantColor())
+            setTextColor(if (incognito) PrivateColors.ON_VARIANT else onSurfaceVariantColor())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginStart = dp(2) }
@@ -764,7 +839,7 @@ class HomePageView @JvmOverloads constructor(
         typeface = android.graphics.Typeface.DEFAULT_BOLD
         letterSpacing = 0.02f
         gravity = Gravity.CENTER
-        setTextColor(if (incognito) 0xFFEDE7FB.toInt() else onSurfaceColor())
+        setTextColor(if (incognito) PrivateColors.ON_SURFACE else onSurfaceColor())
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(20) }
@@ -786,13 +861,13 @@ class HomePageView @JvmOverloads constructor(
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             letterSpacing = 0.01f
             gravity = Gravity.CENTER
-            setTextColor(if (incognito) 0xFFEDE7FB.toInt() else onSurfaceColor())
+            setTextColor(if (incognito) PrivateColors.ON_SURFACE else onSurfaceColor())
         }
         clockDate = TextView(context).apply {
             tag = "clock"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(if (incognito) 0xFFB7A7DA.toInt() else onSurfaceVariantColor())
+            setTextColor(if (incognito) PrivateColors.ON_VARIANT else onSurfaceVariantColor())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(6) }
@@ -1049,6 +1124,7 @@ class HomePageView @JvmOverloads constructor(
                 }
             }
             addView(customWeb)   // topmost layer of this FrameLayout, above the scroll
+            customWeb?.let(::insetCustomWeb)
             true
         } catch (t: Throwable) {
             customWeb = null   // a half-built view must not be cached as "ready"
@@ -1179,7 +1255,7 @@ class HomePageView @JvmOverloads constructor(
         box.removeAllViews()
         val ink = hubTextColor()
         val soft = hubSubColor()
-        val accent = if (incognito) 0xFFEDE7FB.toInt() else accentColor()
+        val accent = if (incognito) PrivateColors.ON_SURFACE else accentColor()
         fun addPanel(title: String, action: String? = null, onAction: (() -> Unit)? = null): LinearLayout {
             val p = HomeStyleKit.panel(context, panelFill())
             applyCardShadow(p)
@@ -1204,7 +1280,7 @@ class HomePageView @JvmOverloads constructor(
         placeInGrid(tools.map { t ->
             HomeStyleKit.roundItem(context, context.getString(t.label),
                 HomeStyleKit.glyphPlate(context, t.icon, PULT_PLATE, plateFill(),
-                    if (incognito) 0xFFEDE7FB.toInt() else com.zephyr.browser.settings.SettingsUi.badgeColor(t.icon)),
+                    if (incognito) PrivateColors.ON_SURFACE else com.zephyr.browser.settings.SettingsUi.badgeColor(t.icon)),
                 ink, onOpen = { onTool(t.id) })
         }, PULT_COLUMNS, 6, LinearLayout.LayoutParams.WRAP_CONTENT, into = tp)
         val pages = if (Prefs.homeRecents && !incognito) recents.take(PULT_RECENTS) else emptyList()
@@ -1331,7 +1407,7 @@ class HomePageView @JvmOverloads constructor(
             text = context.getString(if (tilesEditing) R.string.done else R.string.edit)
             textSize = 14f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(if (incognito) 0xFFEDE7FB.toInt() else accentColor())
+            setTextColor(if (incognito) PrivateColors.ON_SURFACE else accentColor())
             setPadding(dp(12), dp(6), dp(4), dp(6))
             setOnClickListener { tilesEditing = !tilesEditing; rebuildQuick() }
         })
@@ -1346,7 +1422,7 @@ class HomePageView @JvmOverloads constructor(
                 onEdit = { editQuickDialog(site) },
                 onRemove = { removeQuickSite(site) })
         } + HomeStyleKit.addTile(context, context.getString(R.string.home_add_site), hubSubColor(),
-            if (incognito) 0xFFEDE7FB.toInt() else accentColor()) { addQuickDialog() }
+            if (incognito) PrivateColors.ON_SURFACE else accentColor()) { addQuickDialog() }
         placeInGrid(cells, columns, 12, dp(104))
     }
 
@@ -1582,7 +1658,7 @@ class HomePageView @JvmOverloads constructor(
             setOnClickListener { Anim.press(this); onNavigate(url) }
         }
         val icon = FaviconLoader.load(context, url, item.title)
-        val thumb = FrameLayout(context).apply {
+        val thumb = sitePicture(url, icon, iconDp = 28, badgeDp = 18, insetDp = 5).apply {
             layoutParams = LinearLayout.LayoutParams(dp(84), dp(62))
             background = GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
@@ -1590,30 +1666,6 @@ class HomePageView @JvmOverloads constructor(
                     else onSurfaceVariantColor() and 0x00FFFFFF or 0x1A000000.toInt())
             }
             clipToOutline = true
-        }
-        val iv = ImageView(context).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setImageBitmap(icon)
-        }
-        thumb.addView(iv)
-        if (!incognito && Prefs.homeSitePreviews) com.zephyr.browser.SitePreviews.get(url) { shot ->
-            if (shot == null || shot.isRecycled) return@get
-            thumb.removeView(iv)
-            thumb.addView(ImageView(context).apply {
-                setImageBitmap(shot)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                layoutParams = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-            })
-            thumb.addView(ImageView(context).apply {
-                setImageBitmap(icon)
-                setPadding(dp(2), dp(2), dp(2), dp(2))
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xF2FFFFFF.toInt()) }
-                layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.BOTTOM or Gravity.START).apply {
-                    leftMargin = dp(5); bottomMargin = dp(5)
-                }
-            })
         }
         cell.addView(thumb)
         val texts = LinearLayout(context).apply {
@@ -1678,7 +1730,7 @@ class HomePageView @JvmOverloads constructor(
         isFocusable = true
         contentDescription = context.getString(labelRes)
         setOnClickListener { Anim.press(this); openPanel(panel) }
-        val tint = if (incognito) 0xFFEDE7FB.toInt() else accentColor()
+        val tint = if (incognito) PrivateColors.ON_SURFACE else accentColor()
         addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_chevron_right)
             imageTintList = android.content.res.ColorStateList.valueOf(tint)
@@ -1724,7 +1776,7 @@ class HomePageView @JvmOverloads constructor(
             maxLines = 1
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             letterSpacing = 0.02f
-            setTextColor(if (incognito) 0xFFEDE7FB.toInt() else accentColor())
+            setTextColor(if (incognito) PrivateColors.ON_SURFACE else accentColor())
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         })
@@ -1732,7 +1784,7 @@ class HomePageView @JvmOverloads constructor(
             setImageResource(R.drawable.ic_chevron_right)
             layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginStart = dp(4) }
             imageTintList = android.content.res.ColorStateList.valueOf(
-                if (incognito) 0xFFEDE7FB.toInt() else accentColor())
+                if (incognito) PrivateColors.ON_SURFACE else accentColor())
         })
         return btn
     }
@@ -1858,6 +1910,31 @@ class HomePageView @JvmOverloads constructor(
      * when». Without a snapshot (none yet, previews off, private) the top
      * shows the icon large on a tint of the site's own colour.
      */
+    /** The site's icon in the middle; its snapshot, once there is one, with the icon as a badge in the corner. */
+    private fun sitePicture(url: String, icon: Bitmap?, iconDp: Int, badgeDp: Int, insetDp: Int): FrameLayout {
+        val box = FrameLayout(context)
+        val mark = ImageView(context).apply {
+            setImageBitmap(icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        box.addView(mark, FrameLayout.LayoutParams(dp(iconDp), dp(iconDp), Gravity.CENTER))
+        if (!incognito && Prefs.homeSitePreviews) com.zephyr.browser.SitePreviews.get(url) { shot ->
+            if (shot == null || shot.isRecycled) return@get
+            box.addView(ImageView(context).apply {
+                setImageBitmap(shot)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            val pad = dp(if (badgeDp > 20) 3 else 2)
+            mark.setPadding(pad, pad, pad, pad)
+            mark.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xF2FFFFFF.toInt()) }
+            mark.elevation = dp(2).toFloat()
+            mark.layoutParams = FrameLayout.LayoutParams(dp(badgeDp), dp(badgeDp), Gravity.BOTTOM or Gravity.START).apply {
+                leftMargin = dp(insetDp); bottomMargin = dp(insetDp)
+            }
+        }
+        return box
+    }
+
     private fun bigCard(title: String, url: String, visitedAt: Long, previewDp: Int = 100, compact: Boolean = false): View {
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -1876,38 +1953,11 @@ class HomePageView @JvmOverloads constructor(
             if (icon == null) 0xFF5F6368.toInt()
             else android.graphics.Bitmap.createScaledBitmap(icon, 1, 1, true).getPixel(0, 0) or 0xFF000000.toInt()
         } catch (_: Throwable) { 0xFF5F6368.toInt() }
-        val preview = FrameLayout(context).apply {
+        col.addView(sitePicture(url, icon, iconDp = (previewDp * 0.4f).toInt().coerceIn(20, 48),
+            badgeDp = if (compact) 18 else 24, insetDp = if (compact) 5 else 8).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(previewDp))
             background = GradientDrawable().apply { setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tint, 0x40)) }
-        }
-        val bigDp = (previewDp * 0.4f).toInt().coerceIn(20, 48)
-        val big = ImageView(context).apply {
-            setImageBitmap(icon)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = FrameLayout.LayoutParams(dp(bigDp), dp(bigDp), Gravity.CENTER)
-        }
-        preview.addView(big)
-        col.addView(preview)
-        if (!incognito && Prefs.homeSitePreviews) com.zephyr.browser.SitePreviews.get(url) { shot ->
-            if (shot == null || shot.isRecycled) return@get
-            preview.removeView(big)
-            preview.addView(ImageView(context).apply {
-                setImageBitmap(shot)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                layoutParams = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-            })
-            preview.addView(ImageView(context).apply {
-                setImageBitmap(icon)
-                setPadding(dp(3), dp(3), dp(3), dp(3))
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xF2FFFFFF.toInt()) }
-                elevation = dp(2).toFloat()
-                val badge = if (compact) 18 else 24
-                layoutParams = FrameLayout.LayoutParams(dp(badge), dp(badge), Gravity.BOTTOM or Gravity.START).apply {
-                    leftMargin = dp(if (compact) 5 else 8); bottomMargin = dp(if (compact) 5 else 8)
-                }
-            })
-        }
+        })
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             if (compact) setPadding(dp(6), dp(5), dp(6), dp(6)) else setPadding(dp(10), dp(9), dp(10), dp(10))
@@ -1952,7 +2002,7 @@ class HomePageView @JvmOverloads constructor(
             setOnClickListener { Anim.press(this); onNavigate(url) }   // Gentle press feedback
         }
         // fixed-height preview strip with the centered favicon (a mini "screenshot" look)
-        val preview = FrameLayout(context).apply {
+        col.addView(sitePicture(url, FaviconLoader.load(context, url, title), iconDp = 30, badgeDp = 18, insetDp = 5).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(54)).apply {
                 bottomMargin = dp(8)
@@ -1962,34 +2012,7 @@ class HomePageView @JvmOverloads constructor(
                 setColor(onSurfaceVariantColor() and 0x00FFFFFF or 0x14000000.toInt())
             }
             clipToOutline = true
-        }
-        val iv = ImageView(context).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        iv.setImageBitmap(FaviconLoader.load(context, url, title))
-        preview.addView(iv)
-        col.addView(preview)
-        // The site's snapshot fills the strip; the favicon shrinks into a badge in
-        // the corner
-        if (!incognito && Prefs.homeSitePreviews) com.zephyr.browser.SitePreviews.get(url) { shot ->
-            if (shot == null || shot.isRecycled) return@get
-            preview.addView(ImageView(context).apply {
-                setImageBitmap(shot)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                layoutParams = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
-            }, 0)
-            iv.layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.BOTTOM or Gravity.START).apply {
-                leftMargin = dp(5); bottomMargin = dp(5)
-            }
-            iv.setPadding(dp(2), dp(2), dp(2), dp(2))
-            iv.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xF2FFFFFF.toInt())
-            }
-            iv.elevation = dp(2).toFloat()
-        }
+        })
         col.addView(TextView(context).apply {
             text = title
             textSize = 12f
@@ -2016,26 +2039,26 @@ class HomePageView @JvmOverloads constructor(
     // ---------------- styling helpers ----------------
 
     private fun tintPrivate() {
-        val (fg, sub) = if (incognito) 0xFFB7A7DA.toInt() to 0xFFEDE7FB.toInt()
+        val (fg, sub) = if (incognito) PrivateColors.ON_VARIANT to PrivateColors.ON_SURFACE
         else onSurfaceVariantColor() to onSurfaceColor()
         fun walk(v: View) {
             // Keep the section accent bar in sync with the mode palette
             if (v.tag == "sectionDot") {
                 (v.background as? GradientDrawable)?.setColor(
-                    if (incognito) 0xFFB7A7DA.toInt() else accentColor())
+                    if (incognito) PrivateColors.ON_VARIANT else accentColor())
             }
             if (v is TextView && v !== searchInput && v.tag != "accent" && v.tag != "clock" && v.tag != "customError") {
-                if (v.parent === bookmarksSection && v.tag == "bmEmpty") v.setTextColor(if (incognito) 0xFFB7A7DA.toInt() else sub)
-                else if (v.textSize < 13f) v.setTextColor(if (incognito) 0xFFB7A7DA.toInt() else sub)
-                else v.setTextColor(if (incognito) 0xFFEDE7FB.toInt() else fg)
+                if (v.parent === bookmarksSection && v.tag == "bmEmpty") v.setTextColor(if (incognito) PrivateColors.ON_VARIANT else sub)
+                else if (v.textSize < 13f) v.setTextColor(if (incognito) PrivateColors.ON_VARIANT else sub)
+                else v.setTextColor(if (incognito) PrivateColors.ON_SURFACE else fg)
             }
             if (v is ImageButton) {
-                v.imageTintList = android.content.res.ColorStateList.valueOf(if (incognito) 0xFFB7A7DA.toInt() else sub)
+                v.imageTintList = android.content.res.ColorStateList.valueOf(if (incognito) PrivateColors.ON_VARIANT else sub)
             }
             if (v is ImageView && v.parent is LinearLayout && v.parent !== searchInput.parent) {
                 // tint the small add icon; favicons stay un-tinted (colored originals)
                 if (v.drawable?.constantState == context.getDrawable(R.drawable.ic_add)?.constantState) {
-                    v.imageTintList = android.content.res.ColorStateList.valueOf(if (incognito) 0xFFB7A7DA.toInt() else sub)
+                    v.imageTintList = android.content.res.ColorStateList.valueOf(if (incognito) PrivateColors.ON_VARIANT else sub)
                 }
             }
             if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
@@ -2043,10 +2066,10 @@ class HomePageView @JvmOverloads constructor(
         walk(this)
         // The clock block follows the mode palette (time strong, date subtle)
         if (lastBuiltVariant != HomeStyle.PHOTO) {
-            clockTime?.setTextColor(if (incognito) 0xFFEDE7FB.toInt() else onSurfaceColor())
-            clockDate?.setTextColor(if (incognito) 0xFFB7A7DA.toInt() else onSurfaceVariantColor())
+            clockTime?.setTextColor(if (incognito) PrivateColors.ON_SURFACE else onSurfaceColor())
+            clockDate?.setTextColor(if (incognito) PrivateColors.ON_VARIANT else onSurfaceVariantColor())
         }
-        searchInput.setTextColor(if (incognito) 0xFFEDE7FB.toInt() else fg)
+        searchInput.setTextColor(if (incognito) PrivateColors.ON_SURFACE else fg)
         searchInput.setHintTextColor(if (incognito) 0x88B7A7DA.toInt() else sub)
         (engineLogo.parent as? LinearLayout)?.background = pillBackground()
     }
@@ -2091,7 +2114,7 @@ class HomePageView @JvmOverloads constructor(
     /** Theme accent (section markers, feed footer) — matches the omnibox ripple blue. */
     private fun accentColor(): Int = themeColor(R.attr.colorPrimary, 0xFF1A73E8.toInt())
 
-    private fun surfaceColor(): Int = themeColor(android.R.attr.windowBackground, if (incognito) 0xFF241A3D.toInt() else 0xFFFFFFFF.toInt())
+    private fun surfaceColor(): Int = themeColor(android.R.attr.windowBackground, if (incognito) PrivateColors.SURFACE else 0xFFFFFFFF.toInt())
     private fun surfaceVariantColor(): Int = themeColor(R.attr.colorSurfaceVariant, 0xFFF1F3F4.toInt())
     private fun onSurfaceColor(): Int = themeColor(R.attr.colorOnSurface, 0xFF202124.toInt())
     private fun onSurfaceVariantColor(): Int = themeColor(R.attr.colorOnSurfaceVariant, 0xFF5F6368.toInt())
@@ -2117,10 +2140,8 @@ class HomePageView @JvmOverloads constructor(
     var onContinue: (Long) -> Unit = {}
     /** (tabId, title, host) of the tab to offer under "Continue", or null. */
     var continueProvider: () -> Triple<Long, String, String>? = { null }
-    /** Preview bitmap of that tab (may be null → branded letter tile). */
-    var continueThumb: (Long) -> android.graphics.Bitmap? = { null }
-    /** Disk fallback — delivers a PRIVATE bitmap on the main thread. */
-    var continueThumbAsync: ((Long, (android.graphics.Bitmap?) -> Unit) -> Unit)? = null
+    /** Delivers the picture of that tab's page, at once when it is in memory. */
+    var continueThumb: (Long, (android.graphics.Bitmap?) -> Unit) -> Unit = { _, cb -> cb(null) }
 
     private var hubHello: LinearLayout? = null
     private var hubContinue: LinearLayout? = null
@@ -2217,8 +2238,8 @@ class HomePageView @JvmOverloads constructor(
         ).apply { topMargin = dp(14) }
     }
 
-    private fun hubTextColor(): Int = if (incognito) 0xFFEDE7FB.toInt() else onSurfaceColor()
-    private fun hubSubColor(): Int = if (incognito) 0xFFB7A7DA.toInt() else onSurfaceVariantColor()
+    private fun hubTextColor(): Int = if (incognito) PrivateColors.ON_SURFACE else onSurfaceColor()
+    private fun hubSubColor(): Int = if (incognito) PrivateColors.ON_VARIANT else onSurfaceVariantColor()
     private fun accent2(): Int = 0xFF14C8B4.toInt()
 
     /** Gradient-filled text span (accent → teal) for the greeting's last word. */
@@ -2253,7 +2274,7 @@ class HomePageView @JvmOverloads constructor(
                 textSize = 13f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 tag = "accent"
-                setTextColor(if (incognito) 0xFFB7A7DA.toInt() else accentColor())
+                setTextColor(if (incognito) PrivateColors.ON_VARIANT else accentColor())
                 setPadding(dp(8), dp(4), dp(4), dp(4))
                 setOnClickListener { onAction?.invoke() }
             })
@@ -2425,45 +2446,29 @@ class HomePageView @JvmOverloads constructor(
             clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(dp(THUMB_W), dp(THUMB_H))
         }
-        // («Canvas: trying to use a recycled bitmap»): the tab's thumbnail is
-        // recycled when a new capture replaces it — the card used to draw that
-        // same object. It now owns a small private copy.
-        val bmp = try {
-            continueThumb(id)?.takeIf { !it.isRecycled }?.let { src ->
-                val w = dp(THUMB_W * 2).coerceAtMost(src.width)
-                val h = (src.height * w.toFloat() / src.width.coerceAtLeast(1)).toInt().coerceAtLeast(1)
-                android.graphics.Bitmap.createScaledBitmap(src, w, h, true).let { if (it === src) src.copy(src.config ?: android.graphics.Bitmap.Config.ARGB_8888, false) else it }
-            }
-        } catch (_: Exception) { null }
-        fun thumbView(b: android.graphics.Bitmap) = ImageView(context).apply {
-            setImageBitmap(b)
-            scaleType = ImageView.ScaleType.MATRIX
-            val s = dp(THUMB_W).toFloat() / b.width.coerceAtLeast(1)
-            imageMatrix = android.graphics.Matrix().apply { setScale(s, s) }
-            layoutParams = android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
-        }
-        if (bmp != null && !bmp.isRecycled) {
-            thumbBox.addView(thumbView(bmp))
-        } else {
-            // No preview in memory (after a restart / an evicted tab) → the one
-            // saved on disk replaces the letter as soon as it is decoded
-            continueThumbAsync?.invoke(id) { disk ->
-                if (disk != null && !disk.isRecycled && thumbBox.isAttachedToWindow) {
-                    thumbBox.removeAllViews()
-                    thumbBox.addView(thumbView(disk))
-                }
-            }
-            thumbBox.addView(TextView(context).apply {
-                text = (host.firstOrNull() ?: 'Z').uppercaseChar().toString()
-                textSize = 22f
-                tag = "accent"
-                gravity = Gravity.CENTER
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(0xFFFFFFFF.toInt())
-                layoutParams = android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT)
-            })
+        thumbBox.addView(TextView(context).apply {
+            text = (host.firstOrNull() ?: 'Z').uppercaseChar().toString()
+            textSize = 22f
+            tag = "accent"
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt())
+        }, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        // the letter stands in until the picture is there
+        continueThumb(id) { shot ->
+            if (shot == null) return@continueThumb
+            thumbBox.removeAllViews()
+            thumbBox.addView(ImageView(context).apply {
+                setImageBitmap(shot)
+                scaleType = ImageView.ScaleType.MATRIX
+                // fills the box whatever the picture's proportions
+                val s = maxOf(dp(THUMB_W).toFloat() / shot.width, dp(THUMB_H).toFloat() / shot.height)
+                val top = com.zephyr.browser.PageShot.detailTop(shot, (dp(THUMB_H) / s).toInt())
+                val side = (shot.width - dp(THUMB_W) / s) / 2
+                imageMatrix = android.graphics.Matrix().apply { setTranslate(-side, -top.toFloat()); postScale(s, s) }
+            }, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
         }
         row.addView(thumbBox)
 
@@ -2477,7 +2482,7 @@ class HomePageView @JvmOverloads constructor(
             textSize = 11f; letterSpacing = 0.07f
             tag = "accent"
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setTextColor(if (incognito) 0xFFB7A7DA.toInt() else accentColor())
+            setTextColor(if (incognito) PrivateColors.ON_VARIANT else accentColor())
         })
         col.addView(TextView(context).apply {
             text = title.ifBlank { host }
