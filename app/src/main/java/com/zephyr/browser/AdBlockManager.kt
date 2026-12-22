@@ -20,9 +20,9 @@ object AdBlockManager {
     @Volatile private var customReady = false
 
     /**
-     * v1.9.27 (crash: OutOfMemoryError, the Java heap went from ~200 MB to the
-     * 384 MB limit in seconds while filters were switched in Settings): every
-     * filter switch starts [reloadAll] on its own coroutine, and reloads ran in
+     * (crash: OutOfMemoryError, the Java heap went from ~200 MB to the 384 MB
+     * limit in seconds while filters were switched in Settings): every filter
+     * switch starts [reloadAll] on its own coroutine, and reloads ran in
      * PARALLEL — each one cleared the engine, then each one added ALL lists, so
      * two or three quick switches left two or three copies of every rule in
      * memory. Loading the lists into the engine is now one job at a time; the
@@ -33,26 +33,18 @@ object AdBlockManager {
     fun init(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
-        engine.addList(BUILTIN_RULES)
-        // custom filter lists loaded async (they can be big)
+        // the built-in rules work from the first request; the user's lists (they can
+        // be big) are parsed in the background and replace them in one step
+        engine.install(AdBlockEngine.Builder().apply { addList(BUILTIN_RULES) })
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO +
             kotlinx.coroutines.SupervisorJob()).launch {
             try {
-                val db = appContext.db
-                var anyStale = false
-                listsLock.withLock {
-                    for (fl in db.filterListDao().allOnce()) {
-                        if (!fl.enabled) continue
-                        val file = filterFile(fl.id)
-                        if (file.exists()) {
-                            engine.addList(file.readText())
-                        }
-                        // v1.7.8: auto-refresh installed lists that are older than 3 days —
-                        // stale lists were silently rotting after the v1.7.2 install
-                        if (System.currentTimeMillis() - fl.updatedAt > 3 * 24 * 3600_000L) anyStale = true
-                    }
+                reloadAll()
+                // lists older than 3 days are fetched again
+                val stale = appContext.db.filterListDao().allOnce().any {
+                    it.enabled && System.currentTimeMillis() - it.updatedAt > 3 * 24 * 3600_000L
                 }
-                if (anyStale) refreshStaleLists()   // outside the lock: it calls reloadAll
+                if (stale) refreshStaleLists()
             } catch (_: Exception) {
             } finally {
                 customReady = true
@@ -60,7 +52,7 @@ object AdBlockManager {
         }
     }
 
-    /** v1.7.8: re-download every enabled list whose copy is stale, then rebuild the engine. */
+    /** Re-download every enabled list whose copy is stale, then rebuild the engine. */
     private suspend fun refreshStaleLists() {
         try {
             val db = appContext.db
@@ -88,26 +80,18 @@ object AdBlockManager {
     // ---------------- matching ----------------
 
     fun shouldBlock(requestUrl: String, pageUrl: String, contentType: String? = null): Boolean {
-        // v1.7.8 (user: «режимы блокировки путают — либо включаем, либо выключаем»):
         // ONE switch. adBlockMode 0 = off, anything else = on (legacy values 1/2/3
         // from old installs all mean "on" now).
         if (Prefs.adBlockMode == 0) return false
-        // v1.7.5 (user: «после VPN youtube периодически пишет — проверьте подключение»):
-        // connectivity/captive-portal probes are NEVER blocked — a probe swallowed by
-        // a filter makes the page (and YouTube) believe the whole network is down and
-        // pop the "check your connection" banner even though everything else works.
+        // Connectivity/captive-portal probes are NEVER blocked — a probe swallowed by a
+        // filter makes the page (and YouTube) believe the whole network is down and pop
+        // the "check your connection" banner even though everything else works.
         if (isConnectivityProbe(requestUrl)) return false
-        val pageHost = Urls.domainOf(pageUrl)
-        if (pageHost.isNotEmpty()) {
-            // whitelist (site or any parent domain entry)
-            for (d in Prefs.adBlockWhitelist) {
-                if (pageHost == d || pageHost.endsWith(".$d")) return false
-            }
-        }
-        // v1.9.26 (user: «видео долго грузится»): YouTube's own endpoints are no
-        // longer blocked here — measured, the player waited on them before starting
-        // the video. Ads are cut out of the player's answers (JsBridge.YT_ADBLOCK),
-        // as uBlock Origin does; ad hosts stay covered by the filter lists.
+        if (isWhitelisted(Urls.domainOf(pageUrl))) return false
+        // YouTube's own endpoints are no longer blocked here — measured, the player
+        // waited on them before starting the video. Ads are cut out of the player's
+        // answers (JsBridge.YT_ADBLOCK), as uBlock Origin does; ad hosts stay
+        // covered by the filter lists.
         val blocked = engine.shouldBlock(requestUrl, pageUrl)
         if (blocked) {
             pendingBlocked.incrementAndGet()
@@ -116,15 +100,15 @@ object AdBlockManager {
         return false
     }
 
-    /** v1.7.5: generate_204 / gen_204 style probes + captive-portal check hosts.
+    /** Generate_204 / gen_204 style probes + captive-portal check hosts.
      *  Pure data, no I/O — safe from Chromium threads. */
     fun isConnectivityProbe(requestUrl: String): Boolean {
         try {
-            val u = requestUrl.lowercase()
-            if (u.contains("generate_204") || u.contains("generate204") ||
-                u.contains("/gen_204") || u.contains("connecttest") ||
-                u.contains("captive") || u.contains("hotspot-detect")) return true
-            val host = Urls.domainOf(requestUrl)
+            val uri = android.net.Uri.parse(requestUrl)
+            val path = uri.path?.lowercase() ?: ""
+            if (path.endsWith("/generate_204") || path.endsWith("/gen_204") ||
+                path == "/connecttest.txt" || path == "/hotspot-detect.html") return true
+            val host = uri.host?.lowercase() ?: return false
             return host == "connectivitycheck.gstatic.com" ||
                 host == "connectivitycheck.android.com" ||
                 host == "connect.rom.miui.com" ||
@@ -137,9 +121,9 @@ object AdBlockManager {
         }
     }
 
-    /** v1.9.26: how JsBridge.YT_ADBLOCK runs in a document of [frameHost]:
-     *  0 not at all, 1 on (v1.9.27: one mode — the player answers are pruned and
-     *  the SABR ad wait is cut; the old «full» mode is gone). */
+    /** How JsBridge.YT_ADBLOCK runs in a document of [frameHost]:
+     *  0 not at all, 1 on ( one mode — the player answers are pruned and the
+     *  SABR ad wait is cut; the old «full» mode is gone). */
     fun ytAdMode(frameHost: String): Int {
         if (Prefs.adBlockMode <= 0 || !Prefs.youtubeAdBlock) return 0
         val host = frameHost.lowercase().removePrefix("www.")
@@ -148,13 +132,29 @@ object AdBlockManager {
         return 1
     }
 
-    /** v1.7.2: page host is a YouTube site (kept from the inline v1.6.0 check). */
+    /** Page host is a YouTube site (kept from the inline check). */
     private fun isYouTubePage(pageHost: String): Boolean =
         pageHost == "youtube.com" || pageHost.endsWith(".youtube.com") ||
             pageHost == "youtu.be" || pageHost == "music.youtube.com"
 
-    fun elementHideCss(pageUrl: String): String =
-        if (Prefs.adBlockMode == 0) "" else engine.elementHideCss(Urls.domainOf(pageUrl))
+    /** Element-hiding CSS for a page on [pageHost] (the full host, `m.` kept). Not on the main thread: a first build per host takes a moment. */
+    fun elementHideCss(pageHost: String): String =
+        if (Prefs.adBlockMode == 0 || isWhitelisted(pageHost.removePrefix("www."))) "" else engine.elementHideCss(pageHost)
+
+    /**
+     * Scriptlet calls for a document of [frameHost] as JSON data. YouTube is left
+     * to its own blocker (JsBridge.YT_ADBLOCK), which the lists' YouTube
+     * scriptlets would fight with.
+     */
+    fun scriptletsJson(frameHost: String): String {
+        val host = frameHost.lowercase()
+        if (Prefs.adBlockMode == 0 || host.isEmpty() || isWhitelisted(host.removePrefix("www."))) return "[]"
+        if (isYouTubePage(host.removePrefix("www."))) return "[]"
+        return engine.scriptletsJson(host)
+    }
+
+    private fun isWhitelisted(pageHost: String): Boolean =
+        pageHost.isNotEmpty() && Prefs.adBlockWhitelist.any { pageHost == it || pageHost.endsWith(".$it") }
 
     // ---------------- counters ----------------
 
@@ -183,7 +183,7 @@ object AdBlockManager {
 
     /** Download/refresh a filter list. Returns rule count or throws. */
     fun downloadList(id: Long, url: String): Int {
-        val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        val conn = Net.open(url)
         conn.connectTimeout = 15000
         conn.readTimeout = 30000
         conn.instanceFollowRedirects = true
@@ -208,26 +208,31 @@ object AdBlockManager {
     }
 
     /** Rebuild engine from builtin + enabled lists. */
+    /**
+     * Parses the built-in rules and every enabled list into a new rule set and
+     * swaps it in. Until then the previous rules keep blocking: there is no
+     * moment with an empty engine.
+     */
     suspend fun reloadAll() = listsLock.withLock {
-        engine.clear()
-        engine.addList(BUILTIN_RULES)
-        val db = appContext.db
-        for (fl in db.filterListDao().allOnce()) {
+        val b = AdBlockEngine.Builder()
+        b.addList(BUILTIN_RULES)
+        for (fl in appContext.db.filterListDao().allOnce()) {
             if (!fl.enabled) continue
             val f = filterFile(fl.id)
-            if (f.exists()) engine.addList(f.readText())
+            if (f.exists()) b.addList(f.readText())
         }
+        engine.install(b)
     }
 
     fun deleteList(id: Long) {
         filterFile(id).delete()
     }
 
-    // ---------------- builtin conservative list ----------------
-    // v1.9.23 (user: x.com opened as a bare unstyled page): a site's own CDN or API
-    // never belongs here — abs.twimg.com serves all of X's scripts, graph.facebook.com
-    // is Facebook's API (and every "Log in with Facebook"), platform-lookaside.fbsbx.com
-    // its profile pictures. Trackers on their own hosts stay listed.
+    // Builtin conservative list ---------------- (user: x.com opened as a bare unstyled
+    // page): a site's own CDN or API never belongs here — abs.twimg.com serves all of
+    // X's scripts, graph.facebook.com is Facebook's API (and every "Log in with
+    // Facebook"), platform-lookaside.fbsbx.com its profile pictures. Trackers on their
+    // own hosts stay listed.
 
     private val BUILTIN_RULES = """
 ||doubleclick.net^

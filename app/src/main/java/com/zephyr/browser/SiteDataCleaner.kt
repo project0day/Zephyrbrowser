@@ -6,13 +6,13 @@ import android.webkit.ValueCallback
 import android.webkit.WebStorage
 
 /**
- * v1.9.16 (user: «данные сайтов при очистке не очищаются»): one place that really
- * wipes a site — every stored origin of the domain (bare, www., sub-domains,
- * https and http: localStorage, IndexedDB, Cache Storage, service workers) and
- * every cookie, host-only AND domain-wide (`Domain=.example.com`, which is what
- * logins use). Android has no per-domain cookie API, so cookies are overwritten
- * as already expired with each attribute combination a site could have used.
- * Must be called on the main thread (WebView APIs).
+ * One place that really wipes a site — every stored origin of the domain (bare,
+ * www., sub-domains, https and http: localStorage, IndexedDB, Cache Storage,
+ * service workers) and every cookie, host-only AND domain-wide
+ * (`Domain=.example.com`, which is what logins use). Android has no per-domain
+ * cookie API, so cookies are overwritten as already expired with each attribute
+ * combination a site could have used. Must be called on the main thread (WebView
+ * APIs).
  */
 object SiteDataCleaner {
 

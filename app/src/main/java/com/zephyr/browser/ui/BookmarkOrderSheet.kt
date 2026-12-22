@@ -33,12 +33,11 @@ import kotlinx.coroutines.withContext
 import androidx.room.withTransaction
 
 /**
- * v1.9.25 (user: «на главном менять закладки местами»): the order of the
- * bookmarks, set by dragging. A row moves by its ≡ handle (at once) or by a
- * long press anywhere on it; the list scrolls by itself near its edges. The
- * order is the bookmarks' own `position`, so the home screen (both its row and
- * its grid) and the Bookmarks panel show the same order. Written when the
- * sheet closes, in one transaction.
+ * The order of the bookmarks, set by dragging. A row moves by its ≡ handle (at
+ * once) or by a long press anywhere on it; the list scrolls by itself near its
+ * edges. The order is the bookmarks' own `position`, so the home screen (both
+ * its row and its grid) and the Bookmarks panel show the same order. Written
+ * when the sheet closes, in one transaction.
  */
 object BookmarkOrderSheet {
 

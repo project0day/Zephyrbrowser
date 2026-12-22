@@ -3,7 +3,7 @@ package com.zephyr.browser.proxy
 import com.zephyr.browser.R
 
 /**
- * v1.7.0: built-in DNS provider catalog.
+ * Built-in DNS provider catalog.
  *
  * Every entry carries the resolver IPs (used to route queries into the DNS-only
  * tunnel AND to bootstrap encrypted upstreams — we always dial the IP directly
@@ -22,10 +22,14 @@ object DnsCatalog {
         val dohPath: String?,          // DoH endpoint path
         val descRes: Int,              // localized policy note
         val blocksAds: Boolean = false,
-        val blocksMalware: Boolean = false
-    )
+        val blocksMalware: Boolean = false,
+        /** A name in the user's language, for providers that are not a brand. */
+        val nameRes: Int = 0,
+    ) {
+        fun label(ctx: android.content.Context): String = if (nameRes != 0) ctx.getString(nameRes) else name
+    }
 
-    val SYSTEM = Provider(0, "Системный", null, null, null, null, null, R.string.dns_desc_system)
+    val SYSTEM = Provider(0, "System", null, null, null, null, null, R.string.dns_desc_system, nameRes = R.string.dns_system)
 
     val ALL = listOf(
         SYSTEM,

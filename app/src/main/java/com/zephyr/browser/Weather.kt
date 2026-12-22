@@ -8,11 +8,10 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * v1.9.16 (user: «где метео?»): a tiny weather line for the Aurora home —
- * «☀ +4° Москва».
+ * A tiny weather line for the Aurora home — "☀ +4° Moscow".
  *
- * v1.9.18 (user: «погода не обновляется»): wttr.in served observations that
- * were hours old (its upstream cache), so the chip looked frozen. Now:
+ * Wttr.in served observations that were hours old (its upstream cache), so
+ * the chip looked frozen. Now:
  *  • the PLACE is the city the user picked, or — automatic — the city wttr.in
  *    guesses from the network address (cached 6 h; only the name is used);
  *  • the place is geocoded once (Open-Meteo geocoding, cached per name);
@@ -27,7 +26,7 @@ object Weather {
     private const val AUTO_PLACE_TTL = 6 * 3600 * 1000L
     @Volatile private var mem: Now? = null
     @Volatile private var memAt = 0L
-    /** v1.9.23: city + language the reading was made for (a place name is localized). */
+    /** City + language the reading was made for (a place name is localized). */
     @Volatile private var memKey = ""
 
     private fun key() = Prefs.weatherCity + "|" + lang()
@@ -78,8 +77,7 @@ object Weather {
 
     // ---------------- Open-Meteo ----------------
 
-    /** v1.9.23 (user: «язык приложения английский, город Paris — на главной Париж»):
-     *  the language chosen in the browser's settings, not the phone's; place
+    /**  the language chosen in the browser's settings, not the phone's; place
      *  names come in any of the app's languages. */
     private fun lang(): String {
         val app = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales()
@@ -90,7 +88,7 @@ object Weather {
     private val LANGS = setOf("en", "ru", "fr", "de", "es", "it")
 
     private fun get(url: String): String {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = Net.open(url)
         c.connectTimeout = 5000
         c.readTimeout = 5000
         c.setRequestProperty("User-Agent", "curl/8.0")

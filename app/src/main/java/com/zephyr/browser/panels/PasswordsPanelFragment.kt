@@ -46,8 +46,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * v1.5.0 FULL password vault (user complaint: «во вкладке пароли только создать пароль
- * и всё… а нужна полноценная система с доступом по пину или биометрии»).
+ * Password vault.
  *
  * - VaultSession + VaultGate gate (biometric prompt or PIN, 5 attempts, autolock).
  * - Live search over origin/username, favicon avatars, overflow menus.
@@ -68,7 +67,7 @@ class PasswordsPanelFragment : Fragment() {
     private lateinit var search: EditText
     private lateinit var list: LinearLayout
 
-    // v1.9.23: CSV moves through the system file picker — the old export wrote into
+    // CSV moves through the system file picker — the old export wrote into
     // Android/data, which no file manager can open on Android 11+
     private val exportLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -108,7 +107,6 @@ class PasswordsPanelFragment : Fragment() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(6), dp(6), dp(6))
         }
-        // v1.9.23 (user: «лупу слева можно убрать — и так понятно, что поиск»)
         search = EditText(ctx).apply {
             hint = getString(R.string.vault_search_hint)
             textSize = 14f
@@ -139,8 +137,7 @@ class PasswordsPanelFragment : Fragment() {
         }
         top.addView(ib(R.drawable.ic_add, R.string.vault_add_title) { addDialog() })
         top.addView(ib(R.drawable.ic_key, R.string.pwd_generate) { generatorDialog() })
-        // v1.7.6 (user: «я кое что даже не вижу — проверка на утечки!»): one tap checks
-        // EVERY stored password against HaveIBeenPwned (k-anonymity).
+        // One tap checks EVERY stored password against HaveIBeenPwned (k-anonymity).
         top.addView(ib(R.drawable.ic_shield, R.string.pwd_check_leaks_all) { scanAllPasswords() })
         top.addView(ib(R.drawable.ic_swap_vert, R.string.pwd_transfer) { transferMenu() })
         content.addView(top)
@@ -174,7 +171,7 @@ class PasswordsPanelFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
-        // «Сразу при выходе» mode: lock the session as soon as the panel loses focus
+        // "Immediately on exit" mode: lock the session as soon as the panel loses focus
         if (Prefs.vaultAutolock == 0) VaultSession.lock()
     }
 
@@ -187,13 +184,12 @@ class PasswordsPanelFragment : Fragment() {
         when {
             Prefs.pinHash.isEmpty() -> offerPinSetup(act)
             VaultSession.isUnlocked() -> showContent()
-            // v1.7.2 (user: «нажимаю Отмена — и фон остаётся пустым, логичнее закрыть
-            // окно»): cancelling the unlock now CLOSES the whole panel screen.
+            // Cancelling the unlock now CLOSES the whole panel screen.
             else -> VaultGate.showGate(act, finishOnCancel = true) { showContent() }
         }
     }
 
-    /** One-time «Установить PIN?» offer when no PIN exists yet. */
+    /** One-time "Set a PIN?" offer when no PIN exists yet. */
     private fun offerPinSetup(act: FragmentActivity) {
         if (VaultGate.pinOfferDeclined(act)) {
             VaultSession.unlock(VaultGate.sessionSeconds())
@@ -387,7 +383,7 @@ class PasswordsPanelFragment : Fragment() {
         menu.menu.add(0, 3, 0, getString(R.string.vault_open_site))
         menu.menu.add(0, 4, 0, getString(R.string.edit))
         menu.menu.add(0, 5, 0, getString(R.string.delete))
-        menu.menu.add(0, 6, 0, getString(R.string.pwd_check_leaks))   // v1.7.6: HIBP
+        menu.menu.add(0, 6, 0, getString(R.string.pwd_check_leaks))   // HIBP
         menu.setOnMenuItemClickListener { mi ->
             when (mi.itemId) {
                 1 -> copyToClipboard(p.username)
@@ -671,7 +667,7 @@ class PasswordsPanelFragment : Fragment() {
         val ctx = context ?: return
         val url = p.origin
         try {
-            startActivity(Intent(ctx, MainActivity::class.java).apply {
+            startActivity(com.zephyr.browser.InternalEntry.intent(ctx).apply {
                 action = Intent.ACTION_VIEW
                 data = Uri.parse(url)
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -709,8 +705,7 @@ class PasswordsPanelFragment : Fragment() {
         } catch (_: Exception) {}
     }
 
-    // ------------------------------------------------------------------
-    // v1.7.6: breach check — HaveIBeenPwned Pwned Passwords (k-anonymity)
+    // Breach check — HaveIBeenPwned Pwned Passwords (k-anonymity)
     // ------------------------------------------------------------------
 
     /** SHA-1(password) → first 5 hex chars are sent, the rest is matched locally:
@@ -724,8 +719,7 @@ class PasswordsPanelFragment : Fragment() {
                     .joinToString("") { "%02X".format(it) }
                 val prefix = sha1.substring(0, 5)
                 val suffix = sha1.substring(5)
-                val conn = java.net.URL("https://api.pwnedpasswords.com/range/$prefix")
-                    .openConnection() as java.net.HttpURLConnection
+                val conn = com.zephyr.browser.Net.open("https://api.pwnedpasswords.com/range/$prefix")
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
                 conn.setRequestProperty("User-Agent", "Zephyr-Browser")   // HIBP requires a UA
@@ -921,7 +915,7 @@ class PasswordsPanelFragment : Fragment() {
             .setPositiveButton(R.string.pwd_copy_password) { _, _ ->
                 copyToClipboard(preview.text.toString())
             }
-            // v1.7.6: check the generated password against HIBP before using it
+            // Check the generated password against HIBP before using it
             .setNeutralButton(R.string.pwd_check_leaks) { _, _ ->
                 checkGenerated(preview.text.toString())
             }
@@ -965,8 +959,7 @@ class PasswordsPanelFragment : Fragment() {
         }
     }
 
-    // ------------------------------------------------------------------
-    // v1.9.23: import / export (Chromium CSV — Kiwi, Chrome, Edge, Brave …)
+    // Import / export (Chromium CSV — Kiwi, Chrome, Edge, Brave …)
     // ------------------------------------------------------------------
 
     private fun transferMenu() {

@@ -4,9 +4,9 @@ import android.content.Context
 import android.webkit.WebSettings
 
 /**
- * v1.9.23: the browser's identity strings in one place — the tabs
- * ([TabManager]) and the in-app browser ([com.zephyr.browser.ctab.CustomTabActivity])
- * must present the same, regular Chromium browser to sites.
+ * The browser's identity strings in one place — the tabs ([TabManager]) and the
+ * in-app browser ([com.zephyr.browser.ctab.CustomTabActivity]) must present the same,
+ * regular Chromium browser to sites.
  */
 object UserAgents {
     @Volatile private var cached: String? = null

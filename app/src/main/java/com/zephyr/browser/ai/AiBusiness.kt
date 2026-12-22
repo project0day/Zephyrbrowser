@@ -9,7 +9,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.70: the details that go on every document a self-employed person sends.
+ * The details that go on every document a self-employed person sends.
  *
  * Name, SIRET, address, IBAN, VAT rate — typed once, not re-typed per quote.
  * They live apart from [AiMemory] on purpose: memory is prose the assistant
@@ -27,10 +27,10 @@ object AiBusiness {
     /**
      * Field key → label resource, in the order the settings screen shows them.
      *
-     * v1.7.88: these were Russian literals, so the "My business details" form
-     * was in Russian for everyone. Unlike the headings that go INSIDE a
-     * document (see DocLang), these are interface — the user filling the form
-     * in is the one reading it — so they are ordinary resources.
+     * These were Russian literals, so the "My business details" form was in
+     * Russian for everyone. Unlike the headings that go INSIDE a document
+     * (see DocLang), these are interface — the user filling the form in is
+     * the one reading it — so they are ordinary resources.
      */
     val FIELDS: List<Pair<String, Int>> = listOf(
         "company" to R.string.biz_company,
@@ -106,8 +106,6 @@ object AiBusiness {
     // ---------------- signature ----------------
 
     /**
-     * v1.7.73 (user: «…и подпиши за меня, и всё»).
-     *
      * That sentence only works if a signature exists as an image the layout can
      * place. It is stored once — drawn with a finger or imported from a photo —
      * and reaches templates as `{{signature}}`, already a data: URI, because a
@@ -157,9 +155,9 @@ object AiBusiness {
 
     fun describe(): String {
         val v = all()
-        if (v.isEmpty()) return "Реквизиты пользователя не заполнены. Их можно внести в " +
-            "«Шаблоны» → «Мои реквизиты», и тогда они будут подставляться в документы сами."
-        val sb = StringBuilder("Реквизиты пользователя (подставляй в документы сам, не спрашивай):\n")
+        if (v.isEmpty()) return "The user's business details are not filled in. They can enter them in " +
+            "Templates → My business details, and they will then go into documents automatically."
+        val sb = StringBuilder("The user's business details (put them into documents yourself, do not ask):\n")
         for ((k, label) in FIELDS) v[k]?.let { sb.append("• ").append(label).append(": ").append(it).append('\n') }
         return sb.toString()
     }

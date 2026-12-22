@@ -8,11 +8,11 @@ import android.graphics.RectF
 import android.view.View
 
 /**
- * v1.9.22 (user: «тумблер в меню обрезан наполовину»): a small on/off pill for
- * dense rows such as the browser menu, where the row itself is the touch target.
- * The Material switch insists on a 48dp touch height; shrinking it with scale and
- * negative margins clipped it. This view simply IS the size it draws: no hacks.
- * It is display-only — the owning row toggles the state and calls [setChecked].
+ * A small on/off pill for dense rows such as the browser menu, where the row
+ * itself is the touch target. The Material switch insists on a 48dp touch height;
+ * shrinking it with scale and negative margins clipped it. This view simply IS
+ * the size it draws: no hacks. It is display-only — the owning row toggles the
+ * state and calls [setChecked].
  */
 class CompactToggle(
     context: Context,

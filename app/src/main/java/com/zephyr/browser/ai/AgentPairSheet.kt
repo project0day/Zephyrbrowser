@@ -16,7 +16,7 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.7.33: the pairing screen — «TeamViewer для ИИ-агента».
+ * The pairing screen — "TeamViewer for an AI agent".
  *
  * Generates the code, shows what to hand the agent, and reports the live link
  * state. The agent needs exactly two things: the code and the connector script,
@@ -53,7 +53,7 @@ object AgentPairSheet {
         fun paintStatus() {
             val (color, label) = when (AgentLink.state) {
                 AgentLink.State.ONLINE -> 0xFF10B981.toInt() to
-                    ctx.getString(R.string.agent_state_online, AgentLink.agentName.ifBlank { "агент" })
+                    ctx.getString(R.string.agent_state_online, AgentLink.agentName.ifBlank { ctx.getString(R.string.agent_default_name) })
                 AgentLink.State.LISTENING -> 0xFFF59E0B.toInt() to ctx.getString(R.string.agent_state_waiting)
                 else -> 0xFF9CA3AF.toInt() to ctx.getString(R.string.agent_state_off)
             }

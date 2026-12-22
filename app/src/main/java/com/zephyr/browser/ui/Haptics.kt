@@ -6,9 +6,9 @@ import android.view.View
 import com.zephyr.browser.Prefs
 
 /**
- * v1.9.22 (setting «Вибрация-отклик»): the app's one entry for touch feedback.
- * Goes through View.performHapticFeedback — no permission, and the system's own
- * "touch feedback" setting is honored as well as ours.
+ * The app's one entry for touch feedback. Goes through
+ * View.performHapticFeedback — no permission, and the system's own "touch
+ * feedback" setting is honored as well as ours.
  */
 object Haptics {
 

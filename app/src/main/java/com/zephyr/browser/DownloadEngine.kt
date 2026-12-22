@@ -39,13 +39,12 @@ import java.net.URLDecoder
 import java.util.Calendar
 import kotlin.coroutines.resume
 
-/** Download engine v1.7.8 — own HTTP fetch (cookies + UA + referer), MediaStore/app-dir/SAF
+/** Download engine own HTTP fetch (cookies + UA + referer), MediaStore/app-dir/SAF
  *  storage, notifications, Room records, and a REAL download manager:
  *   - max 3 concurrent transfers, everything else queues with PRIORITY (bump to front);
  *   - PAUSE/RESUME via HTTP Range + a .part journal in the app dir;
  *   - optional user-chosen download folder (SAF tree, Prefs.downloadDirUri);
  *   - cancel deletes the partial and the record keeps status 4.
- *  v1.7.9:
  *   - Wi-Fi-only / night-only scheduler (Prefs.dmWifiOnly / dmNightOnly):
  *     runTransfer holds a transfer with live.waiting=true + live.reason
  *     (dm_wait_wifi / dm_wait_night) until the constraint clears (15 s poll);
@@ -64,12 +63,12 @@ object DownloadEngine {
     const val CH = "zephyr_downloads"              // progress: silent, low importance
     const val CH_DONE = "zephyr_downloads_done"    // completions/failures that actually alert
 
-    // ---------------- v1.7.8: queue + controls ----------------
+    // Queue + controls ----------------
 
     private const val MAX_ACTIVE = 3
 
-    /** [reason] — v1.7.9 scheduler: human-readable wait cause when
-     *  waiting=true ("Ожидание Wi-Fi…"/"Ожидание ночного окна…"), empty otherwise. */
+    /** [reason] — scheduler: human-readable wait cause when
+     *  waiting=true ("Waiting for Wi-Fi…" / "Waiting for the night window…"), empty otherwise. */
     class Live(val downloaded: Long, val total: Long, val waiting: Boolean, val paused: Boolean,
                val reason: String = "")
 
@@ -82,8 +81,6 @@ object DownloadEngine {
     private val live = java.util.concurrent.ConcurrentHashMap<Long, Live>()
 
     /**
-     * v1.8.3 (user: «я опять удалил, но файл всё равно пришёл»).
-     *
      * Cancellation used to live only on a [Ctrl], and that was the bug. A Ctrl
      * exists only while `runTransfer` is running, so a cancel arriving while
      * the download sat in the queue landed on nothing — and worse,
@@ -168,7 +165,7 @@ object DownloadEngine {
         pumpThreadSafe()
     }
 
-    /** v1.7.8 UI hook: move a waiting download to the front of the queue. */
+    /** Hook: move a waiting download to the front of the queue. */
     fun bump(entryId: Long) {
         synchronized(qLock) {
             topPriority++
@@ -181,7 +178,7 @@ object DownloadEngine {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.8 UI snapshot: entryId → live progress. */
+    /** Snapshot: entryId → live progress. */
     fun liveSnapshot(): Map<Long, Live> = live.toMap()
 
     fun isWaiting(entryId: Long): Boolean = live[entryId]?.waiting == true
@@ -208,10 +205,10 @@ object DownloadEngine {
     /**
      * Stop a transfer — queued, running, or about to start.
      *
-     * v1.8.3: the intent is recorded in [cancelled] FIRST. Setting a flag on a
-     * Ctrl only works for a download already streaming; one still waiting for
-     * a slot had no Ctrl to set, so the cancel was silently dropped and the
-     * file arrived anyway.
+     * The intent is recorded in [cancelled] FIRST. Setting a flag on a Ctrl
+     * only works for a download already streaming; one still waiting for a
+     * slot had no Ctrl to set, so the cancel was silently dropped and the file
+     * arrived anyway.
      *
      * The notification goes too. A progress bar left behind for something that
      * has stopped is a lie, and the user pressed the button precisely to be
@@ -228,7 +225,7 @@ object DownloadEngine {
     }
 
     /**
-     * v1.8.4: stop the transfer when Android's own downloader is carrying it.
+     * Stop the transfer when Android's own downloader is carrying it.
      *
      * A file this engine cannot fetch is handed to `DownloadManager` and the
      * row keeps `path = "dm:<systemId>"`. Nothing above touches that download —
@@ -280,7 +277,7 @@ object DownloadEngine {
             } catch (_: Exception) { return@launch }
             val r = req ?: return@launch
             if (muxAudio != null) {
-                // v1.7.9: a paused MUX download restarts the whole video+audio
+                // A paused MUX download restarts the whole video+audio
                 // pipeline (its cache temp partials are never kept on pause)
                 runMuxTransfer(r, muxAudio, entryId)
             } else {
@@ -322,8 +319,8 @@ object DownloadEngine {
         req.userAgent?.let { o.put("ua", it) }
         req.cookies?.let { o.put("cookies", it) }
         req.referer?.let { o.put("referer", it) }
-        // v1.7.9: mux rows remember their audio stream URL so PAUSE/RETRY can
-        // restart the whole video+audio pipeline instead of the video alone
+        // Mux rows remember their audio stream URL so PAUSE/RETRY can restart
+        // the whole video+audio pipeline instead of the video alone
         muxAudio?.let { o.put("muxAudio", it) }
         o.toString()
     } catch (_: Exception) { "" }
@@ -340,8 +337,8 @@ object DownloadEngine {
             nm.createNotificationChannel(NotificationChannel(CH, context.getString(R.string.downloads), NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CH_DONE, context.getString(R.string.dl_done_channel), NotificationManager.IMPORTANCE_DEFAULT))
         }
-        // v1.7.8: rows left "running" by a previous process death become PAUSED —
-        // resumable from the Files → Загрузки manager instead of lying forever.
+        // Rows left "running" by a previous process death become PAUSED —
+        // resumable from the Files → Downloads manager instead of lying forever.
         try {
             scope.launch {
                 try {
@@ -369,7 +366,7 @@ object DownloadEngine {
     private object Paused
     private object Cancelled
 
-    /** v1.7.7 QUIET chain mode + v1.7.8 queueing. */
+    /** Chain mode + queueing. */
     fun enqueue(req: Request, quiet: Boolean = false,
                 onStarted: (Long) -> Unit = {}, onFinish: (success: Boolean) -> Unit = {}) {
         scope.launch {
@@ -386,10 +383,10 @@ object DownloadEngine {
                                     onFinish: (success: Boolean) -> Unit) {
         val ctrl = controls.getOrPut(entryId) { Ctrl() }
         ctrl.pauseReq = false
-        // v1.8.3: this used to be an unconditional `ctrl.cancelReq = false`,
-        // which erased a cancel that arrived while the download was queued —
-        // the commonest case, since that is when the user is still looking at
-        // it. A transfer that was cancelled before it began now leaves at once.
+        // This used to be an unconditional `ctrl.cancelReq = false`, which
+        // erased a cancel that arrived while the download was queued — the
+        // commonest case, since that is when the user is still looking at it. A
+        // transfer that was cancelled before it began now leaves at once.
         if (cancelled.contains(entryId)) {
             cancelled.remove(entryId)
             controls.remove(entryId); live.remove(entryId)
@@ -406,9 +403,9 @@ object DownloadEngine {
             withContext(Dispatchers.Main) { onFinish(false) }
             return
         }
-        // v1.7.9 scheduler: Wi-Fi-only / night-only — hold the transfer (15 s
-        // polls) until the user's constraints are satisfied; live.waiting=true
-        // + live.reason tell the Files UI WHY it waits. Cancel follows the
+        // Scheduler: Wi-Fi-only / night-only — hold the transfer (15 s polls)
+        // until the user's constraints are satisfied; live.waiting=true +
+        // live.reason tell the Files UI WHY it waits. Cancel follows the
         // cancel path below; pause breaks out and downloadRange's existing
         // pause handling takes over on its first loop iteration.
         var name = sanitize(if (resuming && nameHint.isNotEmpty()) nameHint
@@ -440,13 +437,13 @@ object DownloadEngine {
                 }
             }
         } catch (_: Throwable) {
-            // v1.7.12: Throwable, not Exception — this device has a documented
-            // (v1.7.4) history of throwing UnsatisfiedLinkError; an escaping Error
-            // used to kill the coroutine, LEAK one of the MAX_ACTIVE=3 slots and
-            // skip the failure verdict/fallbacks below.
+            // Throwable, not Exception — this device has a documented history of
+            // throwing UnsatisfiedLinkError; an escaping Error used to kill the
+            // coroutine, LEAK one of the MAX_ACTIVE=3 slots and skip the failure
+            // verdict/fallbacks below.
         }
-        // v1.8.3: one question, asked once, instead of trusting a flag that the
-        // start of this function used to clear.
+        // One question, asked once, instead of trusting a flag that the start
+        // of this function used to clear.
         val wasCancelled = ctrl.cancelReq || cancelled.contains(entryId)
         when {
             // A cancel can land after the last byte but before this line. The
@@ -464,8 +461,8 @@ object DownloadEngine {
             paused -> {
                 try { appContext.db.downloadDao().updateStatus(entryId, 3) } catch (_: Exception) {}
             }
-            // v1.8.3: cancelling used to leave the progress notification frozen
-            // on screen, and — because the flag had been reset — often ended in
+            // Cancelling used to leave the progress notification frozen on
+            // screen, and — because the flag had been reset — often ended in
             // the `else` branch below, announcing a FAILURE for something the
             // user deliberately stopped. Both were wrong.
             wasCancelled -> clearNotification(entryId)
@@ -481,7 +478,7 @@ object DownloadEngine {
         withContext(Dispatchers.Main) { onFinish(ok) }
     }
 
-    /** v1.7.7: the download chain ended — post the single final notification. */
+    /** The download chain ended — post the single final notification. */
     fun finishQuiet(entryId: Long, ok: Boolean, name: String, path: String, size: Long, mime: String) {
         scope.launch {
             try { recordFinish(entryId, ok, path, size, name, mime) } catch (_: Exception) {}
@@ -494,12 +491,12 @@ object DownloadEngine {
         }
     }
 
-    /** v1.7.7: drop the stuck progress notification of a chain download. */
+    /** Drop the stuck progress notification of a chain download. */
     fun clearNotification(entryId: Long) {
         try { nm().cancel((20000 + entryId % 40000).toInt()) } catch (_: Exception) {}
     }
 
-    /** v1.7.7: silent system-DownloadManager fallback finished — post the Zephyr
+    /** Silent system-DownloadManager fallback finished — post the Zephyr
      *  completion notification (called from App.kt's ACTION_DOWNLOAD_COMPLETE). */
     fun notifySystemDone(context: Context, entryId: Long, name: String, path: String) {
         try {
@@ -517,7 +514,7 @@ object DownloadEngine {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.7: silent system-DownloadManager fallback failed. */
+    /** Silent system-DownloadManager fallback failed. */
     fun notifySystemFailed(context: Context, entryId: Long, name: String) {
         try {
             val b = NotificationCompat.Builder(appContext, CH_DONE)
@@ -534,8 +531,8 @@ object DownloadEngine {
     }
 
     /**
-     * v1.7.4: stores an in-memory payload (data: URI body, blob: fetched by the
-     * page via the JS bridge) through the SAME routing/recording/notification
+     * Stores an in-memory payload (data: URI body, blob: fetched by the page
+     * via the JS bridge) through the SAME routing/recording/notification
      * pipeline as network downloads.
      */
     fun enqueueBytes(url: String, nameHint: String, mimeHint: String,
@@ -553,8 +550,8 @@ object DownloadEngine {
                 val r = storeBytes(req, entryId, mimeHint, bytes)
                 if (r != null) { ok = true; name = r.name; path = r.path; size = r.size; mime = r.mime }
             } catch (_: Throwable) {
-                // v1.7.12: Throwable — an Error must land in the failure branch
-                // (notifyFailed + onFinish(false)) instead of killing the coroutine.
+                // Throwable — an Error must land in the failure branch (notifyFailed
+                // + onFinish(false)) instead of killing the coroutine.
             }
             try { recordFinish(entryId, ok, path, size, name, mime) } catch (_: Exception) {}
             if (ok) {
@@ -568,7 +565,7 @@ object DownloadEngine {
     }
 
     /**
-     * v1.7.4: parses a data: URI into (mime, bytes). Supports ;base64 and
+     * Parses a data: URI into (mime, bytes). Supports ;base64 and
      * URL-encoded plain bodies; returns null for anything unparsable.
      */
     fun parseDataUri(url: String): Pair<String, ByteArray>? {
@@ -607,7 +604,7 @@ object DownloadEngine {
         )
     } catch (_: Exception) { System.currentTimeMillis() }   // unique-ish id even if the row failed
 
-    /** v1.7.3: also persists the resolved mime and the final (extension-repaired) name. */
+    /** Also persists the resolved mime and the final (extension-repaired) name. */
     private suspend fun recordFinish(id: Long, ok: Boolean, path: String, size: Long, name: String, mime: String) {
         appContext.db.downloadDao().update(id, if (ok) 1 else 2, size, path, mime, name)
     }
@@ -616,7 +613,7 @@ object DownloadEngine {
         Urls.truncateKeepExt(
             name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]"), "_").trim().trimStart('.').ifEmpty { "file" }, 120)
 
-    // ---------------- v1.7.8: resumable transfer core ----------------
+    // Resumable transfer core ----------------
 
     /**
      * Streams [req] into the .part journal, honoring [ctrl]. On pause the partial
@@ -665,7 +662,7 @@ object DownloadEngine {
         var conn: java.net.HttpURLConnection? = null
         try {
             while (true) {
-                conn = URL(current).openConnection() as java.net.HttpURLConnection
+                conn = Net.open(current)
                 conn.connectTimeout = 20000
                 conn.readTimeout = 60000
                 conn.instanceFollowRedirects = false
@@ -763,7 +760,7 @@ object DownloadEngine {
         }
     }
 
-    /** v1.7.4: in-memory payload storage (data:/blob:) — same routing as HTTP. */
+    /** In-memory payload storage (data:/blob:) — same routing as HTTP. */
     private fun storeBytes(req: Request, entryId: Long, mimeHint: String, bytes: ByteArray): Outcome? {
         val rawName = sanitize(req.fileName.ifEmpty { "file" })
         val realMime = MimeType.resolve(mimeHint, req.mime, bytes.copyOf(minOf(bytes.size, 64)), rawName)
@@ -790,13 +787,13 @@ object DownloadEngine {
 
     /**
      * Opens the storage target for [name]/[realMime]: the user's chosen SAF folder
-     * (v1.7.8, Prefs.downloadDirUri) first, then MediaStore on API 29+ for media
-     * types (Pictures/Movies/Music/Zephyr), the app dir otherwise.
-     * Returns (final path-or-uri, stream) or null when the target can't be opened.
+     * first, then MediaStore on API 29+ for media types
+     * (Pictures/Movies/Music/Zephyr), the app dir otherwise. Returns (final
+     * path-or-uri, stream) or null when the target can't be opened.
      */
     private fun openTargetStream(name: String, realMime: String, total: Long,
                                  entryId: Long = 0): Pair<String, OutputStream>? {
-        // v1.7.8: user-chosen folder wins when set and writable
+        // User-chosen folder wins when set and writable
         val dirUri = try { Prefs.downloadDirUri } catch (_: Exception) { "" }
         if (dirUri.isNotEmpty()) {
             try {
@@ -829,11 +826,10 @@ object DownloadEngine {
             }
             val storeMime = if (MimeType.isGeneric(realMime)) "application/octet-stream" else realMime
             val collection = MediaStore.Files.getContentUri("external")
-            // v1.7.12 hardened ladder (user: «Загрузка не удалась» on photos): OEM
-            // MediaStore inserts fail in exotic ways — SIZE + RELATIVE_PATH column
-            // restrictions, SQLiteFullException, IllegalArgumentException, or a
-            // null/throwing openOutputStream. Each variant below is fully guarded
-            // so an Error can never escape either:
+            // Hardened ladder: OEM MediaStore inserts fail in exotic ways — SIZE +
+            // RELATIVE_PATH column restrictions, SQLiteFullException,
+            // IllegalArgumentException, or a null/throwing openOutputStream. Each
+            // variant below is fully guarded so an Error can never escape either:
             //   attempt 1: DISPLAY_NAME + MIME + RELATIVE_PATH + SIZE (if total>0)
             //   attempt 2: without the SIZE column
             //   attempt 3: plain Files insert (no SIZE, no RELATIVE_PATH)
@@ -864,11 +860,11 @@ object DownloadEngine {
                 }
             }
         }
-        // v1.7.15 (user: «загрузка файлов не отображается в Download»): non-media
-        // files (APK/zip/docs) now land in the public Downloads collection so the
-        // system Downloads app finally shows them. Same 3-attempt hardening as the
-        // media ladder above. Reached when the type is NOT media (usePublic false)
-        // OR the media ladder above exhausted all attempts.
+        // Non-media files (APK/zip/docs) now land in the public Downloads
+        // collection so the system Downloads app finally shows them. Same
+        // 3-attempt hardening as the media ladder above. Reached when the type is
+        // NOT media (usePublic false) OR the media ladder above exhausted all
+        // attempts.
         if (Build.VERSION.SDK_INT >= 29) {
             val collection = MediaStore.Downloads.getContentUri("external")
             for (attempt in 1..3) {
@@ -906,9 +902,6 @@ object DownloadEngine {
             .setContentIntent(panelPendingIntent(entryId))
 
     /**
-     * v1.8.2 (user: «надо добавить процент и МБ сколько скачало из скольки…
-     * также в уведомление надо добавить отменить»).
-     *
      * A bare progress bar answers "is it moving" and nothing else. On a phone
      * the questions are how much of my data this has spent and how long it has
      * left, and both need the numbers. So the line reads
@@ -964,13 +957,12 @@ object DownloadEngine {
         else -> String.format(java.util.Locale.US, "%.2f GB", bytes / 1073741824.0)
     }
 
-    /** v1.7.1: finished download alert on the IMPORTANCE_DEFAULT channel; tap opens the file itself. */
+    /** Finished download alert on the IMPORTANCE_DEFAULT channel; tap opens the file itself. */
     private fun notifyDone(entryId: Long, name: String, path: String) {
-        // v1.7.15 (user: «загрузка файлов не отображается в Download»): best-effort
-        // MediaScanner indexing for downloads that finished as PLAIN FILES (the
-        // app-dir last-resort branch) — the system Downloads/Documents apps only
-        // list indexed files. content:// results are already MediaStore rows, so
-        // only real "/" paths go through here.
+        // Best-effort MediaScanner indexing for downloads that finished as PLAIN
+        // FILES (the app-dir last-resort branch) — the system Downloads/Documents
+        // apps only list indexed files. content:// results are already MediaStore
+        // rows, so only real "/" paths go through here.
         if (path.startsWith("/")) {
             try {
                 android.media.MediaScannerConnection.scanFile(appContext, arrayOf(path), null, null)
@@ -990,7 +982,7 @@ object DownloadEngine {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.1: failure replaces the (previously forever-stuck) progress notification. */
+    /** Failure replaces the (previously forever-stuck) progress notification. */
     private fun notifyFailed(entryId: Long, name: String) {
         try {
             val b = NotificationCompat.Builder(appContext, CH_DONE)
@@ -1038,16 +1030,16 @@ object DownloadEngine {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    /** v1.7.15: name-based APK check (mime providers shrug with octet-stream). */
+    /** Name-based APK check (mime providers shrug with octet-stream). */
     fun isApkName(name: String): Boolean = name.endsWith(".apk", true)
 
     /**
-     * v1.7.15 (user: «выбираю установщик — тишина, не устанавливается»): the APK
-     * install flow. Android 8+ requires REQUEST_INSTALL_PACKAGES (added to the
-     * manifest) AND the per-app "unknown sources" grant — without it the system
-     * installer exits silently. This gate shows a guiding dialog once, sends the
-     * user to the system toggle, and fires the install intent when allowed.
-     * Shared by FilesActivity (open-with sheet, dm rows) and the Downloads panel.
+     * The APK install flow. Android 8+ requires REQUEST_INSTALL_PACKAGES (added
+     * to the manifest) AND the per-app "unknown sources" grant — without it the
+     * system installer exits silently. This gate shows a guiding dialog once,
+     * sends the user to the system toggle, and fires the install intent when
+     * allowed. Shared by FilesActivity (open-with sheet, dm rows) and the
+     * Downloads panel.
      */
     fun installApk(activity: android.app.Activity, uri: Uri, fileName: String) {
         try {
@@ -1083,7 +1075,7 @@ object DownloadEngine {
     }
 
     /** In-app fallback when system notifications are disabled (Android 13+ POST_NOTIFICATIONS denied):
-     *  "Файл загружен: %s" becomes the only completion feedback. */
+     *  "File downloaded: %s" becomes the only completion feedback. */
     private fun completionToast(name: String) {
         try {
             if (NotificationManagerCompat.from(appContext).areNotificationsEnabled()) return
@@ -1098,10 +1090,10 @@ object DownloadEngine {
     private fun nm(): NotificationManager =
         appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-    // ---------------- v1.7.7: HLS (.m3u8) downloader ----------------
+    // HLS (.m3u8) downloader ----------------
 
     /** Downloads an HLS stream by stitching all TS segments into a single .ts file.
-     *  v1.7.8: honors CANCEL between segments. */
+     *  Honors CANCEL between segments. */
     fun enqueueHls(url: String, name: String, userAgent: String?, cookies: String?, referer: String?) {
         scope.launch {
             val req = Request(url, name, "video/mp2t", userAgent, cookies, referer)
@@ -1119,7 +1111,7 @@ object DownloadEngine {
                     r === Cancelled -> cancelled = true
                 }
             } catch (_: Throwable) {
-                // v1.7.12: Throwable — an Error must reach the failure verdict below
+                // Throwable — an Error must reach the failure verdict below
                 // (recordFinish(false) + notifyFailed), not kill the coroutine.
             }
             if (cancelled) {
@@ -1140,7 +1132,7 @@ object DownloadEngine {
         var conn: java.net.HttpURLConnection? = null
         try {
             while (true) {
-                conn = URL(current).openConnection() as java.net.HttpURLConnection
+                conn = Net.open(current)
                 conn.connectTimeout = 20000
                 conn.readTimeout = 30000
                 conn.instanceFollowRedirects = false
@@ -1216,7 +1208,7 @@ object DownloadEngine {
                 if (ctrl.cancelReq) { try { out.close() } catch (_: Exception) {}; return Cancelled }
                 var conn: java.net.HttpURLConnection? = null
                 try {
-                    conn = URL(seg).openConnection() as java.net.HttpURLConnection
+                    conn = Net.open(seg)
                     conn.connectTimeout = 20000
                     conn.readTimeout = 60000
                     req.userAgent?.let { conn.setRequestProperty("User-Agent", it) }
@@ -1255,9 +1247,9 @@ object DownloadEngine {
         } catch (_: Exception) {}
     }
 
-    // ---------------- v1.7.9: Wi-Fi/night scheduler + YouTube mux downloads ----------------
+    // Wi-Fi/night scheduler + YouTube mux downloads ----------------
 
-    /** v1.7.9 scheduler: why the transfer must wait right now — Wi-Fi-only while
+    /** Scheduler: why the transfer must wait right now — Wi-Fi-only while
      *  off Wi-Fi, or night-only outside the 00:00–06:00 window. Null = free to go. */
     private fun constraintWaitReason(): String? {
         try {
@@ -1285,7 +1277,7 @@ object DownloadEngine {
         } catch (_: Exception) { false }
     }
 
-    /** v1.7.9 scheduler: holds the transfer (15 s polls) while the Wi-Fi-only /
+    /** Scheduler: holds the transfer (15 s polls) while the Wi-Fi-only /
      *  night-only constraints are unsatisfied — live.waiting=true + the human
      *  reason keep the Files UI informed. ctrl.cancelReq/ctrl.pauseReq break the
      *  loop; the caller's existing cancel/pause handling takes over from there. */
@@ -1302,7 +1294,7 @@ object DownloadEngine {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.9: silent progress notification carrying the scheduler's wait reason. */
+    /** Silent progress notification carrying the scheduler's wait reason. */
     private fun notifyWaiting(entryId: Long, name: String, reason: String) {
         try {
             val b = baseNotification(entryId, name)
@@ -1313,7 +1305,7 @@ object DownloadEngine {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.9: PHASE 3 progress notification ("Видео + аудио объединяются…"). */
+    /** PHASE 3 progress notification ("Merging video + audio…"). */
     private fun notifyMuxPhase(entryId: Long, name: String) {
         try {
             val b = baseNotification(entryId, name)
@@ -1325,12 +1317,11 @@ object DownloadEngine {
     }
 
     /**
-     * v1.7.9 (user: «Найденные видео — опция хорошая, но ничего не парсится»):
-     * downloads a YouTube ADAPTIVE pair — the video-only [videoUrl] plus the
+     * Downloads a YouTube ADAPTIVE pair — the video-only [videoUrl] plus the
      * audio-only [audioUrl] — and merges them into one real 1080p+ .mp4 WITH
      * sound (YtMuxer / MediaMuxer). The row reuses the standard download
      * pipeline (recordStart → recordFinish/notifyDone), so it shows up in
-     * Files → Загрузки with the usual pause/cancel controls.
+     * Files → Downloads with the usual pause/cancel controls.
      */
     fun enqueueMuxDownload(videoUrl: String, audioUrl: String, fileName: String,
                            userAgent: String?, cookies: String?, referer: String?) {
@@ -1360,13 +1351,13 @@ object DownloadEngine {
         val aFile = File(appContext.cacheDir, "mux_${entryId}_a.m4a")
         live[entryId] = Live(0, 0, waiting = true, paused = false)
         awaitSlot(entryId)
-        // v1.7.12: the slot must ALWAYS be released. An Error (this device's
-        // documented UnsatisfiedLinkError history) escaping the phases used to
-        // kill the coroutine, skip releaseSlot() below and PERMANENTLY leak one
-        // of the MAX_ACTIVE=3 slots — after 3 leaks every download wedged.
+        // The slot must ALWAYS be released. An Error (this device's documented
+        // UnsatisfiedLinkError history) escaping the phases used to kill the
+        // coroutine, skip releaseSlot() below and PERMANENTLY leak one of the
+        // MAX_ACTIVE=3 slots — after 3 leaks every download wedged.
         try {
             try {
-                // v1.7.9 scheduler (Wi-Fi-only / night-only) applies here too
+                // Scheduler (Wi-Fi-only / night-only) applies here too
                 if (!ctrl.cancelReq) awaitConstraints(entryId, ctrl, name = name)
                 if (!ctrl.cancelReq && !ctrl.pauseReq) {
                     // PHASE 1 — the adaptive VIDEO-ONLY stream into a raw temp file
@@ -1397,7 +1388,7 @@ object DownloadEngine {
                     }
                 }
             } catch (_: Throwable) {
-                // v1.7.12: Throwable — an Error lands in the failure verdict below
+                // Throwable — an Error lands in the failure verdict below
                 // (recordFinish(false) + notifyFailed) instead of killing the coroutine.
             } finally {
                 try { vFile.delete() } catch (_: Exception) {}
@@ -1446,7 +1437,7 @@ object DownloadEngine {
         var conn: java.net.HttpURLConnection? = null
         try {
             while (true) {
-                conn = URL(current).openConnection() as java.net.HttpURLConnection
+                conn = Net.open(current)
                 conn.connectTimeout = 20000
                 conn.readTimeout = 60000
                 conn.instanceFollowRedirects = false

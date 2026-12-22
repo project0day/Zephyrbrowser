@@ -17,11 +17,10 @@ import com.zephyr.browser.ui.BarLayout
 import com.zephyr.browser.ui.ZDialogBuilder
 
 /**
- * v1.9.23: the browser bar editor (user: «чтобы можно было всё под себя
- * кастомизировать из иконок»). A preview of the bar, two ready layouts, and
- * the items in order — move, remove, add. Every change is saved at once
- * through [BarLayout.save]; the browser lays itself out again when it returns
- * to the front.
+ * The browser bar editor. A preview of the bar, two ready layouts, and the
+ * items in order — move, remove, add. Every change is saved at once through
+ * [BarLayout.save]; the browser lays itself out again when it returns to the
+ * front.
  */
 object BarEditor {
 
@@ -206,7 +205,7 @@ object BarEditor {
         dialog.show()
     }
 
-    /** The bar in words, for the Settings row ("Поиск, Вкладки, Домой, Меню"). */
+    /** The bar in words, for the Settings row ("Search, Tabs, Home, Menu"). */
     fun summary(ctx: Context): String =
         BarLayout.items().mapNotNull { BarLayout.meta(it)?.let { m -> ctx.getString(m.label) } }.joinToString(", ")
 }

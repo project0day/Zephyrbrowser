@@ -4,9 +4,6 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.9.23 (user: «слева таблетка поиска, справа вкладки, потом домик, на краю
- * три точки — и чтобы всё можно было под себя настроить»).
- *
  * The browser bar is an ordered list of items around the address field:
  * the field itself ([PILL]), the fixed buttons ([HOME], [TABS], [MENU]) and
  * any number of action buttons (up to [MAX_ACTIONS]). Stored in

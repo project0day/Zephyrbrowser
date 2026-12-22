@@ -18,11 +18,8 @@ import com.zephyr.browser.ThemePalette
 import com.zephyr.browser.panels.PanelUi
 
 /**
- * v1.9.22 (user: «сделай возможность свои темы создавать, и красивее — а то
- * все по три в ряд на всю страницу»).
- *
- * The theme picker: three horizontal rows of phone-shaped previews — «Мои
- * темы» (with a «+» card that opens the editor), light and dark built-in
+ * The theme picker: three horizontal rows of phone-shaped previews — "My
+ * themes" (with a "+" card that opens the editor), light and dark built-in
  * themes. Tapping a card applies it; holding a user theme edits it.
  */
 class ThemeGallery(
@@ -279,7 +276,7 @@ class ThemeGallery(
 
     /** Swatches from light to dark plus a HEX field. */
     private fun pickColor(title: String, current: Int, onPick: (Int) -> Unit) {
-        // v1.9.23: the shared palette / spectrum / HEX sheet (switch: «Новый выбор цвета»)
+        // The shared palette / spectrum / HEX sheet
         if (com.zephyr.browser.Prefs.colorSheet) {
             com.zephyr.browser.ui.ColorPickerSheet.show(ctx, title, current) { picked -> picked?.let(onPick) }
             return

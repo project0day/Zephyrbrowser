@@ -14,11 +14,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.25b: the list of saved conversations.
+ * The list of saved conversations.
  *
  * The pencil in the chat header starts a NEW dialogue — this sheet is where the
- * previous ones live (user: «есть кнопка карандашик сверху это открыть новый чат
- * а старый где?»). Tap a row to continue it, use the ⋮ to rename or delete.
+ * previous ones live. Tap a row to continue it, use the ⋮ to rename or delete.
  */
 object AiChatsSheet {
 
@@ -58,8 +57,7 @@ object AiChatsSheet {
         root.addView(headerRow)
         root.addView(AiUi.divider(ctx))
 
-        // v1.7.48 (user: «диалогов уже десятки, найти старый можно только
-        // листая»): search across titles AND message bodies.
+        // Search across titles AND message bodies.
         var query = ""
         val search = EditText(ctx).apply {
             hint = ctx.getString(R.string.ai_search_chats)
@@ -167,8 +165,8 @@ object AiChatsSheet {
             }
         }
         rebuild()
-        // v1.7.49 FIX: this listener landed inside the rename dialog on the
-        // first attempt, so typing in the field did nothing at all.
+        // This listener landed inside the rename dialog on the first
+        // attempt, so typing in the field did nothing at all.
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun afterTextChanged(s: android.text.Editable?) {
                 query = s?.toString().orEmpty()

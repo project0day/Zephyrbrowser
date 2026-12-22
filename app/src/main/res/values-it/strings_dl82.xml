@@ -6,5 +6,7 @@
     <string name="dl_cancel">Annulla download</string>
     <string name="dl_cancelled">Download annullato</string>
     <string name="ai_act_run_js">Esegui uno script nella pagina</string>
+    <string name="ai_act_send_out">L\'assistente vuole inviare una richiesta</string>
+    <string name="ai_act_send_out_msg">Ha letto i tuoi dati e testo da pagine o file, che può contenere istruzioni scritte da altri. Sta per inviare:\n\n%1$s\n\nConsenti solo se l\'hai chiesto tu.</string>
     <string name="bk_password_required">Password e carte vengono incluse solo se imposti una password del file: la copia viene allora cifrata con AES-256. Se lasci il campo vuoto, tutto il resto viene comunque esportato.</string>
 </resources>

@@ -1,14 +1,14 @@
 package com.zephyr.browser.ai
 
 /**
- * v1.7.88: the headings that end up INSIDE a generated document.
+ * The headings that end up INSIDE a generated document.
  *
  * These are deliberately not string resources, and the distinction matters.
  * A resource follows the interface language — but the language of a document
  * is a property of the document, not of the app. The common case in this app is
  * precisely the one where they differ: a Russian-speaking autoentrepreneur in
  * France writes a French devis for a French client, from a browser they read in
- * Russian. Resources would have stamped "Опыт работы" onto a CV meant for a
+ * Russian. Resources would have stamped "Work experience" in Russian onto a CV meant for a
  * French employer.
  *
  * So the language is chosen per document:

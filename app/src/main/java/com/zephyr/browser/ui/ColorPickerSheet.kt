@@ -32,17 +32,15 @@ import com.zephyr.browser.R
 import com.zephyr.browser.ThemePalette
 
 /**
- * v1.9.23 (user: «выбор цветов очень трудно — надо вписывать везде код цвета;
- * сделай, чтобы мог тыкнуть на цвет и отдельно вписать код»): ONE colour picker
- * for every colour choice in Settings (accent, home background, gradient, user
- * themes).
+ * ONE colour picker for every colour choice in Settings (accent, home
+ * background, gradient, user themes).
  *
- *  - «было / стало» preview strip with the HEX of the new colour;
- *  - «Палитра»: 48 ready colours (8 hues × 5 shades + a neutral row) — one tap;
- *  - «Спектр»: a saturation/brightness plane + a hue bar, tap or drag;
+ *  - "before / after" preview strip with the HEX of the new colour;
+ *  - "Palette": 48 ready colours (8 hues × 5 shades + a neutral row) — one tap;
+ *  - "Spectrum": a saturation/brightness plane + a hue bar, tap or drag;
  *  - recent colours (the last 8 applied anywhere);
  *  - a separate HEX field for an exact code, validated as you type;
- *  - optional «По умолчанию» chip when the caller has a default (→ onPick(null)).
+ *  - optional "Default" chip when the caller has a default (→ onPick(null)).
  */
 object ColorPickerSheet {
 
@@ -67,7 +65,7 @@ object ColorPickerSheet {
 
     /**
      * @param initial the colour selected when the sheet opens (0 → the default or white)
-     * @param defaultColor shown as a «По умолчанию» chip; choosing it calls onPick(null)
+     * @param defaultColor shown as a "Default" chip; choosing it calls onPick(null)
      */
     fun show(
         ctx: Context,
@@ -123,7 +121,7 @@ object ColorPickerSheet {
             setTextColor(onBg)
         })
 
-        // ---- «было / стало» preview ----
+        // ---- before / after preview ----
         val wasPane = View(ctx)
         val nowPane = FrameLayout(ctx)
         val nowHex = TextView(ctx).apply {
@@ -146,7 +144,7 @@ object ColorPickerSheet {
             topMargin = dp(14)
         })
 
-        // ---- mode switch: Палитра | Спектр ----
+        // ---- mode switch: Palette | Spectrum ----
         val tabs = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(4), dp(4), dp(4))

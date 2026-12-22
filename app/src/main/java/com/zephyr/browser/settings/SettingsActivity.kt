@@ -17,27 +17,31 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_SCREEN = "screen"
-        // v1.7.3: RC_OVPN_IMPORT removed with the OpenVPN engine (kept: filter import, wallpaper).
+        // RC_OVPN_IMPORT removed with the OpenVPN engine (kept: filter import, wallpaper).
         const val RC_FILTER_IMPORT = 802
         const val RC_WALLPAPER = 803
 
         /**
-         * v1.5.0 FIX (user: "при выборе темы кидает меня на экран настроек"):
-         * themeCard calls act.recreate() which restarts the activity at the ROOT menu.
-         * Fragments set this BEFORE recreate(); onCreate re-opens that screen instead.
+         * ThemeCard calls act.recreate() which restarts the activity at the ROOT
+         * menu. Fragments set this BEFORE recreate(); onCreate re-opens that screen
+         * instead.
          */
         @Volatile var recreateScreen: String? = null
     }
 
-    private var current: Fragment? = null
+    /**
+     * The open screens, bottom to top. Every screen is added over the one it was
+     * opened from, which stays hidden under it; Back removes the top one. One
+     * stack for all of them, so a screen never slides in under the old one.
+     */
+    private val stack = ArrayList<Fragment>()
+    private val current: Fragment? get() = stack.lastOrNull()
     private lateinit var container: android.widget.FrameLayout
     private lateinit var rootMenu: View
 
-    /** v1.7.7 (user: «из попапа зашёл в ВПН, жму назад — попадаю в настройки, а не
-     *  на сайт; с DNS так же»): when the screen was DEEP-LINKED from the browser
-     *  menu, back must EXIT to the browser — not dump the user at the settings root
-     *  (which they never opened). Navigating root → screen keeps the normal
-     *  back-to-root behavior. */
+    /** When the screen was DEEP-LINKED from the browser menu, back must EXIT to the
+     *  browser — not dump the user at the settings root (which they never opened).
+     *  Navigating root → screen keeps the normal back-to-root behavior. */
     private var openedViaDeepLink = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,10 +53,10 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(container)
         paintPageAndBars()
 
-        // v1.7.29: ONE place gives every settings screen the grouped rounded-card
-        // look that so far only the AI screen had. Fragments keep building plain
-        // rows; SettingsUi.autoGroup folds them into cards right after the view
-        // tree is created, so no fragment had to be rewritten.
+        // ONE place gives every settings screen the grouped rounded-card look
+        // that so far only the AI screen had. Fragments keep building plain rows;
+        // SettingsUi.autoGroup folds them into cards right after the view tree is
+        // created, so no fragment had to be rewritten.
         supportFragmentManager.registerFragmentLifecycleCallbacks(
             object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
                 override fun onFragmentViewCreated(
@@ -74,9 +78,9 @@ class SettingsActivity : AppCompatActivity() {
             openedViaDeepLink = true
             openScreen(deep)
         } else {
-            // v1.5.0 FIX: activity was re-created (theme change) — return the user to
-            // the screen they were on instead of dumping them at the root menu.
-            // Deep links via EXTRA_SCREEN still win (checked above).
+            // Activity was re-created (theme change) — return the user to the screen
+            // they were on instead of dumping them at the root menu. Deep links via
+            // EXTRA_SCREEN still win (checked above).
             val pending = recreateScreen
             if (pending != null) {
                 recreateScreen = null
@@ -85,9 +89,8 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.9.22 (user: «строка состояния и панель навигации в цвет фона настроек —
-     *  вся страница в один цвет»): the status bar, the navigation bar and the
-     *  page behind every screen take the settings page color. */
+    /** The status bar, the navigation bar and the page behind every screen
+     *  take the settings page color. */
     private fun paintPageAndBars() {
         val c = SettingsUi.pageColor(this)
         container.setBackgroundColor(c)
@@ -97,9 +100,9 @@ class SettingsActivity : AppCompatActivity() {
     private fun createRootMenu(): View {
         val ctx = this
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        // v1.7.71: the root screen gets a search button — a hundred settings
-        // across fourteen screens are not findable by scrolling
-        // v1.9.16 redesign: back button only — the big title + search field live in the list
+        // The root screen gets a search button — a hundred settings across fourteen screens
+        // are not findable by scrolling redesign: back button only — the big title + search
+        // field live in the list
         root.addView(toolbar("", withSearch = false))
         val col = SettingsUi.screen(ctx)
         root.addView(SettingsUi.scrollOf(col), LinearLayout.LayoutParams(
@@ -115,136 +118,79 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(dp(20), 0, dp(20), dp(12))
         })
         col.addView(settingsSearchField(col))
-        // v1.9.16 (user: «почему при тапе в поле Найти настройку ещё окно открывается?»):
-        // results render INLINE right under the field; the normal list hides meanwhile.
+        // Results render INLINE right under the field; the normal list hides meanwhile.
         searchResults = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         col.addView(searchResults)
-        // v1.9.23 (user: «убрать карточку рекламы "Защита" — смысл её там?»): the
-        // ad-block hero is gone; «Блокировка рекламы» is a row like every other screen
+        // The ad-block hero is gone; "Ad blocking" is a row like every other
+        // screen
 
-        // v1.7.1: grouped card layout (user: "разбить на группы с карточками — красивее,
-        // чем плоский фон"). Rows keep their icons/click behavior; cards sit on the soft
-        // backdrop painted by SettingsUi.screen().
+        // Grouped card layout. Rows keep their icons/click behavior; cards sit on
+        // the soft backdrop painted by SettingsUi.screen().
         fun group(labelRes: Int, build: (LinearLayout) -> Unit) {
             col.addView(SettingsUi.groupLabel(ctx, labelRes))
             val card = SettingsUi.groupCard(ctx)
             build(card)
             col.addView(card)
         }
-        // v1.9.23 (user: «марафет навести в настройках»): every screen row says in
-        // one line what is inside, so the list reads without opening each screen
+        // Every screen row says in one line what is inside, so the list reads
+        // without opening each screen
         fun nav(to: LinearLayout, icon: Int, title: String, screen: String, sum: Int) {
             to.addView(SettingsUi.clickRowSummary(ctx, icon, title, getString(sum)) { openScreen(screen) })
         }
-        fun div(to: LinearLayout) { to.addView(SettingsUi.rowDivider(ctx)) }
 
-        // v1.7.3 (user: «О приложении на втором пункте — должен быть в конце! Основное
-        // засунь в группу Персонализация сверху»): logically ordered groups — personalization
-        // first, privacy & protection second, data third, and About as the very LAST card.
-        group(R.string.grp_personalization) { card ->
-            nav(card, R.drawable.ic_tune, getString(R.string.set_general), "general", R.string.root_sum_general)
-            div(card)
-            nav(card, R.drawable.ic_palette, getString(R.string.set_appearance), "appearance", R.string.root_sum_appearance)
-            div(card)
-            nav(card, R.drawable.ic_grid, getString(R.string.set_home_screen), "home", R.string.root_sum_home)
-            div(card)
-            nav(card, R.drawable.ic_ai, getString(R.string.set_ai_assistant), "ai", R.string.root_sum_ai)
-            div(card)
-            nav(card, R.drawable.ic_list, getString(R.string.set_menu), "menu", R.string.root_sum_menu)
+        fun data(to: LinearLayout, icon: Int, title: Int, sum: Int, panel: String) {
+            to.addView(SettingsUi.clickRowSummary(ctx, icon, getString(title), getString(sum)) { openDataPanel(panel) })
         }
-        group(R.string.grp_network_privacy) { card ->
+
+        group(R.string.grp_basics) { card ->
+            nav(card, R.drawable.ic_tune, getString(R.string.set_general), "general", R.string.sx_sum_general)
+        }
+        group(R.string.grp_looks) { card ->
+            nav(card, R.drawable.ic_palette, getString(R.string.sx_theme), "appearance.theme", R.string.sx_sum_theme)
+            nav(card, R.drawable.ic_grid, getString(R.string.set_home_screen), "home", R.string.sx_sum_home)
+            nav(card, R.drawable.ic_list, getString(R.string.sx_bars), "appearance.bars", R.string.sx_sum_bars)
+            nav(card, R.drawable.ic_reader, getString(R.string.sx_pages), "appearance.pages", R.string.sx_sum_pages)
+            nav(card, R.drawable.ic_flash_on, getString(R.string.sx_anim), "appearance.anim", R.string.sx_sum_anim)
+        }
+        group(R.string.grp_privacy_security) { card ->
             nav(card, R.drawable.ic_shield, getString(R.string.set_privacy), "privacy", R.string.root_sum_privacy)
-            div(card)
             nav(card, R.drawable.ic_key, getString(R.string.set_security), "security", R.string.root_sum_security)
-            div(card)
-            nav(card, R.drawable.ic_block, getString(R.string.set_adblock), "adblock", R.string.root_sum_adblock)
-            div(card)
             nav(card, R.drawable.ic_website, getString(R.string.set_site), "site", R.string.root_sum_site)
-            div(card)
+            nav(card, R.drawable.ic_block, getString(R.string.set_adblock), "adblock", R.string.root_sum_adblock)
             nav(card, R.drawable.ic_vpn, getString(R.string.set_proxy), "proxy", R.string.root_sum_proxy)
-            div(card)
-            // v1.7.0: built-in DNS + leak protection
             nav(card, R.drawable.ic_globe, getString(R.string.set_dns), "dns", R.string.root_sum_dns)
         }
-        // v1.7.6 (user: «почему Пароли/скрипты/автозаполнение/платёжные данные нет в
-        // настройках пунктами отдельно — они доступны только из попапа!»): every
-        // personal-data vault now has its own top-level row in its own group.
-        group(R.string.grp_personal_data) { card ->
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_key, getString(R.string.panel_passwords), getString(R.string.h_panel_passwords)) {
-                openDataPanel("passwords")
-            })
-            div(card)
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_user, getString(R.string.panel_autofill), getString(R.string.h_panel_autofill)) {
-                openDataPanel("autofill")
-            })
-            div(card)
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_desktop, getString(R.string.panel_payments), getString(R.string.h_panel_payments)) {
-                openDataPanel("payments")
-            })
-            div(card)
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_script, getString(R.string.panel_scripts), getString(R.string.h_panel_scripts)) {
-                openDataPanel("scripts")
-            })
-            div(card)
-            // v1.7.54: Дела — календарь с напоминаниями
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_calendar, getString(R.string.panel_tasks), getString(R.string.h_panel_tasks)) {
-                openDataPanel("tasks")
-            })
-            div(card)
-            // v1.7.71 (user: «а куда ты поместил Шаблоны и Проекты? я не вижу
-            // в настройках»): they were reachable only by adding them to the
-            // menu by hand, which nobody would think to do.
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_file, getString(R.string.panel_templates), getString(R.string.h_panel_templates)) {
-                openDataPanel("templates")
-            })
-            div(card)
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_folder_open, getString(R.string.panel_workspace), getString(R.string.h_panel_workspace)) {
-                openDataPanel("workspace")
-            })
-            div(card)
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_script, getString(R.string.panel_workflows), getString(R.string.h_panel_workflows)) {
-                openDataPanel("workflows")
-            })
+        group(R.string.grp_ai) { card ->
+            nav(card, R.drawable.ic_ai, getString(R.string.set_ai_assistant), "ai", R.string.root_sum_ai)
+            data(card, R.drawable.ic_file, R.string.panel_templates, R.string.h_panel_templates, "templates")
+            data(card, R.drawable.ic_folder_open, R.string.panel_workspace, R.string.h_panel_workspace, "workspace")
+            data(card, R.drawable.ic_script, R.string.panel_workflows, R.string.h_panel_workflows, "workflows")
+            data(card, R.drawable.ic_calendar, R.string.panel_tasks, R.string.h_panel_tasks, "tasks")
         }
-        group(R.string.grp_data_panels) { card ->
-            // v1.4.1: Downloads opens the panel DIRECTLY — no more intermediate screen-in-screen
-            // (user report: "много экранов загрузки не надо").
-            // v1.7.1: "Открыть панель" right-side text removed (user: "почему? уберите").
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_download, getString(R.string.set_downloads), getString(R.string.h_set_downloads)) {
-                startActivity(Intent(this, com.zephyr.browser.panels.PanelsActivity::class.java).apply {
-                    putExtra("panel", "downloads")
-                })
-            })
-            div(card)
-            // v1.7.7: built-in Files app (full file manager + txt editor)
+        group(R.string.grp_your_data) { card ->
+            data(card, R.drawable.ic_key, R.string.panel_passwords, R.string.h_panel_passwords, "passwords")
+            data(card, R.drawable.ic_user, R.string.panel_autofill, R.string.h_panel_autofill, "autofill")
+            data(card, R.drawable.ic_desktop, R.string.panel_payments, R.string.h_panel_payments, "payments")
+            data(card, R.drawable.ic_script, R.string.panel_scripts, R.string.h_panel_scripts, "scripts")
+            data(card, R.drawable.ic_download, R.string.set_downloads, R.string.h_set_downloads, "downloads")
             card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_folder_open, getString(R.string.files_title), getString(R.string.h_files_title)) {
-                // v1.7.12: mark the launch attempt — if FilesActivity dies before its
-                // first line (class load / super.onCreate), MainActivity's resume check
-                // surfaces the crash report instead of a silent bounce back.
-                try { java.io.File(filesDir, "files_launch_probe.txt")
-                    .writeText(System.currentTimeMillis().toString()) } catch (_: Throwable) {}
-                startActivity(Intent(this, com.zephyr.browser.files.FilesActivity::class.java))
+                // FilesActivity checks this probe on resume: a crash before its first line surfaces as a report
+                try { java.io.File(filesDir, "files_launch_probe.txt").writeText(System.currentTimeMillis().toString()) } catch (_: Throwable) {}
+                com.zephyr.browser.ui.ScreenTransition.open(this,
+                    Intent(this, com.zephyr.browser.files.FilesActivity::class.java))
             })
-            div(card)
-            // v1.7.7: Reader-library panel (saved clean articles, offline)
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_reader, getString(R.string.reader_lib_title), getString(R.string.h_reader_lib)) {
-                openDataPanel("library")
-            })
-            div(card)
-            // v1.7.6: offline pages + backup got their own rows (backup moved OUT of
-            // «Основные» — its own screen, ready to grow: what to include, autobackup)
-            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_reader, getString(R.string.set_offline), getString(R.string.h_set_offline)) {
-                openDataPanel("offline")
-            })
-            div(card)
+            data(card, R.drawable.ic_reader, R.string.reader_lib_title, R.string.h_reader_lib, "library")
+            data(card, R.drawable.ic_reader, R.string.set_offline, R.string.h_set_offline, "offline")
             nav(card, R.drawable.ic_upload, getString(R.string.set_backup_screen), "backup", R.string.root_sum_backup)
-            div(card)
-            // v1.7.9: per-site data/cache manager (storage, cookies, selective cleanup)
             nav(card, R.drawable.ic_storage, getString(R.string.cache_title), "cache", R.string.root_sum_cache)
-            div(card)
             nav(card, R.drawable.ic_delete, getString(R.string.set_clear), "clear", R.string.root_sum_clear)
         }
-        // v1.7.3: «О приложении» — its own single-row card at the very BOTTOM of the list.
+        group(R.string.grp_more) { card ->
+            nav(card, R.drawable.ic_flash_on, getString(R.string.spd_section), "speed", R.string.sx_sum_speed)
+            nav(card, R.drawable.ic_script, getString(R.string.sx_dev), "developer", R.string.sx_sum_dev)
+            card.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_replay, getString(R.string.set_reset_all),
+                getString(R.string.sx_sum_reset)) { AdvancedPrefsFragment.resetDialog(this) })
+        }
         group(R.string.grp_app) { card ->
             nav(card, R.drawable.ic_info, getString(R.string.set_about), "about", R.string.root_sum_about)
         }
@@ -253,7 +199,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private var searchResults: LinearLayout? = null
 
-    /** v1.9.16: inline «Найти настройку» field — type and see matches right below. */
+    /** Inline "Find a setting" field — type and see matches right below. */
     private fun settingsSearchField(col: LinearLayout): View {
         val ctx = this
         val sub = SettingsUi.themedColor(ctx, R.attr.colorOnSurfaceVariant)
@@ -308,10 +254,12 @@ class SettingsActivity : AppCompatActivity() {
         return box
     }
 
-    private fun iconForScreen(screen: String): Int = when (screen) {
+    private fun iconForScreen(screen: String): Int = when (screen.substringBefore('.')) {
         "general" -> R.drawable.ic_tune
         "appearance" -> R.drawable.ic_palette
         "home" -> R.drawable.ic_grid
+        "speed" -> R.drawable.ic_flash_on
+        "developer" -> R.drawable.ic_script
         "ai" -> R.drawable.ic_ai
         "menu" -> R.drawable.ic_list
         "privacy" -> R.drawable.ic_shield
@@ -351,16 +299,15 @@ class SettingsActivity : AppCompatActivity() {
         res.addView(card)
     }
 
-    /** v1.7.6: opens a personal-data panel (passwords / autofill / payments / scripts /
+    /** Opens a personal-data panel (passwords / autofill / payments / scripts /
      *  offline) — same windows as the main-menu popup rows, now reachable from Settings. */
     private fun openDataPanel(panel: String) {
-        startActivity(Intent(this, com.zephyr.browser.panels.PanelsActivity::class.java).apply {
-            putExtra("panel", panel)
-        })
+        com.zephyr.browser.ui.ScreenTransition.open(this,
+            Intent(this, com.zephyr.browser.panels.PanelsActivity::class.java).putExtra("panel", panel))
     }
 
     /**
-     * v1.7.71: one destination id for the search sheet.
+     * One destination id for the search sheet.
      *
      * "panel:files" opens the Files activity, "panel:x" opens a list panel,
      * anything else is a settings screen — so a search result does not need to
@@ -368,77 +315,113 @@ class SettingsActivity : AppCompatActivity() {
      */
     fun goTo(dest: String) {
         when {
-            dest == "panel:files" -> startActivity(
-                Intent(this, com.zephyr.browser.files.FilesActivity::class.java)
-            )
+            dest == "panel:files" -> com.zephyr.browser.ui.ScreenTransition.open(this,
+                Intent(this, com.zephyr.browser.files.FilesActivity::class.java))
             dest.startsWith("panel:") -> openDataPanel(dest.removePrefix("panel:"))
             else -> openScreen(dest)
         }
     }
 
-    fun openScreen(screen: String) {
-        val f = fragmentFor(screen)
-        current = f
-        rootMenu.visibility = View.GONE
-        // v1.5.0: settings screens now slide in/out (user: "В системе нет анимаций вообще!")
-        supportFragmentManager.beginTransaction()
-            .setCustomAnimations(
-                R.anim.screen_in, R.anim.screen_out,
-                R.anim.screen_in_back, R.anim.screen_out_back)
-            .replace(container.id, f)
-            .commit()
+    /** Opens the screen [screen] over the one on display. */
+    fun openScreen(screen: String) = push(fragmentFor(screen))
+
+    /** Opens [f] over the screen on display, which stays under it until Back. */
+    fun push(f: Fragment) {
+        val below = current
+        stack += f
+        val t = supportFragmentManager.beginTransaction()
+            .setCustomAnimations(R.anim.screen_in, R.anim.screen_out, R.anim.screen_in_back, R.anim.screen_out_back)
+        if (below != null) t.hide(below) else slide(rootMenu, R.anim.screen_out) { rootMenu.visibility = View.GONE }
+        t.add(container.id, f).commit()
+    }
+
+    /** Closes the top screen; false when only the root list is left. */
+    private fun pop(): Boolean {
+        val top = stack.removeLastOrNull() ?: return false
+        val below = current
+        val t = supportFragmentManager.beginTransaction()
+            .setCustomAnimations(R.anim.screen_in_back, R.anim.screen_out_back)
+            .remove(top)
+        if (below != null) t.show(below) else {
+            rootMenu.visibility = View.VISIBLE
+            slide(rootMenu, R.anim.screen_in_back) {}
+        }
+        t.commit()
+        return true
+    }
+
+    /** The root list is a plain view: it moves with the same animations as the screens. */
+    private fun slide(v: View, anim: Int, end: () -> Unit) {
+        val a = android.view.animation.AnimationUtils.loadAnimation(this, anim)
+        a.setAnimationListener(object : android.view.animation.Animation.AnimationListener {
+            override fun onAnimationStart(x: android.view.animation.Animation?) {}
+            override fun onAnimationRepeat(x: android.view.animation.Animation?) {}
+            override fun onAnimationEnd(x: android.view.animation.Animation?) = end()
+        })
+        v.startAnimation(a)
     }
 
     /**
-     * v1.9.23 (user: «тап на цвет — окно плывёт влево, под низ экрана»): rebuilds
-     * the screen on display after a choice that recolours all of it (accent) —
-     * no slide-in transition, and the list stays where it was scrolled.
+     * Rebuilds the screen on display after a choice that recolours all of it
+     * (accent) — no slide-in transition, and the list stays where it was
+     * scrolled.
      */
     fun reloadScreen(screen: String) {
-        val y = SettingsUi.findColumn(current?.view)?.let { SettingsUi.scrollOf(it).scrollY } ?: 0
+        val old = current ?: return
+        val y = SettingsUi.findColumn(old.view)?.let { SettingsUi.scrollOf(it).scrollY } ?: 0
         val f = fragmentFor(screen)
-        current = f
-        rootMenu.visibility = View.GONE
-        supportFragmentManager.beginTransaction().replace(container.id, f).commitNow()
+        stack[stack.lastIndex] = f
+        supportFragmentManager.beginTransaction().remove(old).add(container.id, f).commitNow()
         f.view?.post {
             SettingsUi.findColumn(f.view)?.let { SettingsUi.scrollOf(it).scrollTo(0, y) }
         }
     }
 
-    private fun fragmentFor(screen: String): Fragment =
-        when (screen) {
-            "general" -> GeneralPrefsFragment()
-            "appearance" -> AppearancePrefsFragment()
-            "home" -> HomePrefsFragment()
+    /**
+     * Screen ids are "area" or "area.section"; the section picks the part of the
+     * area a screen shows. "appearance" alone is kept for older deep links.
+     */
+    private fun fragmentFor(screen: String): Fragment {
+        val area = screen.substringBefore('.')
+        val section = screen.substringAfter('.', "").ifEmpty { null }
+        return when (area) {
+            "general" -> GeneralPrefsFragment.of(section)
+            "appearance" -> AppearancePrefsFragment.of(section)
+            "home" -> HomePrefsFragment.of(section)
+            "speed" -> AdvancedPrefsFragment.of(AdvancedPrefsFragment.SPEED)
+            "developer" -> AdvancedPrefsFragment.of(AdvancedPrefsFragment.DEVELOPER)
             "ai" -> AiPrefsFragment()
             "menu" -> MenuPrefsFragment()
             "privacy" -> PrivacyPrefsFragment()
             "security" -> SecurityPrefsFragment()
-            // v1.9.23: redesigned screen; the classic one stays behind its switch
+            // redesigned screen; the classic one stays behind its switch
             "adblock" -> if (Prefs.adblockScreenV2) AdBlockScreenFragment() else AdBlockPrefsFragment()
-            "site" -> SitePrefsFragment()
+            "site" -> SiteSettingsFragment()
             "proxy" -> ProxyPrefsFragment()
             "dns" -> DnsPrefsFragment()
             "about" -> AboutPrefsFragment()
-            // v1.7.84: the documents a paid listing has to carry
+            // the documents a store listing has to carry
             "legal_privacy" -> LegalPrefsFragment.of("privacy")
             "legal_terms" -> LegalPrefsFragment.of("terms")
             "legal_licenses" -> LegalPrefsFragment.of("licenses")
             "clear" -> ClearDataPrefsFragment()
             "backup" -> BackupPrefsFragment()
             "cache" -> CachePrefsFragment()
-            // v1.7.36: agent pairing + swarm are full screens, not sheets
             "agent" -> AgentPrefsFragment()
             "swarm" -> SwarmPrefsFragment()
-            else -> GeneralPrefsFragment()
+            else -> GeneralPrefsFragment.of(null)
         }
+    }
 
     /** Used by fragments to build their screen with a back toolbar. */
-    fun buildScreen(titleRes: Int): LinearLayout {
+    fun buildScreen(titleRes: Int): LinearLayout = buildScreen(getString(titleRes))
+
+    fun buildScreen(title: String): LinearLayout {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(toolbar(getString(titleRes)))
+        root.addView(toolbar(title))
         return root
     }
+
 
     private fun toolbar(title: String, withSearch: Boolean = false): LinearLayout {
         val bar = LinearLayout(this).apply {
@@ -485,27 +468,15 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
-        if (current != null) {
-            // v1.7.7: deep-linked screens EXIT to the caller (the browser), not to
-            // the settings root the user never saw
-            if (openedViaDeepLink) {
-                finish()
-                return
-            }
-            // v1.5.0: animate the screen out when returning to the root menu
-            supportFragmentManager.beginTransaction()
-                .setCustomAnimations(R.anim.screen_in_back, R.anim.screen_out_back)
-                .remove(current!!)
-                .commit()
-            current = null
-            rootMenu.visibility = View.VISIBLE
-        } else super.onBackPressed()
+        // a deep-linked screen exits to the browser, not to a root list the user never saw
+        if (openedViaDeepLink && stack.size == 1) { finish(); return }
+        if (!pop()) super.onBackPressed()
     }
 
     @Suppress("DEPRECATION")
     override fun finish() {
-        // v1.5.0: exit animation for the whole settings panel (enter side is applied
-        // by the menu code — panel_in; here we only own the exit).
+        // Exit animation for the whole settings panel (enter side is applied by the
+        // menu code — panel_in; here we only own the exit).
         overridePendingTransition(R.anim.hold, R.anim.panel_out)
         super.finish()
     }

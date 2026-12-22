@@ -9,8 +9,7 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * v1.9.27 (user: «Greasy Fork — установка в один тап, @require, автообновление»):
- * getting userscripts in and keeping them current, as Tampermonkey does.
+ * Getting userscripts in and keeping them current, as Tampermonkey does.
  *
  *  - [fetch]: the script text from its URL (a `.user.js` link, an update URL).
  *  - `@require` libraries are downloaded when the script is installed or
@@ -34,12 +33,13 @@ object ScriptInstaller {
     /** Is this a link to a userscript (what Greasy Fork's «Install» opens)? */
     fun isUserScriptUrl(url: String): Boolean {
         val path = try { URL(url).path } catch (_: Exception) { return false }
-        return (url.startsWith("https://") || url.startsWith("http://")) && path.endsWith(".user.js", ignoreCase = true)
+        // https only: over plain http anyone on the way could swap the code
+        return url.startsWith("https://") && path.endsWith(".user.js", ignoreCase = true)
     }
 
     /** The text at [url], or null. */
     fun fetch(url: String): String? = try {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = com.zephyr.browser.Net.open(url)
         try {
             c.connectTimeout = 15000
             c.readTimeout = 25000
@@ -130,9 +130,33 @@ object ScriptInstaller {
         return false
     }
 
-    /** Updates every script whose source offers a newer @version. @return how many were updated. */
-    suspend fun checkUpdates(ctx: Context): Int {
+    /** A newer version that reaches further than the installed one: the user decides. */
+    class Review(val code: String, val meta: UserScriptMeta, val installed: ScriptEntity)
+
+    class UpdateResult(val updated: Int, val needReview: List<Review>)
+
+    /**
+     * Whether [new] may do more than [old]: run on more sites, reach more hosts
+     * with GM_xmlhttpRequest, or load more libraries. Such an update is not
+     * installed silently; the author may have changed, or the account been taken over.
+     */
+    fun widens(old: UserScriptMeta, new: UserScriptMeta): Boolean {
+        val oldWhere = old.matches + old.includes
+        val newWhere = new.matches + new.includes
+        return (oldWhere.isNotEmpty() && newWhere.isEmpty()) ||
+            !oldWhere.containsAll(newWhere) ||
+            !new.excludes.containsAll(old.excludes) ||
+            !old.connects.containsAll(new.connects) ||
+            !old.requires.containsAll(new.requires)
+    }
+
+    /**
+     * Updates every script whose source offers a newer @version. An update that
+     * [widens] the script's reach is returned for review instead of installed.
+     */
+    suspend fun checkUpdates(ctx: Context): UpdateResult {
         var updated = 0
+        val review = ArrayList<Review>()
         for (s in AppDb.get(ctx).scriptDao().allOnce()) {
             val meta = UserScriptMeta.parse(s.code)
             val source = meta.updateUrl.ifBlank { meta.downloadUrl }
@@ -146,10 +170,11 @@ object ScriptInstaller {
                 else fetch(meta.downloadUrl.takeIf { it.startsWith("https://") } ?: continue) ?: continue
             val fullMeta = UserScriptMeta.parse(full)
             if (fullMeta.name != meta.name || !newer(fullMeta.version, meta.version)) continue
+            if (widens(meta, fullMeta)) { review.add(Review(full, fullMeta, s)); continue }
             if (prepareRequires(ctx, fullMeta).isNotEmpty()) continue   // keep the working version
             install(ctx, full, s)
             updated++
         }
-        return updated
+        return UpdateResult(updated, review)
     }
 }

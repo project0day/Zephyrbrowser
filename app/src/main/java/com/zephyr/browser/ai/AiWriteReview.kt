@@ -13,11 +13,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.7.55 (user: «а если окно будет супер большим — 1000 строк кода — буду
- * листать и жать ОК? а если проект 100 файлов, то сто окон закрывать? нельзя
- * сделать в стиле IDE, где внизу зелёным сколько строк, красным сколько убрал,
- * и справа — создать всё или отклонить?»).
- *
  * The old confirmation was a plain alert holding 600 characters of raw content,
  * which asked the user to proof-read a file to approve it. This asks the
  * question a code review actually asks — what changes, and by how much:
@@ -26,8 +21,8 @@ import java.util.concurrent.TimeUnit
  *  - a DIFF, not a dump: for an existing file only the changed region is shown
  *    with a few lines of context around it, so a one-line edit in a
  *    thousand-line file is one screen, not a thousand;
- *  - THREE answers instead of two. "Применить всё" covers every remaining file
- *    in this one answer, so a hundred-file project is one decision; "Отклонить"
+ *  - THREE answers instead of two. "Apply all" covers every remaining file
+ *    in this one answer, so a hundred-file project is one decision; "Decline"
  *    refuses this file and keeps asking about the next.
  *
  * The decision is made on the UI thread while the tool thread waits on a latch,
@@ -161,7 +156,7 @@ object AiWriteReview {
      * Show the review and block until the user answers.
      *
      * Returns the standing answer immediately when one was given earlier in the
-     * same turn — that is the whole point of "Применить всё".
+     * same turn — that is the whole point of "Apply all".
      */
     fun ask(activity: Activity, file: File, content: String, append: Boolean): Choice {
         val existing = try { if (file.isFile) file.readText() else null } catch (_: Throwable) { null }
@@ -182,9 +177,6 @@ object AiWriteReview {
     }
 
     /**
-     * v1.7.61 (user: «не лучше использовать уже существующий движок, как мы
-     * сделали для кодинга? лучше одна универсальная система, чем сто разных»).
-     *
      * Exactly right, and the script tool proved it: creating a permanent
      * userscript — arguably the most consequential thing the assistant can do,
      * since it then runs on every matching page unattended — asked with a plain
@@ -193,7 +185,7 @@ object AiWriteReview {
      * decide". So it takes text, and a file is one caller among others.
      *
      * [blanketApplies] is how a script differs from a file: a blanket
-     * "применить всё" given for a batch of project files must not silently
+     * "apply all" given for a batch of project files must not silently
      * approve installing code that keeps running afterwards.
      */
     fun review(
@@ -233,16 +225,13 @@ object AiWriteReview {
     ) {
         val ctx = activity
         val d = { v: Int -> AiUi.dp(ctx, v) }
-        // v1.7.56 FIX (user: «окно выходит высоко, чуть выше середины, а не
-        // выезжает снизу, а если свернуть — пропадёт окончательно»).
-        //
         // This was a BottomSheetDialog opened on top of the chat, which is
         // itself a full-screen Dialog. Two stacked windows, and the sheet's
         // behaviour re-settles itself against a window it does not own, so it
         // came to rest mid-screen and had no way back once dismissed. The chat
-        // hit the same problem in v1.7.26 and was moved to a plain dialog then;
-        // the review does the same now — and reading a diff wants the height
-        // anyway. Tapping the strip above it is a refusal, like a swipe away.
+        // hit the same problem and was moved to a plain dialog then; the review
+        // does the same now — and reading a diff wants the height anyway.
+        // Tapping the strip above it is a refusal, like a swipe away.
         val (dialog, root) = AiUi.fullScreen(ctx, 0.06f) { }
 
         val diff = diff(before, after)
@@ -324,9 +313,7 @@ object AiWriteReview {
         bar.addView(actionBtn(ctx, ctx.getString(R.string.rv_apply), filled = true) {
             dialog.dismiss(); done(Choice.APPLY)
         })
-        // v1.7.68 (user: «если это один файл, зачем повторяющие кнопки?»).
-        //
-        // Right: "применить всё" on the very first file is a question about a
+        // Right: "apply all" on the very first file is a question about a
         // set that does not exist yet. The count IS knowable — this is the
         // second review of the turn, or the fifth — so the blanket row appears
         // only from the second file onward, and the header says which one this
@@ -350,7 +337,7 @@ object AiWriteReview {
                 })
             })
         } else {
-            // no "всё" here: this decision is not one of a batch
+            // no "all" here: this decision is not one of a batch
             bar.setPadding(d(14), d(10), d(14), d(16) + AiUi.navBarHeight(ctx))
             root.addView(bar)
         }

@@ -28,8 +28,8 @@ import org.json.JSONTokener
 import java.util.Locale
 
 /**
- * v1.9.23: how often each menu action runs, for the smart menu's
- * «Часто используете» grid. Stored as "id:count,…" in [Prefs.menuUsage].
+ * How often each menu action runs, for the smart menu's "Frequently
+ * used" grid. Stored as "id:count,…" in [Prefs.menuUsage].
  */
 object MenuUsage {
     private const val CAP = 1000   // keeps old habits from outweighing new ones forever
@@ -65,14 +65,13 @@ object MenuUsage {
 }
 
 /**
- * v1.9.23 (user: «делаем умное меню, только текущее меню не убирай — выбор в
- * настройках»). Variant E of the menu canvas: a bottom sheet with
+ * . Variant E of the menu canvas: a bottom sheet with
  *
  *  - a search field that finds any action by name;
- *  - «Для этой страницы» — what the open page suggests (translate a page in a
+ *  - "For this page" — what the open page suggests (translate a page in a
  *    foreign language, reader for an article, floating player while a video
  *    plays), each with the reason it is offered;
- *  - «Часто используете» — a grid ordered by [MenuUsage];
+ *  - "Frequently used" — a grid ordered by [MenuUsage];
  *  - a navigation row: back, forward, reload, bookmark, share.
  *
  * Every action comes from [MenuSheets.menuActions], the same map the
@@ -232,7 +231,7 @@ article:!!document.querySelector('article,[itemprop=articleBody],main p+p+p'),vi
             })
         }
 
-        // ---- «Для этой страницы» — filled when the page probe answers ----
+        // ---- "For this page" — filled when the page probe answers ----
         val contextBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -282,7 +281,7 @@ article:!!document.querySelector('article,[itemprop=articleBody],main p+p+p'),vi
             }
         }
 
-        // ---- «Часто используете» ----
+        // ---- "Frequently used" ----
         val frequent = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         frequent.addView(caption(R.string.smart_frequent))
         val ids = MenuUsage.top(8, actions.keys, DEFAULT_FREQUENT)

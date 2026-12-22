@@ -21,7 +21,7 @@ object SearchSuggest {
         synchronized(cache) { cache[key]?.let { return it.take(max) } }
         return try {
             val url = tpl.replace("%s", URLEncoder.encode(q, "UTF-8"))
-            val c = URL(url).openConnection() as HttpURLConnection
+            val c = Net.open(url)
             c.connectTimeout = 2500
             c.readTimeout = 2500
             c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36")

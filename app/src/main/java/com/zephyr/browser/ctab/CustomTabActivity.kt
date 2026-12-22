@@ -44,13 +44,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * v1.9.23: the «in-app browser» other apps open links in (Custom Tabs).
+ * The «in-app browser» other apps open links in (Custom Tabs).
  *
  * It runs in the calling app's task: a slim bar (✕, title and site, ⋮) over
  * one page. The browser's own tabs, session and home are never touched;
  * Back past the first page, or ✕, simply returns to the app — which is what
  * the user expected from a link in X (see [com.zephyr.browser.LinkRouterActivity]).
- * «Открыть в Zephyr» hands the page over to the real browser.
+ * "Open in Zephyr" hands the page over to the real browser.
  *
  * The bar takes the colour the calling app asks for (EXTRA_TOOLBAR_COLOR),
  * like every Custom Tab, falling back to the browser's own toolbar colour.
@@ -67,9 +67,9 @@ class CustomTabActivity : AppCompatActivity() {
     /** Read from the network thread by the ad filter. */
     @Volatile private var pageUrl = ""
 
-    /** v1.9.23: the page shown as on a computer (the desktop user agent). */
+    /** The page shown as on a computer (the desktop user agent). */
     private var desktop = false
-    /** v1.9.23: the page's text is translated in place (see Scripts.PAGE_TRANSLATOR). */
+    /** The page's text is translated in place (see Scripts.PAGE_TRANSLATOR). */
     private var translated = false
     private val io = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
@@ -200,7 +200,7 @@ class CustomTabActivity : AppCompatActivity() {
         s.javaScriptCanOpenWindowsAutomatically = false
         // the same regular Chromium browser the tabs present (not the WebView's «wv» one)
         s.userAgentString = com.zephyr.browser.UserAgents.mobile(this)
-        wv.addJavascriptInterface(TranslateBridge(), "Zephyr")
+        com.zephyr.browser.PageChannel.attach(wv) { _, e -> onPageEvent(e) }
         wv.setFindListener { active, total, done ->
             if (done) findCount.text = if (total == 0) "0/0" else "${active + 1}/$total"
         }
@@ -336,35 +336,31 @@ class CustomTabActivity : AppCompatActivity() {
         translated = false
     }
 
-    /** What the page translator calls back (Scripts.PAGE_TRANSLATOR expects window.Zephyr). */
-    private inner class TranslateBridge {
-        @JavascriptInterface
-        fun translateChunk(json: String, cbId: Int) {
-            io.launch {
-                val srcs = ArrayList<String>()
-                try {
-                    val arr = org.json.JSONArray(json)
-                    for (i in 0 until arr.length()) srcs.add(arr.optString(i))
-                } catch (_: Exception) {}
-                val done = if (srcs.isEmpty()) emptyList() else com.zephyr.browser.TranslationApi.translateBatch(srcs)
-                // never fewer answers than asked: the page indexes them by position
-                val out = org.json.JSONArray()
-                for (i in srcs.indices) out.put(done.getOrElse(i) { srcs[i] })
-                runOnUiThread {
-                    if (!isDestroyed) web.evaluateJavascript("window.__zephyrTrCb&&window.__zephyrTrCb($cbId,$out);", null)
+    /** What the page translator reports (see PageChannel); the rest of the channel is the full browser's. */
+    private fun onPageEvent(e: com.zephyr.browser.PageChannel.Event) {
+        when (e) {
+            is com.zephyr.browser.PageChannel.Event.Translate -> {
+                val cbId = e.callback
+                io.launch {
+                    val srcs = ArrayList<String>()
+                    try {
+                        val arr = org.json.JSONArray(e.json)
+                        for (i in 0 until arr.length()) srcs.add(arr.optString(i))
+                    } catch (_: Exception) {}
+                    val done = if (srcs.isEmpty()) emptyList() else com.zephyr.browser.TranslationApi.translateBatch(srcs)
+                    // never fewer answers than asked: the page indexes them by position
+                    val out = org.json.JSONArray()
+                    for (i in srcs.indices) out.put(done.getOrElse(i) { srcs[i] })
+                    runOnUiThread {
+                        if (!isDestroyed) web.evaluateJavascript("window.__zephyrTrCb&&window.__zephyrTrCb($cbId,$out);", null)
+                    }
                 }
             }
-        }
-
-        @JavascriptInterface
-        fun translationProgress(done: Int, total: Int) {}
-
-        @JavascriptInterface
-        fun translationFinished() {
-            runOnUiThread {
+            com.zephyr.browser.PageChannel.Event.TranslateDone -> {
                 translated = true
-                Toast.makeText(this@CustomTabActivity, R.string.translated_done, Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.translated_done, Toast.LENGTH_SHORT).show()
             }
+            else -> {}
         }
     }
 
@@ -461,7 +457,7 @@ class CustomTabActivity : AppCompatActivity() {
     /** The page moves to the real browser, in a tab of its own. */
     private fun openInBrowser(url: String, close: Boolean) {
         try {
-            startActivity(Intent(this, MainActivity::class.java)
+            startActivity(com.zephyr.browser.InternalEntry.intent(this)
                 .setAction(Intent.ACTION_VIEW)
                 .setData(Uri.parse(url))
                 .putExtra("zephyr.newtab", true)

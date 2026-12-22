@@ -15,8 +15,6 @@ import com.zephyr.browser.tasks.Reminders
 import kotlin.concurrent.thread
 
 /**
- * v1.7.91 (user: «у меня только один виджет… хотелось бы больше виджетов»).
- *
  * What is due, on the home screen. This is the one widget worth having for its
  * own sake: everything else the browser offers is a shortcut to opening the
  * browser, while this is read without being touched — which is the whole point
@@ -60,9 +58,9 @@ class TasksWidgetProvider : AppWidgetProvider() {
                 // refreshed when only a pill is on the home screen
                 for (id in ids) updateWidget(app, id)
             } catch (_: Throwable) {}
-            // v1.7.93: the pill shows the same list, so it is refreshed from the
-            // same place. Keeping one entry point means a future call site
-            // cannot update one widget and forget the other.
+            // The pill shows the same list, so it is refreshed from the same
+            // place. Keeping one entry point means a future call site cannot
+            // update one widget and forget the other.
             TaskPillWidgetProvider.refreshAll(ctx)
         }
 
@@ -80,8 +78,8 @@ class TasksWidgetProvider : AppWidgetProvider() {
         private val watching = java.util.concurrent.atomic.AtomicBoolean(false)
 
         /**
-         * v1.9.14: the safety net under the "whoever changes the list repaints
-         * it" contract.
+         * The safety net under the "whoever changes the list repaints it"
+         * contract.
          *
          * Five places changed reminders and never told the widget — the
          * notification's Done button among them — so the home screen kept
@@ -173,7 +171,7 @@ class TasksWidgetProvider : AppWidgetProvider() {
         }
 
         private fun open(ctx: Context, appWidgetId: Int, action: String): PendingIntent {
-            val intent = Intent(ctx, MainActivity::class.java).apply {
+            val intent = com.zephyr.browser.InternalEntry.intent(ctx).apply {
                 this.action = "com.zephyr.browser.widget.tasks.$action"
                 putExtra(MainActivity.EXTRA_ACTION, action)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

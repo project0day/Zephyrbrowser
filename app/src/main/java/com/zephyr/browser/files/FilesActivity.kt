@@ -67,15 +67,9 @@ import java.util.Locale
 import java.util.concurrent.ExecutorService
 
 /**
- * FILES v3 (v1.7.9 full rework — user: «превью грузится очень медленно»,
- * «при нажатии на APK ничего не происходит — для ЛЮБОГО файла нужна системная
- * панель "открыть с помощью" с выбором "только сейчас" / "всегда"», «нижняя
- * панель с плюсом съедает экран», «добавь масштаб — чтобы влезало больше
- * папок», «в медиа дай выбирать, каким приложением открывать фото/видео»,
- * «в Памяти не пускай выше хранилища — назад ходить неудобно» + корзина
- * 30 дней, поиск по всему хранилищу, планировщик загрузок).
+ * FILES v3.
  *
- * What changed vs v1.7.8:
+ * What changed vs
  *  - THUMBNAILS: 24MB KB-based LruCache + separate executors (3 threads for
  *    images, 1 for video/MediaMetadataRetriever), 140px decodes, native
  *    loadThumbnail on API 29+, and the bind race FIXED (tag set BEFORE the
@@ -83,25 +77,24 @@ import java.util.concurrent.ExecutorService
  *    bitmaps popping into recycled rows);
  *  - OPEN-WITH SHEET for ANY file (storage / media / finished downloads):
  *    premium bottom sheet with the app list (explicit = open once), a
- *    «Выбрать приложение (один раз / всегда)» row that fires the plain
+ *    "Choose app (just once / always)" row that fires the plain
  *    implicit intent so the SYSTEM resolver offers Just once / Always —
  *    exactly like the Downloads section; APKs finally open;
  *  - the bottom + panel is GONE: FAB now overlays the list (bottom|end),
- *    visible on «Загрузки» (note) and «Память» tabs only;
- *  - ZOOM: header button (Крупно…Мелко) + PINCH on the list; grid span
+ *    visible on "Downloads" (note) and "Storage" tabs only;
+ *  - ZOOM: header button (Large…Small) + PINCH on the list; grid span
  *    2→5 columns, list rows scale too, persisted via Prefs.filesZoom;
  *  - TRASH: deletes move to app-private trash (30 days), with a restore /
- *    purge sheet (Корзина button in the header); MediaStore items are copied
+ *    purge sheet (Trash button in the header); MediaStore items are copied
  *    out before the content delete and re-scanned on restore;
  *  - GLOBAL STORAGE SEARCH: switch under the search box walks the whole
  *    storage (skips Android/, hidden dirs, depth 8, 4000 hits, 500 shown)
  *    with MediaStore Downloads/Files as fallback;
  *  - navigation is CLAMPED at the storage root — breadcrumbs never show
  *    filesystem ancestors, system BACK climbs folders (dispatcher callback);
- *  - download scheduler card (Wi-Fi only / night only) in the manager head;
- *    waiting rows surface the engine's live reason («Ожидание Wi-Fi…»);
- *  - v1.7.14 TAB REORDER («в Файлах дай возможность расставлять вкладки
- *    по своему желанию»): the three tabs follow the USER'S saved order
+ *  - Download scheduler card (Wi-Fi only / night only) in the manager head;
+ *    waiting rows surface the engine's live reason;
+ *  - The three tabs follow the USER'S saved order
  *    (Prefs.filesTabOrderList) — LONG-PRESS any tab opens a live-apply
  *    reorder dialog (↑/↓ per row, reset to default). Each segment carries
  *    its TAB constant in `tag`, so selection styles by constant, not by
@@ -113,24 +106,23 @@ class FilesActivity : AppCompatActivity() {
         const val TAB_DOWNLOADS = 0
         const val TAB_MEDIA = 1
         const val TAB_STORAGE = 2
-        /** v1.9.23: storage, categories and recent files (Prefs.filesOverview). */
+        /** Storage, categories and recent files (Prefs.filesOverview). */
         const val TAB_OVERVIEW = 3
-        /** v1.7.49: open Files at this absolute path (file or folder). */
+        /** Open Files at this absolute path (file or folder). */
         const val EXTRA_PATH = "zephyr.files.path"
         private val IMAGE_EXT = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic")
         private val VIDEO_EXT = setOf("mp4", "mkv", "webm", "3gp", "ts", "avi", "mov", "m4v")
         private val AUDIO_EXT = setOf("mp3", "flac", "ogg", "wav", "m4a", "opus", "aac", "amr")
         private val ARCHIVE_EXT = setOf("zip", "rar", "7z", "tar", "gz")
         private const val TRASH_KEEP_MS = 30L * 24 * 3600 * 1000
-        /** v1.9.23: rebind payload that repaints only the selection marks. */
+        /** Rebind payload that repaints only the selection marks. */
         private val SEL_PAYLOAD = Any()
     }
 
     /**
-     * v1.7.38 FIX (user: «выставляю первой вкладкой Память, а Файлы каждый раз
-     * открываются на Загрузках»): the opening tab was hard-wired to downloads,
-     * so reordering the tabs changed only the row of buttons, never what you
-     * actually landed on. It now follows the user's own order.
+     * The opening tab was hard-wired to downloads, so reordering the tabs
+     * changed only the row of buttons, never what you actually landed on. It
+     * now follows the user's own order.
      */
     private var tab = Prefs.filesTabOrderList().firstOrNull() ?: TAB_DOWNLOADS
     private lateinit var recycler: RecyclerView
@@ -154,9 +146,8 @@ class FilesActivity : AppCompatActivity() {
     private var currentDir: File? = null
 
     /**
-     * v1.7.49 (user: «пусть путь в ответе ИИ будет кликабельным и открывает
-     * Файлы прямо на этом файле, а не заставляет искать»): the name of the
-     * entry to highlight once the listing is built, and the row it landed on.
+     * The name of the entry to highlight once the listing is built, and the
+     * row it landed on.
      */
     private var jumpHighlight: String? = null
     private val fmt = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
@@ -164,15 +155,14 @@ class FilesActivity : AppCompatActivity() {
     private val ioScope = CoroutineScope(SupervisorJob())
     private val singleIo = Dispatchers.IO.limitedParallelism(1)
 
-    /** v1.7.9: images decode fast and often → dedicated pool; video frames via
+    /** Images decode fast and often → dedicated pool; video frames via
      *  MediaMetadataRetriever are heavy → 1 worker so scrolling through a camera
-     *  roll never queues behind a slow mkv probe.
-     *  v1.7.16 (user: «миниатюры появляются только после скролла вверх-вниз»):
-     *  RecyclerView's fling PREFETCH floods a plain FIFO pool with off-screen
-     *  binds — the visible cells' decodes sat behind dozens of stale ones. Both
-     *  pools are now NEWEST-FIRST (LIFO by submit order): whatever is currently
-     *  on screen (or freshly re-bound) jumps the queue; stale prefetch decodes
-     *  sink to the tail and get replaced by fresh work. */
+     *  roll never queues behind a slow mkv probe. RecyclerView's fling PREFETCH
+     *  floods a plain FIFO pool with off-screen binds — the visible cells'
+     *  decodes sat behind dozens of stale ones. Both pools are now NEWEST-FIRST
+     *  (LIFO by submit order): whatever is currently on screen (or freshly
+     *  re-bound) jumps the queue; stale prefetch decodes sink to the tail and
+     *  get replaced by fresh work. */
     private class Seq(val seq: Long, val run: Runnable) : Runnable, Comparable<Seq> {
         override fun run() { try { run.run() } catch (_: Throwable) {} }
         override fun compareTo(other: Seq): Int = other.seq.compareTo(seq)   // newest first
@@ -197,7 +187,7 @@ class FilesActivity : AppCompatActivity() {
     private var dmPoll: Runnable? = null
     private var dmDirty = true
 
-    /** v1.9.23: multi-select (Prefs.filesMultiSelect) — state, bars, and the title row they replace. */
+    /** Multi-select (Prefs.filesMultiSelect) — state, bars, and the title row they replace. */
     private val selection = FileSelection()
     private lateinit var selBars: FileSelectionBars
     private lateinit var headerRow: View
@@ -213,18 +203,18 @@ class FilesActivity : AppCompatActivity() {
         class Msg(val text: String, val icon: Int) : Item()
         class Card(val title: String, val body: String, val button: String, val action: () -> Unit) : Item()
         class Hint(val key: String, val title: String, val body: String) : Item()
-        /** v1.7.9: premium dark-gradient hint banner (matches PanelUi.hintBanner) —
+        /** Premium dark-gradient hint banner (matches PanelUi.hintBanner) —
          *  rendered as a full-span row with a frosted icon chip + close on tap. */
         class PremiumHint(val key: String, val iconRes: Int, val title: String, val body: String) : Item()
         /** Download scheduler card (Wi-Fi / night toggles). */
         class Sched : Item()
-        /** v1.9.23: the whole «Обзор» page as one full-width row. */
+        /** The whole "Overview" page as one full-width row. */
         class Overview(val data: FilesOverview.Data) : Item()
     }
 
-    /** v1.9.23: Media tab filter set by an «Обзор» tile — 0 all, 1 photos, 2 videos. */
+    /** Media tab filter set by an "Overview" tile — 0 all, 1 photos, 2 videos. */
     private var mediaKind = 0
-    /** v1.9.23: the photos/videos shown under «Недавние» on the overview. */
+    /** The photos/videos shown under "Recent" on the overview. */
     private var overviewRecent: List<Item.Media> = emptyList()
 
     private val items = mutableListOf<Item>()
@@ -234,12 +224,12 @@ class FilesActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ setup
 
     /**
-     * v1.7.49: open Files at a path handed over from elsewhere.
+     * Open Files at a path handed over from elsewhere.
      *
      * The AI answers with an absolute path — `/storage/emulated/0/Xlite` — and
      * tapping it should land you there, not at the root with a search to do.
      * A directory opens as the folder; a file opens its parent folder with the
-     * file marked, which is what "показать этот файл" actually means.
+     * file marked, which is what "show this file" actually means.
      */
     private fun applyJumpTarget(i: android.content.Intent?) {
         val raw = i?.getStringExtra(EXTRA_PATH)?.trim().orEmpty()
@@ -270,22 +260,22 @@ class FilesActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // v1.7.12: launch probe — MainActivity checks this file to detect a launch
-        // that died BEFORE any of our code could run (class load / super.onCreate).
+        // Launch probe — MainActivity checks this file to detect a launch that died
+        // BEFORE any of our code could run (class load / super.onCreate).
         try { java.io.File(filesDir, "files_launch_probe.txt").delete() } catch (_: Throwable) {}
-        // v1.7.11: even the pre-super theme/Prefs setup is armored — nothing in
-        // this activity's startup may reach the process handler uncaught.
+        // Even the pre-super theme/Prefs setup is armored — nothing in this
+        // activity's startup may reach the process handler uncaught.
         try {
             Prefs.init(this)
-            // v1.7.8: the night-mode schedule automatically darkens Files too
+            // The night-mode schedule automatically darkens Files too
             setTheme(if (Prefs.nightSchedule && Prefs.isNightWindowNow() && Prefs.themeId != 2)
                 R.style.Theme_Zephyr_Dark else Prefs.themeStyle())
         } catch (_: Throwable) {
             try { setTheme(R.style.Theme_Zephyr) } catch (_: Throwable) {}
         }
-        // v1.7.12 («файлы не открываются» — третий заход): super.onCreate itself can
-        // throw on this device (theme/delegate processing) — armor it; a throw here
-        // still gets the readable fallback screen instead of a dead process.
+        // Super.onCreate itself can throw on this device (theme/delegate processing)
+        // — armor it; a throw here still gets the readable fallback screen instead
+        // of a dead process.
         var superOk = true
         try {
             super.onCreate(savedInstanceState)
@@ -295,9 +285,9 @@ class FilesActivity : AppCompatActivity() {
             fallbackErrorUi(t)
         }
         if (!superOk) return
-        // v1.7.10 hardening («файлы не открываются» report): ANY failure in the
-        // startup path (UI build, back dispatcher, first load) degrades to a
-        // dead-simple fallback screen instead of bouncing back or killing the app.
+        // Hardening: ANY failure in the startup path (UI build, back dispatcher,
+        // first load) degrades to a dead-simple fallback screen instead of
+        // bouncing back or killing the app.
         try {
             setContentView(buildUi())
             // system BACK climbs folders / closes search before exiting
@@ -305,11 +295,11 @@ class FilesActivity : AppCompatActivity() {
                 override fun handleOnBackPressed() { onUp() }
             })
             purgeTrashAsync()
-            // v1.7.49: opened from an AI answer — jump straight to the folder
-            // and light up the file the assistant named
+            // Opened from an AI answer — jump straight to the folder and
+            // light up the file the assistant named
             applyJumpTarget(intent)
             loadAsync()
-            // v1.7.14: one-time discoverability hint — long-press reorders tabs
+            // One-time discoverability hint — long-press reorders tabs
             if (!Prefs.isHintDismissed("files_tab_order_hint")) {
                 Prefs.dismissHint("files_tab_order_hint")
                 Toast.makeText(this, R.string.files_tab_order_hint, Toast.LENGTH_LONG).show()
@@ -327,11 +317,11 @@ class FilesActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    /** v1.7.10: dumps a caught-but-fatal exception to filesDir/last_crash.txt in
-     *  the SAME format as the App-level uncaught-exception logger (time /
+    /** Dumps a caught-but-fatal exception to filesDir/last_crash.txt in
+     *  The SAME format as the App-level uncaught-exception logger (time /
      *  version / thread + full stack), so the user can share the exact cause.
-     *  v1.7.11: `where` marks the exact spot the failure was caught, so a shared
-     *  report pinpoints the culprit even when the screen recovered. */
+     *  `where` marks the exact spot the failure was caught, so a shared report
+     *  pinpoints the culprit even when the screen recovered. */
     private fun writeCrashFile(t: Throwable, where: String = "") {
         try {
             val file = File(filesDir, "last_crash.txt")
@@ -345,8 +335,8 @@ class FilesActivity : AppCompatActivity() {
         } catch (_: Throwable) {}
     }
 
-    /** v1.7.11: shares filesDir/last_crash.txt — the one-tap diagnostic channel
-     *  (also used by Настройки → О приложении). Empty → polite toast. */
+    /** Shares filesDir/last_crash.txt — the one-tap diagnostic channel
+     *  (also used by Settings → About). Empty → polite toast. */
     fun shareCrashReport() {
         try {
             val f = File(filesDir, "last_crash.txt")
@@ -365,7 +355,7 @@ class FilesActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.10: last-resort error screen. Plain views ONLY (no RecyclerView, no
+    /** Last-resort error screen. Plain views ONLY (no RecyclerView, no
      *  DB, no Prefs reads, no themed drawables) so it cannot itself crash; the
      *  background comes from SettingsUi.color with a hard-coded dark fallback.
      *  Shows what happened + "OK" to exit the screen normally. */
@@ -417,7 +407,7 @@ class FilesActivity : AppCompatActivity() {
                     topMargin = dp(28)
                 }
             })
-            // v1.7.11: one-tap crash report — sends the exact stack trace
+            // One-tap crash report — sends the exact stack trace
             // (last_crash.txt) to the developer via any messenger/mail app.
             root.addView(TextView(this).apply {
                 text = getString(R.string.crash_share_report)
@@ -440,8 +430,8 @@ class FilesActivity : AppCompatActivity() {
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun buildUi(): View {
-        // v1.9.23: one color for the page and both system bars, as in the panels
-        // (was colorSurface for the page while the bars kept the theme's color)
+        // One color for the page and both system bars, as in the panels (was
+        // colorSurface for the page while the bars kept the theme's color)
         val pageColor = com.zephyr.browser.ThemePalette.color(this, android.R.attr.colorBackground, 0xFFFFFFFF.toInt())
         com.zephyr.browser.ThemePalette.applyWindow(this, pageColor)
         val root = LinearLayout(this).apply {
@@ -475,7 +465,7 @@ class FilesActivity : AppCompatActivity() {
                 setTextColor(csl(tint(R.attr.colorOnSurface)))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(2) }
             })
-            // v1.7.9: trash (storage/media tabs only)
+            // Trash (storage/media tabs only)
             trashBtn = hBtn(R.drawable.ic_delete, getString(R.string.files_trash)) { showTrashSheet() }
             addView(trashBtn)
             addView(hBtn(R.drawable.ic_search, getString(R.string.menu_find)) {
@@ -501,12 +491,12 @@ class FilesActivity : AppCompatActivity() {
                 applyLayoutMode()
             }
             addView(gridBtn)
-            // v1.7.9: zoom / density
+            // Zoom / density
             zoomBtn = hBtn(R.drawable.ic_fullscreen, getString(R.string.files_zoom)) { showZoomMenu() }
             addView(zoomBtn)
         }
         root.addView(headerRow)
-        // v1.9.23: the selection header takes the title row's place while selecting
+        // The selection header takes the title row's place while selecting
         selBars = FileSelectionBars(this, selectionHost)
         root.addView(selBars.header)
 
@@ -537,7 +527,7 @@ class FilesActivity : AppCompatActivity() {
         }
         root.addView(searchBox)
 
-        // ---- v1.7.9: "search whole storage" toggle (storage tab only) ----
+        // "search whole storage" toggle (storage tab only) ----
         searchAllRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -565,7 +555,7 @@ class FilesActivity : AppCompatActivity() {
         }
         root.addView(searchAllRow)
 
-        // ---- tabs (v1.7.14: user-defined order — segments are built by
+        // Tabs ( user-defined order — segments are built by
         //      rebuildTabRow() from Prefs.filesTabOrderList()) ----
         tabsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -622,7 +612,7 @@ class FilesActivity : AppCompatActivity() {
         }
         root.addView(crumbScroll)
 
-        // ---- v1.7.9: list + overlay FAB (the old bottom + panel stole
+        // List + overlay FAB (the old bottom + panel stole
         //      vertical space below the RecyclerView — removed) ----
         val listWrap = FrameLayout(this)
         recycler = RecyclerView(this).apply {
@@ -633,9 +623,9 @@ class FilesActivity : AppCompatActivity() {
             // progress, so normal scrolling never breaks
             setOnTouchListener { _, e ->
                 if (tab == TAB_STORAGE || tab == TAB_MEDIA) {
-                    // v1.7.13: armor — if an OEM gesture-detector impl ever
-                    // throws, pinch zoom silently disables instead of the
-                    // exception killing the whole process mid-touch.
+                    // Armor — if an OEM gesture-detector impl ever throws,
+                    // pinch zoom silently disables instead of the exception
+                    // killing the whole process mid-touch.
                     try {
                         scaleDetector.onTouchEvent(e)
                         when (e.actionMasked) {
@@ -673,15 +663,14 @@ class FilesActivity : AppCompatActivity() {
         return root
     }
 
-    /** v1.7.14: builds the tab segments in the USER'S saved order
-     *  (Prefs.filesTabOrderList(), e.g. [2,0,1] → «Память» first). `tab`
-     *  keeps holding TAB_* CONSTANTS — only the visual position changes, so
-     *  tab clicks, FAB/trash visibility and every loader are untouched.
-     *  Each segment carries its TAB constant in `tag` so styleTabs()
-     *  selects by constant, not by visual index (those diverge after a
-     *  reorder). Called from buildUi and after every order change. */
+    /** Builds the tab segments in the USER'S saved order
+     *  . `tab` keeps holding TAB_* CONSTANTS — only the visual position
+     *  changes, so tab clicks, FAB/trash visibility and every loader are
+     *  untouched. Each segment carries its TAB constant in `tag` so
+     *  styleTabs() selects by constant, not by visual index (those diverge
+     *  after a reorder). Called from buildUi and after every order change. */
     private fun rebuildTabRow() {
-        // v1.7.10 hardening: a tab-row rebuild failure must never kill the screen
+        // Hardening: a tab-row rebuild failure must never kill the screen
         try {
             tabsRow.removeAllViews()
             tabButtons = mutableListOf()
@@ -698,7 +687,7 @@ class FilesActivity : AppCompatActivity() {
                 }
                 tag = idx
                 setOnClickListener { tab = idx; mediaKind = 0; if (idx != TAB_STORAGE) currentDir = null; reloadNow() }
-                // v1.7.14: long-press any tab → live-apply reorder dialog
+                // Long-press any tab → live-apply reorder dialog
                 setOnLongClickListener { showTabOrderDialog(); true }
             }.also { tabButtons.add(it) }
             val names = tabNames()
@@ -707,7 +696,7 @@ class FilesActivity : AppCompatActivity() {
         styleTabs()
     }
 
-    /** v1.7.14: tab reorder dialog. Every ↑/↓ tap applies INSTANTLY —
+    /** Tab reorder dialog. Every ↑/↓ tap applies INSTANTLY —
      *  Prefs.setFilesTabOrder + rebuildTabRow behind the dialog — so no OK
      *  button is needed: Cancel just closes (changes are already live),
      *  Reset restores [0,1,2] (also applied immediately). */
@@ -801,7 +790,7 @@ class FilesActivity : AppCompatActivity() {
         else when (Prefs.filesZoom) { 0 -> 12.5f; 1 -> 12f; 2 -> 11.5f; else -> 11f }
 
     private fun applyLayoutMode() {
-        // v1.7.10 hardening: a layout-mode failure must never kill the screen
+        // Hardening: a layout-mode failure must never kill the screen
         try {
             val glm = recycler.layoutManager as? GridLayoutManager ?: return
             glm.spanCount = spanCount()
@@ -818,8 +807,8 @@ class FilesActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.49: after a jump from an AI answer, scroll the named file into view
-     * and flash it, so the eye lands on it instead of scanning the folder.
+     * After a jump from an AI answer, scroll the named file into view and
+     * flash it, so the eye lands on it instead of scanning the folder.
      */
     private fun consumeJumpHighlight() {
         val name = jumpHighlight ?: return
@@ -850,7 +839,7 @@ class FilesActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.11: every sheet / dialog / menu builder is armored — a failure is
+    /** Every sheet / dialog / menu builder is armored — a failure is
      *  logged to last_crash.txt (+ toast) instead of killing the process. The
      *  helper is inline so non-local `return`s inside wrapped bodies keep
      *  working exactly like before. */
@@ -900,15 +889,15 @@ class FilesActivity : AppCompatActivity() {
 
     private var pinchAccum = 1f
 
-    /** v1.7.13: MUST stay LAZY. An eager field initializer runs inside <init>
+    /** MUST stay LAZY. An eager field initializer runs inside <init>
      *  BEFORE the base context is attached — ScaleGestureDetector →
      *  ViewConfiguration.get → getResources() on a null context crashed with
-     *  NPE, so the system could not even INSTANTIATE this activity
-     *  («Unable to instantiate activity … FilesActivity» — the exact trace
-     *  the 1.7.12 launch-probe captured and the user shared). That is why
-     *  every in-onCreate armor of v1.7.10–1.7.12 never fired: the crash was
-     *  EARLIER, in the constructor. First access happens in the recycler
-     *  touch listener — long after onCreate, when the context is alive. */
+     *  NPE, so the system could not even INSTANTIATE this activity («Unable
+     *  to instantiate activity … FilesActivity» — the exact trace the 1.7.12
+     *  launch-probe captured and the user shared). That is why every
+     *  in-onCreate armor of 1.7.12 never fired: the crash was EARLIER, in
+     *  the constructor. First access happens in the recycler touch listener
+     *  — long after onCreate, when the context is alive. */
     private val scaleDetector: ScaleGestureDetector by lazy {
         ScaleGestureDetector(this,
             object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -942,7 +931,7 @@ class FilesActivity : AppCompatActivity() {
     private fun finishWithAnim() {
         finish()
         @Suppress("DEPRECATION")
-        overridePendingTransition(R.anim.hold, R.anim.panel_out)
+        com.zephyr.browser.ui.ScreenTransition.finish(this)
     }
 
     private fun reloadNow() {
@@ -953,11 +942,11 @@ class FilesActivity : AppCompatActivity() {
     // ------------------------------------------------------------- data load
 
     private fun loadAsync() {
-        // v1.7.11 («файлы всё равно не открываются — всё так же»): loadAsync runs
-        // from MANY entry points after onCreate (tab clicks, search debounce,
-        // permission results, folder picker, sort/zoom menus) — none of which
-        // had protection. The WHOLE synchronous part is now armored; a failure
-        // lands on the fallback screen (and last_crash.txt), never the process.
+        // LoadAsync runs from MANY entry points after onCreate (tab clicks,
+        // search debounce, permission results, folder picker, sort/zoom menus) —
+        // none of which had protection. The WHOLE synchronous part is now
+        // armored; a failure lands on the fallback screen (and last_crash.txt),
+        // never the process.
         try {
             loadAsyncInner()
         } catch (t: Throwable) {
@@ -974,7 +963,7 @@ class FilesActivity : AppCompatActivity() {
         val gen = ++loadGen
         styleTabs()
         val globalSearch = tabNow == TAB_STORAGE && hasAllFiles() && q.isNotEmpty() && searchAll
-        // v1.9.23: a reload (tab, folder, search) ends a selection; the clipboard stays
+        // A reload (tab, folder, search) ends a selection; the clipboard stays
         selection.clear()
         renderSelection()
         trashBtn.visibility =
@@ -995,9 +984,8 @@ class FilesActivity : AppCompatActivity() {
             applyLayoutMode()
             recycler.alpha = 1f
             ioScope.launch(Dispatchers.IO) {
-                // v1.7.11: an uncaught throw inside a launch on Dispatchers.IO
-                // kills the WHOLE process (that is exactly how «сбой и вылетаю из
-                // приложения» felt) — every IO body is wrapped now.
+                // An uncaught throw inside a launch on Dispatchers.IO kills the
+                // WHOLE process — every IO body is wrapped now.
                 val loaded = try {
                     searchAllStorage(q)
                 } catch (t: Throwable) {
@@ -1029,7 +1017,7 @@ class FilesActivity : AppCompatActivity() {
                     else -> loadDownloads()
                 }
             } catch (t: Throwable) {
-                // v1.7.11: loader failure → readable error row, never a dead process
+                // Loader failure → readable error row, never a dead process
                 writeCrashFile(t, "loadAsync/io")
                 listOf<Item>(Item.Msg(getString(R.string.files_load_failed), R.drawable.ic_delete))
             }
@@ -1106,12 +1094,12 @@ class FilesActivity : AppCompatActivity() {
         (parent ?: rootPath).removePrefix(rootPath).removePrefix("/")
 
     private fun styleTabs() {
-        // v1.7.10 hardening: theme/accent edge cases must not kill the render
+        // Hardening: theme/accent edge cases must not kill the render
         try {
             for (b in tabButtons) {
-                // v1.7.14: select by the TAB CONSTANT stored in the segment's
-                // tag — visual position no longer matches [0,1,2] after a
-                // reorder, so the old `i == tab` check mis-highlighted.
+                // Select by the TAB CONSTANT stored in the segment's tag —
+                // visual position no longer matches [0,1,2] after a reorder,
+                // so the old `i == tab` check mis-highlighted.
                 if (b.tag as? Int == tab) {
                     b.background = SettingsUi.roundedFill(this, dp(20))
                     b.setTextColor(csl(tint(R.attr.colorOnPrimary)))
@@ -1188,10 +1176,10 @@ class FilesActivity : AppCompatActivity() {
         else -> 6
     }
 
-    /** v1.7.9 FIX: crumbs are CLAMPED at the storage root — filesystem
+    /** Crumbs are CLAMPED at the storage root — filesystem
      *  ancestors ("/storage", "emulated") are never shown; "…" jumps to root. */
     private fun renderCrumbs(dir: File) {
-        // v1.7.10 hardening: a breadcrumb render failure must never kill the screen
+        // Hardening: a breadcrumb render failure must never kill the screen
         try {
             crumbs.removeAllViews()
             val rootPath = Environment.getExternalStorageDirectory().absolutePath
@@ -1275,7 +1263,7 @@ class FilesActivity : AppCompatActivity() {
             R.drawable.ic_download, getString(R.string.files_dm_hint_title), getString(R.string.files_dm_hint_body)))
         head.add(Item.Card(getString(R.string.files_dm_folder),
             currentDmFolderLabel(), getString(R.string.files_dm_change)) { pickDmFolder() })
-        // v1.7.9: download scheduler toggles (engine side done by DownloadEngine)
+        // Download scheduler toggles (engine side done by DownloadEngine)
         head.add(Item.Sched())
         return head
     }
@@ -1291,7 +1279,7 @@ class FilesActivity : AppCompatActivity() {
 
     private fun db() = com.zephyr.browser.db.AppDb.get(this)
 
-    // ---- v1.9.23: «Обзор» ----
+    // Overview ----
 
     /** count and total size of a MediaStore query; -1 when it cannot be read */
     private fun countAndSize(uri: Uri, sel: String?, args: Array<String>?): Pair<Int, Long> = try {
@@ -1422,7 +1410,7 @@ class FilesActivity : AppCompatActivity() {
         val poll = object : Runnable {
             override fun run() {
                 if (tab != TAB_DOWNLOADS || isFinishing) return
-                // v1.7.10 hardening: a polling error must never crash — the
+                // Hardening: a polling error must never crash — the
                 // self-repost stays OUTSIDE the try so polling keeps running.
                 try {
                     val live = DownloadEngine.liveSnapshot()
@@ -1674,19 +1662,19 @@ class FilesActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.9: premium OPEN-WITH bottom sheet — the fix for "APK tap does
+    /** Premium OPEN-WITH bottom sheet — the fix for "APK tap does
      *  nothing" and "let me choose the app for photos". Any file (storage,
      *  media, finished downloads) routes here.
      *
      *  - app list rows open the target ONCE via an explicit intent;
-     *  - the «Выбрать приложение» row fires the PLAIN implicit intent so the
-     *    system resolver natively offers «Только сейчас / Всегда» (exactly
+     *  - the "Choose app" row fires the PLAIN implicit intent so the
+     *    system resolver natively offers "Just once / Always" (exactly
      *    like the Downloads section);
-     *  - v1.7.17: builtinMedia routes images/video/audio to the BUILT-IN
-     *    viewers (photo viewer / player) via a prominent accent row above
-     *    the app list; sibUris/sibNames/sibPaths/sibIndex carry the sibling
-     *    window the photo viewer swipes through (empty for single items);
-     *    text files keep an editor row. */
+     *  - BuiltinMedia routes images/video/audio to the BUILT-IN viewers
+     *    (photo viewer / player) via a prominent accent row above the app
+     *    list; sibUris/sibNames/sibPaths/sibIndex carry the sibling window
+     *    the photo viewer swipes through (empty for single items); text
+     *    files keep an editor row. */
     private fun showOpenWithSheet(
         uri: Uri,
         name: String,
@@ -1702,9 +1690,8 @@ class FilesActivity : AppCompatActivity() {
         showInFolder: File? = null,
         thumbKey: String? = null
     ) {
-        // v1.7.11: THE tap-a-file path («при нажатии и попытке открыть файлы…
-        // сбой и вылетаю из приложения») — fully armored: any failure (icon
-        // load, sheet inflation, resolver query) degrades to a toast + report.
+        // THE tap-a-file path — fully armored: any failure (icon load, sheet
+        // inflation, resolver query) degrades to a toast + report.
         safeSheet("showOpenWithSheet") {
             showOpenWithSheetInner(uri, name, sub, file, builtinMedia,
                 sibUris, sibNames, sibPaths, sibIndex, onEdit, onDelete, showInFolder, thumbKey)
@@ -1727,10 +1714,9 @@ class FilesActivity : AppCompatActivity() {
         thumbKey: String?
     ) {
         val mime = bestMime(uri, name)
-        // v1.7.15 (user: «выбираю установщик — тишина, не устанавливается»):
         // APKs must NEVER go through a raw ACTION_VIEW — without the
-        // REQUEST_INSTALL_PACKAGES grant (manifest v1.7.15) the system
-        // installer exits SILENTLY. Every launch path below routes through
+        // REQUEST_INSTALL_PACKAGES grant (manifest) the system installer
+        // exits SILENTLY. Every launch path below routes through
         // DownloadEngine.installApk, which gates on the unknown-sources
         // permission first and only then fires the view intent.
         val isApk = mime == "application/vnd.android.package-archive" || name.endsWith(".apk", true)
@@ -1841,10 +1827,10 @@ class FilesActivity : AppCompatActivity() {
 
         // ---- section: open with ----
         sectionLabel(getString(R.string.files_open_with))
-        // v1.7.17: PROMINENT built-in viewer row — images open the new photo
-        // viewer (zoom / swipe / info / delete), video+audio the built-in
-        // player. Styled like the v1.7.15 APK install row (accent icon +
-        // bold primary label) so the native option reads as the FIRST choice.
+        // PROMINENT built-in viewer row — images open the new photo viewer
+        // (zoom / swipe / info / delete), video+audio the built-in player.
+        // Styled like the APK install row (accent icon + bold primary label)
+        // so the native option reads as the FIRST choice.
         if (builtinMedia != 0) {
             val bmIcon = when (builtinMedia) {
                 1 -> R.drawable.ic_image
@@ -1899,7 +1885,7 @@ class FilesActivity : AppCompatActivity() {
                 })
             })
         }
-        // v1.7.15: PROMINENT first row for APKs — installing IS the action a
+        // PROMINENT first row for APKs — installing IS the action a
         // downloaded APK exists for (accent-colored, bolder than app rows).
         if (isApk) {
             col.addView(LinearLayout(this).apply {
@@ -1939,8 +1925,8 @@ class FilesActivity : AppCompatActivity() {
             val label = ri.loadLabel(packageManager)?.toString() ?: continue
             appRow(try { ri.loadIcon(packageManager) } catch (_: Exception) { null }, label) {
                 if (isApk) {
-                    // v1.7.15: the gate must come BEFORE any raw ACTION_VIEW on
-                    // an APK — this is exactly the "silence" the user saw.
+                    // The gate must come BEFORE any raw ACTION_VIEW on an APK —
+                    // this is exactly the "silence" the user saw.
                     DownloadEngine.installApk(this@FilesActivity, uri, name)
                 } else try {
                     startActivity(Intent(Intent.ACTION_VIEW).apply {
@@ -1954,7 +1940,7 @@ class FilesActivity : AppCompatActivity() {
                 }
             }
         }
-        // system resolver: native «Только сейчас / Всегда» choice
+        // system resolver: native "Just once / Always" choice
         actRow(R.drawable.ic_open_new, getString(R.string.files_open_always)) {
             if (isApk) DownloadEngine.installApk(this@FilesActivity, uri, name)
             else try { startActivity(viewIntent) }
@@ -1963,8 +1949,8 @@ class FilesActivity : AppCompatActivity() {
                 catch (_: Exception) { Toast.makeText(this@FilesActivity, R.string.files_no_app, Toast.LENGTH_SHORT).show() }
             }
         }
-        // v1.7.17: the old plain actRow «Просмотр в Zephyr» was REPLACED by the
-        // prominent builtinMedia row above the app list (zephyrPreview is gone).
+        // The old plain actRow "View in Zephyr" was REPLACED by the prominent
+        // builtinMedia row above the app list (zephyrPreview is gone).
         if (onEdit != null) actRow(R.drawable.ic_edit, getString(R.string.files_edit)) { onEdit() }
 
         // ---- actions ----
@@ -1982,8 +1968,7 @@ class FilesActivity : AppCompatActivity() {
         sheet.show()
     }
 
-    /** v1.9.23: the open-with sheet on the shared [ActionSheet] (user: «в файлах …
-     *  долгий тап по фото … очень топорное sheets»). Same actions as the classic
+    /** The open-with sheet on the shared [ActionSheet]. Same actions as the classic
      *  sheet: the built-in viewer / installer first, then other apps, then file actions. */
     private fun openWithActionSheet(
         uri: Uri, name: String, sub: String, mime: String, isApk: Boolean, viewIntent: Intent,
@@ -2076,15 +2061,15 @@ class FilesActivity : AppCompatActivity() {
         if (e.path.isEmpty()) return
         val uri = if (e.path.startsWith("/")) fileUri(File(e.path)) else Uri.parse(e.path)
         val name = e.fileName.ifEmpty { e.url.substringAfter("//").take(40) }
-        // v1.7.15: an APK goes STRAIGHT into the install flow — the
-        // unknown-sources gate must run before any ACTION_VIEW (file paths
-        // arrive FileProvider-wrapped by fileUri, content:// rows pass as-is).
+        // An APK goes STRAIGHT into the install flow — the unknown-sources
+        // gate must run before any ACTION_VIEW (file paths arrive
+        // FileProvider-wrapped by fileUri, content:// rows pass as-is).
         if (DownloadEngine.isApkName(name) || e.mime == "application/vnd.android.package-archive") {
             DownloadEngine.installApk(this, uri, name)
             return
         }
         val size = if (e.size > 0) e.size else e.totalBytes
-        // v1.7.17: images/video/audio get the built-in viewer row in the sheet
+        // Images/video/audio get the built-in viewer row in the sheet
         val ext = name.substringAfterLast('.', "").lowercase()
         val bm = when {
             isImageName(name) -> 1
@@ -2099,8 +2084,8 @@ class FilesActivity : AppCompatActivity() {
             sibPaths = listOf(if (e.path.startsWith("/")) e.path else ""))
     }
 
-    /** v1.7.8 FIX: storage files open via FileProvider — file:// URIs are rejected
-     *  by ACTION_VIEW on API 24+, which is why PDFs "had no app" in v1.7.7. */
+    /** Storage files open via FileProvider — file:// URIs are rejected
+     *  By ACTION_VIEW on API 24+, which is why PDFs "had no app". */
     private fun fileUri(f: File): Uri = try {
         androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
     } catch (_: Exception) { Uri.fromFile(f) }
@@ -2447,7 +2432,7 @@ class FilesActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------- photo viewer
 
-    /** v1.7.17: fullscreen built-in photo VIEWER (zoom, swipe navigation, info,
+    /** Fullscreen built-in photo VIEWER (zoom, swipe navigation, info,
      *  share, delete) — replaces the old one-off openImagePreview dialog. The
      *  viewer receives the whole sibling window so one tap on a camera-roll
      *  thumbnail unlocks swiping through the entire folder.
@@ -2504,10 +2489,10 @@ class FilesActivity : AppCompatActivity() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val ctx = parent.context
-            // v1.7.11: holder creation runs in the FIRST layout frame — long
-            // after onCreate's try/catch — and an uncaught throw here killed the
-            // process with the Files screen never appearing. On failure a plain
-            // unthemeable row is built instead (LinearLayout+TextView cannot fail).
+            // Holder creation runs in the FIRST layout frame — long after
+            // onCreate's try/catch — and an uncaught throw here killed the process
+            // with the Files screen never appearing. On failure a plain unthemeable
+            // row is built instead (LinearLayout+TextView cannot fail).
             try {
                 return onCreateHolder(ctx, viewType)
             } catch (t: Throwable) {
@@ -2595,7 +2580,7 @@ class FilesActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(h: VH, position: Int) {
             val ctx = h.itemView.context
-            // v1.7.10 hardening: getOrNull (never IndexOutOfBounds during a
+            // Hardening: getOrNull (never IndexOutOfBounds during a
             // concurrent item swap) + whole-bind try — a broken row degrades
             // to a blank recycled row instead of killing the whole screen.
             val item = items.getOrNull(position) ?: return
@@ -2614,8 +2599,8 @@ class FilesActivity : AppCompatActivity() {
                         h.thumb!!.visibility = View.GONE   // GONE even in grid — no empty slab
                         h.title!!.text = item.text
                         h.sub!!.visibility = View.GONE
-                        // v1.7.12: the loader-failure row doubles as a one-tap
-                        // "send the saved crash trace" button — last_crash.txt
+                        // The loader-failure row doubles as a one-tap "send
+                        // the saved crash trace" button — last_crash.txt
                         // pinpoints exactly why the list failed to load.
                         if (item.text == ctx.getString(R.string.files_load_failed)) {
                             h.itemView.isClickable = true
@@ -2644,8 +2629,8 @@ class FilesActivity : AppCompatActivity() {
                         h.itemView.setOnClickListener { Prefs.dismissHint(item.key); loadAsync() }
                     }
                     is Item.PremiumHint -> {
-                        // v1.7.9: premium dark-gradient hint (aurora card, frosted icon
-                        // chip, white text) — matches PanelUi.hintBanner's new look.
+                        // Premium dark-gradient hint (aurora card, frosted icon chip,
+                        // white text) — matches PanelUi.hintBanner's new look.
                         resetBasic(h, ctx, false)
                         h.cardRoot!!.background = android.graphics.drawable.GradientDrawable(
                             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
@@ -2673,8 +2658,8 @@ class FilesActivity : AppCompatActivity() {
                     }
                 }
             } catch (t: Throwable) {
-                // defensive reset: blank row; v1.7.11: the failure is now logged
-                // to last_crash.txt so a shared report shows exactly which row
+                // Defensive reset: blank row; the failure is now logged to
+                // last_crash.txt so a shared report shows exactly which row
                 // binding failed on this device
                 writeCrashFile(t, "onBindViewHolder")
                 try {
@@ -2686,7 +2671,7 @@ class FilesActivity : AppCompatActivity() {
         }
 
         /** Reset a recycled holder to the base look; grid rows get zoom-aware
-         *  text sizes + thumb bounds (v1.7.9 zoom levels). */
+         *  Text sizes + thumb bounds. */
         private fun resetBasic(h: VH, ctx: android.content.Context, grid: Boolean) {
             h.thumb!!.visibility = View.VISIBLE
             h.thumb!!.scaleType = ImageView.ScaleType.CENTER   // icons; bitmaps switch to CENTER_CROP
@@ -2764,8 +2749,8 @@ class FilesActivity : AppCompatActivity() {
             val open = {
                 if (isDir) { currentDir = f; reloadNow() }
                 else {
-                    // v1.7.17: builtinMedia routes image/video/audio rows to the
-                    // built-in viewers (photo viewer gets this file + its real path)
+                    // BuiltinMedia routes image/video/audio rows to the built-in
+                    // viewers (photo viewer gets this file + its real path)
                     val fu = fileUri(f)
                     val fext = f.name.substringAfterLast('.', "").lowercase()
                     showOpenWithSheet(
@@ -2788,9 +2773,9 @@ class FilesActivity : AppCompatActivity() {
         }
 
         /**
-         * v1.9.23: tap opens and long-press / ⋮ shows the row's menu — until a
-         * selection is active: then every tap toggles the row. Long-press starts
-         * the selection when Prefs.filesMultiSelect is on.
+         * Tap opens and long-press / ⋮ shows the row's menu — until a selection
+         * is active: then every tap toggles the row. Long-press starts the
+         * selection when Prefs.filesMultiSelect is on.
          */
         private fun bindPick(h: VH, p: Picked, open: () -> Unit, menu: () -> Unit) {
             h.itemView.setOnClickListener { if (selection.active) togglePick(p) else open() }
@@ -2822,7 +2807,7 @@ class FilesActivity : AppCompatActivity() {
          *  open the SAME premium open-with sheet as a tap. */
         private fun fsSheet(f: File) {
             if (!f.isDirectory) {
-                // v1.7.17: same builtinMedia routing as the plain tap
+                // Same builtinMedia routing as the plain tap
                 val fu = fileUri(f)
                 val fext = f.name.substringAfterLast('.', "").lowercase()
                 showOpenWithSheet(
@@ -2882,9 +2867,9 @@ class FilesActivity : AppCompatActivity() {
         // ---- media rows ----
         private fun bindMedia(h: VH, mi: Item.Media, ctx: android.content.Context) {
             resetBasic(h, ctx, Prefs.filesGrid)
-            // v1.7.15: the media PATH is passed too — the decode fallback chain
-            // needs it to frame videos via MediaMetadataRetriever when the
-            // system thumbnail service times out on the first bind.
+            // The media PATH is passed too — the decode fallback chain needs it
+            // to frame videos via MediaMetadataRetriever when the system
+            // thumbnail service times out on the first bind.
             loadThumb(h, "m:" + mi.uri, mi.path.ifEmpty { null }, mi.uri, isVideo = mi.isVideo)
             h.title!!.text = mi.name
             h.sub!!.text = (if (mi.isImage) getString(R.string.files_image) else getString(R.string.files_video)) +
@@ -2897,13 +2882,13 @@ class FilesActivity : AppCompatActivity() {
             }
         }
 
-        /** v1.7.9: tapping media asks WHICH APP to use (user request); the
-         *  built-in Zephyr viewer stays available as a sheet row.
-         *  v1.7.17: the sheet's prominent row routes images to the new photo
-         *  viewer with a SIBLING WINDOW — all adapter items of the same kind
-         *  (images vs video), capped at 120 centered on the tapped one, so
-         *  swiping in the viewer walks the whole camera roll. */
-        /** v1.9.23: open a media item from outside the list (overview «Недавние»). */
+        /** Tapping media asks WHICH APP to use (user request); the
+         *  Built-in Zephyr viewer stays available as a sheet row. The
+         *  sheet's prominent row routes images to the new photo viewer with
+         *  a SIBLING WINDOW — all adapter items of the same kind (images vs
+         *  video), capped at 120 centered on the tapped one, so swiping in
+         *  the viewer walks the whole camera roll. */
+        /** Open a media item from outside the list. */
         fun openMediaItem(mi: Item.Media) {
             val folder = if (mi.path.isNotEmpty() && File(mi.path).parentFile?.exists() == true && hasAllFiles())
                 File(mi.path).parentFile else null
@@ -2971,7 +2956,7 @@ class FilesActivity : AppCompatActivity() {
                 running && live != null && live.total > 0 -> getString(R.string.dm_progress,
                     Formatter.formatFileSize(this@FilesActivity, live.downloaded), sizeTxt)
                 running -> getString(R.string.dm_running)
-                // v1.7.9: the engine tells us WHY the row waits (Wi-Fi / night)
+                // The engine tells us WHY the row waits (Wi-Fi / night)
                 waiting -> live?.reason?.takeIf { r -> r.isNotEmpty() } ?: getString(R.string.dm_queued)
                 paused -> getString(R.string.dm_paused,
                     if (e.totalBytes > 0) (e.downloaded * 100 / e.totalBytes).toInt() else 0)
@@ -3026,9 +3011,8 @@ class FilesActivity : AppCompatActivity() {
                     act(R.drawable.ic_delete, getString(R.string.delete)) { deleteDmRow(e) }
                 }
                 else -> { // done → same open-with sheet as everywhere else
-                    // v1.9.23 (user: «между полями сильное расстояние»): share + ⋮ sat on
-                    // their own line UNDER the text, doubling every row. The row's own ⋮
-                    // opens the sheet, and Share is one of its rows.
+                    // Share + ⋮ sat on their own line UNDER the text, doubling every row.
+                    // The row's own ⋮ opens the sheet, and Share is one of its rows.
                     h.itemView.setOnClickListener { openDmFile(e) }
                     h.itemView.setOnLongClickListener { dmSheet(e); true }
                     acts.visibility = View.GONE
@@ -3066,8 +3050,8 @@ class FilesActivity : AppCompatActivity() {
             }
             box.visibility = View.VISIBLE
             box.removeAllViews()
-            // v1.7.10 hardening: a theme/accent edge case in switchRow must not
-            // kill rendering — on failure the card just shows without switches.
+            // Hardening: a theme/accent edge case in switchRow must not kill
+            // rendering — on failure the card just shows without switches.
             try {
                 box.addView(SettingsUi.switchRow(ctx, R.drawable.ic_cloud,
                     getString(R.string.dm_wifi_only), getString(R.string.dm_wifi_only_sum),
@@ -3085,7 +3069,7 @@ class FilesActivity : AppCompatActivity() {
             }
         }
 
-        /** v1.9.23: a download row's sheet on the shared [ActionSheet]. */
+        /** A download row's sheet on the shared [ActionSheet]. */
         private fun dmActionSheet(e: DownloadEntry) {
             val s = com.zephyr.browser.ui.ActionSheet(this@FilesActivity)
             val thumb = if (e.path.startsWith("/")) thumbCache.get("f:" + e.path) else null
@@ -3118,7 +3102,7 @@ class FilesActivity : AppCompatActivity() {
         }
 
         private fun dmSheet(e: DownloadEntry) {
-            // v1.7.11: armored like every other sheet builder
+            // Armored like every other sheet builder
             safeSheet("dmSheet") {
             if (Prefs.actionSheets) { dmActionSheet(e); return@safeSheet }
             val sheet = BottomSheetDialog(this@FilesActivity)
@@ -3166,39 +3150,38 @@ class FilesActivity : AppCompatActivity() {
 
         // ---- thumbnails ----
 
-        /** v1.7.9 SPEED FIX: the tag is set BEFORE the decode is launched (the
-         *  old code set it after thumbExecutor.execute → recycled rows showed
+        /** The tag is set BEFORE the decode is launched (the
+         *  Old code set it after thumbExecutor.execute → recycled rows showed
          *  wrong photos), the cache is checked with the tag too, and image vs
-         *  video decodes run on separate pools.
-         *  v1.7.16: RecyclerView fling PREFETCH floods those pools with
-         *  off-screen binds (GapWorker binds ahead during flings) — every task
-         *  is now wrapped in Seq(...) so the NEWEST bind decodes FIRST (LIFO):
-         *  the visible cells jump the queue, stale prefetch work sinks.
-         *  v1.7.17 (user: «миниатюры не появляются сразу и сами что-то не то»):
-         *  the REAL root cause of the "scroll dance" was never queueing — the
-         *  placeholder sets a TINT LIST (ic_image + colorOnSurfaceVariant), and
-         *  ImageView re-applies its tint to EVERY drawable it is given: the
-         *  first async completion swapped the glyph for the real bitmap but the
-         *  tint was STILL ACTIVE → the photo rendered as a solid GRAY SLAB.
-         *  Scrolling away and back ran resetBasic (which clears the tint) and
-         *  the cache-hit path then showed the photo correctly. The tint is now
-         *  cleared BEFORE setImageBitmap on the completion path (and on the
-         *  cache-hit path as belt-and-braces). Rounds 12-b/13-b chased a
-         *  queueing ghost — that diagnosis is retired. */
+         *  video decodes run on separate pools. RecyclerView fling PREFETCH
+         *  floods those pools with off-screen binds (GapWorker binds ahead
+         *  during flings) — every task is now wrapped in Seq(...) so the NEWEST
+         *  bind decodes FIRST (LIFO): the visible cells jump the queue, stale
+         *  prefetch work sinks. The REAL root cause of the "scroll dance" was
+         *  never queueing — the placeholder sets a TINT LIST (ic_image +
+         *  colorOnSurfaceVariant), and ImageView re-applies its tint to EVERY
+         *  drawable it is given: the first async completion swapped the glyph
+         *  for the real bitmap but the tint was STILL ACTIVE → the photo
+         *  rendered as a solid GRAY SLAB. Scrolling away and back ran
+         *  resetBasic (which clears the tint) and the cache-hit path then
+         *  showed the photo correctly. The tint is now cleared BEFORE
+         *  setImageBitmap on the completion path (and on the cache-hit path as
+         *  belt-and-braces). Rounds 12-b/13-b chased a queueing ghost — that
+         *  diagnosis is retired. */
         private fun loadThumb(h: VH, key: String, path: String?, uri: String?, isVideo: Boolean) {
             loadThumbInto(h.thumb ?: return, key, path, uri, isVideo)
         }
 
-        /** v1.9.23: the same cached, newest-first thumbnail load for any ImageView
-         *  (the overview's «Недавние» use it too). */
+        /** The same cached, newest-first thumbnail load for any ImageView
+         *  . */
         fun loadThumbInto(iv: ImageView, key: String, path: String?, uri: String?, isVideo: Boolean) {
             iv.tag = key
             iv.scaleType = ImageView.ScaleType.CENTER_CROP
             iv.background = SettingsUi.rounded(iv.context, dp(14))
             iv.setPadding(0, 0, 0, 0)
             thumbCache.get(key)?.let { bmp ->
-                // v1.7.17: clear any stale tint before the cached bitmap too —
-                // same ImageView-tint mechanism as the decode path below.
+                // Clear any stale tint before the cached bitmap too — same
+                // ImageView-tint mechanism as the decode path below.
                 iv.setImageTintList(null)
                 if (iv.tag == key) iv.setImageBitmap(bmp)   // instant, no flicker
                 return
@@ -3213,9 +3196,9 @@ class FilesActivity : AppCompatActivity() {
                 main.post {
                     if (bmp != null && !isFinishing && iv.tag == key) {
                         iv.setPadding(0, 0, 0, 0)
-                        // v1.7.17: MUST clear the placeholder tint BEFORE the
-                        // bitmap — ImageView re-tints every incoming drawable,
-                        // without this the first load paints a gray rectangle.
+                        // MUST clear the placeholder tint BEFORE the bitmap —
+                        // ImageView re-tints every incoming drawable, without
+                        // this the first load paints a gray rectangle.
                         iv.setImageTintList(null)
                         iv.setImageBitmap(bmp)
                     }
@@ -3225,20 +3208,17 @@ class FilesActivity : AppCompatActivity() {
         }
 
         private fun decodeThumb(key: String, path: String?, uri: String?, isVideo: Boolean = false): Bitmap? {
-            // v1.7.15 (user: «листаю вниз — миниатюры не загрузились, вверх-вниз —
-            // загрузились»): contentResolver.loadThumbnail triggers system thumbnail
-            // GENERATION on first access — on busy media providers it times out and
-            // returns null, leaving blank cells until a rebind retries. A fallback
-            // chain now guarantees a bitmap on the FIRST bind.
-            // v1.7.16 (round 2: «появляются, только когда их не видно на экране»):
-            // order = cached-or-cheap first, the system GENERATOR LAST. The
-            // generator is slow/hang-prone when the mini-thumbnail was never
-            // created; the raw decode always works in bounded time, so the
-            // first bind now fills the cell.
-            // v1.7.17: video frames at t=0 are usually a black encoder slate —
-            // both retriever branches now read METADATA_KEY_DURATION and aim at
-            // duration/4 (us = durMs * 250, fallback 0) so the thumbnail shows a
-            // representative frame instead of black.
+            // ContentResolver.loadThumbnail triggers system thumbnail GENERATION on
+            // first access — on busy media providers it times out and returns null,
+            // leaving blank cells until a rebind retries. A fallback chain now
+            // guarantees a bitmap on the FIRST bind. Order = cached-or-cheap first,
+            // the system GENERATOR LAST. The generator is slow/hang-prone when the
+            // mini-thumbnail was never created; the raw decode always works in
+            // bounded time, so the first bind now fills the cell. Video frames at
+            // t=0 are usually a black encoder slate — both retriever branches now
+            // read METADATA_KEY_DURATION and aim at duration/4 (us = durMs * 250,
+            // fallback 0) so the thumbnail shows a representative frame instead of
+            // black.
             if (uri != null) {
                 val u = Uri.parse(uri)
                 val id = try { u.lastPathSegment?.toLongOrNull() } catch (_: Throwable) { null }
@@ -3252,8 +3232,8 @@ class FilesActivity : AppCompatActivity() {
                         if (t != null) return t
                     }
                 } catch (_: Throwable) {}
-                // 2) videos with a real file path — frame via retriever (bounded);
-                //    v1.7.17: aim at duration/4 — frame 0 is usually a black slate
+                // 2) Videos with a real file path — frame via retriever (bounded);
+                //    aim at duration/4 — frame 0 is usually a black slate
                 if (isVideo && !path.isNullOrEmpty()) {
                     try {
                         val mr = android.media.MediaMetadataRetriever()
@@ -3303,7 +3283,7 @@ class FilesActivity : AppCompatActivity() {
                         val mr = android.media.MediaMetadataRetriever()
                         try {
                             mr.setDataSource(p)
-                            // v1.7.17: duration/4 instead of the black t=0 slate
+                            // Duration/4 instead of the black t=0 slate
                             val us = try {
                                 (mr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
                                     ?.toLongOrNull() ?: 0L) * 250L
@@ -3338,7 +3318,7 @@ class FilesActivity : AppCompatActivity() {
         }
     }
 
-    // ------------------------------------------------------------- v1.9.23: selection
+    // Selection
 
     private fun pickedOf(item: Item?): Picked? = when (item) {
         is Item.Fs -> Picked.Disk(item.file)
@@ -3363,7 +3343,7 @@ class FilesActivity : AppCompatActivity() {
 
     private fun storageRoot(): File = Environment.getExternalStorageDirectory()
 
-    /** Where a new archive goes: the open folder on «Память», Download elsewhere. */
+    /** Where a new archive goes: the open folder on "Storage", Download elsewhere. */
     private fun zipTargetDir(): File =
         if (tab == TAB_STORAGE) currentDir ?: storageRoot()
         else Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
@@ -3387,7 +3367,7 @@ class FilesActivity : AppCompatActivity() {
         override fun onPaste() {
             val rows = selection.clip ?: return
             if (tab != TAB_STORAGE || !hasAllFiles()) {
-                // pasting needs a folder: go to «Память» and let the user pick one
+                // pasting needs a folder: go to "Storage" and let the user pick one
                 toast(getString(R.string.fsel_open_folder))
                 if (tab != TAB_STORAGE) { tab = TAB_STORAGE; reloadNow() }
                 return
@@ -3474,8 +3454,8 @@ class FilesActivity : AppCompatActivity() {
     }
 
     private fun ioLaunch(block: suspend () -> Unit) {
-        // v1.7.11: an uncaught throw inside launch on Dispatchers.IO kills the
-        // whole process — every ioLaunch body is caught here instead, logged to
+        // An uncaught throw inside launch on Dispatchers.IO kills the whole
+        // process — every ioLaunch body is caught here instead, logged to
         // last_crash.txt, and the screen keeps working.
         ioScope.launch(Dispatchers.IO) {
             try {

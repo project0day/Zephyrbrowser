@@ -13,11 +13,11 @@ import android.os.SystemClock
 import com.zephyr.browser.ThemePalette
 
 /**
- * v1.9.22 (setting «Анимированная полоса загрузки»): the page-load line as a
- * gradient of the accent with a highlight that runs along it and a glowing head.
- * A ProgressBar draws it with the progress as the drawable's level (0..10000);
- * while the page loads it re-draws itself every frame to move the highlight —
- * a hidden bar is not drawn, so nothing runs once the page is loaded.
+ * The page-load line as a gradient of the accent with a highlight that runs
+ * along it and a glowing head. A ProgressBar draws it with the progress as the
+ * drawable's level (0..10000); while the page loads it re-draws itself every
+ * frame to move the highlight — a hidden bar is not drawn, so nothing runs once
+ * the page is loaded.
  */
 class GlowProgressDrawable(private val accent: Int) : Drawable() {
 

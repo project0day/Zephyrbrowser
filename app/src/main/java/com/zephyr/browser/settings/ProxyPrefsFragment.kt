@@ -48,7 +48,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * v1.9.22 VPN & proxy screen.
+ * & proxy screen.
  *
  *  - HERO: state line, a dotted world map (where you are → where sites see you;
  *    the dot flies to the server on connect), traffic/uptime and ONE big button;
@@ -155,7 +155,7 @@ class ProxyPrefsFragment : Fragment() {
         }
     }
 
-    /** v1.9.23: measures the servers of [files], a few at a time, and redraws the
+    /** Measures the servers of [files], a few at a time, and redraws the
      *  list as answers come. Not while a tunnel is up — the echo would go through it. */
     private fun pingProfiles(files: List<File>, manual: Boolean = false) {
         val ctx = context ?: return
@@ -902,7 +902,7 @@ class ProxyPrefsFragment : Fragment() {
         } catch (_: Exception) {}
     }
 
-    /** v1.9.23: several files at once (and .zip sets) — one summary at the end. */
+    /** Several files at once (and .zip sets) — one summary at the end. */
     private fun importConf(uris: List<Uri>) {
         val ctx = context ?: return
         io.launch {
@@ -1046,7 +1046,7 @@ class ProxyPrefsFragment : Fragment() {
         val ctx = context ?: return
         com.zephyr.browser.PendingOpen.put(url, true)
         val delivered = com.zephyr.browser.PendingOpen.deliver(url, true)
-        startActivity(Intent(ctx, com.zephyr.browser.MainActivity::class.java).apply {
+        startActivity(com.zephyr.browser.InternalEntry.intent(ctx).apply {
             if (!delivered) {
                 action = Intent.ACTION_VIEW
                 data = Uri.parse(url)

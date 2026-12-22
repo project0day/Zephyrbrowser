@@ -31,8 +31,8 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 /**
- * v1.7.0: DNS-only VPN with an in-app encrypted resolver (dns66 / personalDNSfilter
- * / Nebulo architecture, Intra-style encrypted upstreams).
+ * DNS-only VPN with an in-app encrypted resolver (dns66 / personalDNSfilter /
+ * Nebulo architecture, Intra-style encrypted upstreams).
  *
  * How the leak protection works:
  *  1. The TUN interface routes ONLY the selected provider's IPs (+ a catch-list of
@@ -50,8 +50,8 @@ import javax.net.ssl.SSLSocketFactory
  *  4. IPv6 DNS traffic to known resolvers is routed into the tunnel and dropped
  *     (no v6 resolver stack) — apps fall back to IPv4 DNS which we control.
  *
- * v1.7.1 fixes (user: "some DNS providers break the internet, ERR_NAME_NOT_RESOLVED,
- * Quad9 works"):
+ * Fixes (user: "some DNS providers break the internet, ERR_NAME_NOT_RESOLVED, Quad9
+ * works"):
  *  - Upstream IP ROTATION: plain UDP now tries BOTH provider IPs (previously only
  *    the secondary — a single dead/blocked secondary IP black-holed the whole
  *    device's name resolution for exactly the providers whose secondary is flaky
@@ -118,9 +118,9 @@ class DnsVpnService : VpnService() {
             ACTION_START -> {
                 try {
                     engine?.shutdown()
-                    // only ONE tunnel kind can hold the TUN device
-                    // (v1.7.3: the OpenVPN service is gone — the WG hold
-                    // service is released through WireGuardManager.disconnect)
+                    // Only ONE tunnel kind can hold the TUN device ( the
+                    // OpenVPN service is gone — the WG hold service is
+                    // released through WireGuardManager.disconnect)
                     try { TunnelHoldService.stop(this) } catch (_: Throwable) {}
                     try { WireGuardManager.disconnect(this) } catch (_: Throwable) {}
                     Thread.sleep(150)
@@ -161,7 +161,7 @@ class DnsVpnService : VpnService() {
         stopSelf()
     }
 
-    /** v1.7.1: fatal engine path — mark failed, tear down, release the foreground. */
+    /** Fatal engine path — mark failed, tear down, release the foreground. */
     private fun failAndStop(reason: String) {
         setFailed(reason)
         engine?.shutdown()
@@ -248,7 +248,7 @@ class DnsVpnService : VpnService() {
             val tunIn = FileInputStream(fd)
             tunOut = FileOutputStream(fd)
 
-            // v1.7.1: protect-lambdas keep the upstream sockets OUT of our own TUN
+            // Protect-lambdas keep the upstream sockets OUT of our own TUN
             upstream = DnsUpstream(provider, Prefs.dnsProtocol,
                 { s -> try { protect(s) } catch (_: Throwable) { false } },
                 { d -> try { protect(d) } catch (_: Throwable) { false } })
@@ -270,7 +270,7 @@ class DnsVpnService : VpnService() {
                     if (!running.get()) return@execute
                     if (answer == null) {
                         failed++
-                        // v1.7.1: self-healing — a fully dead upstream (10 consecutive
+                        // Self-healing — a fully dead upstream (10 consecutive
                         // failures) must NOT keep the device offline: stop the tunnel
                         // so the system resolver takes over again.
                         if (consecFails.incrementAndGet() >= 10 && running.get()) {
@@ -393,8 +393,8 @@ class DnsVpnService : VpnService() {
 }
 
 // =====================================================================
-// v1.7.1: standalone upstream resolver — shared by the tunnel Engine AND
-// the settings-screen health check (DnsProbe). Rotates over ALL provider IPs.
+// standalone upstream resolver — shared by the tunnel Engine AND the
+// settings-screen health check (DnsProbe). Rotates over ALL provider IPs.
 // =====================================================================
 
 class DnsUpstream(
@@ -403,7 +403,7 @@ class DnsUpstream(
     private val protectTcp: (Socket) -> Boolean = { true },
     private val protectUdp: (DatagramSocket) -> Boolean = { true }
 ) {
-    /** v1.7.1: secondary first (historic behavior) then primary — a dead secondary
+    /** Secondary first (historic behavior) then primary — a dead secondary
      *  no longer black-holes resolution (the Quad9-works-others-don't bug). */
     private val ips: List<String> =
         (listOfNotNull(provider.secondary, provider.primary) + listOfNotNull(provider.primary))
@@ -491,7 +491,7 @@ class DnsUpstream(
         private fun ensure(): SSLSocket? {
             socket?.let { return it }
             val host = provider.dotHost ?: return null
-            for (ip in ips) {                              // v1.7.1: rotate provider IPs
+            for (ip in ips) {                              // Rotate provider IPs
                 try {
                     val raw = Socket()
                     try {
@@ -593,7 +593,7 @@ class DnsUpstream(
         private fun ensure(): SSLSocket? {
             socket?.let { return it }
             val host = provider.dohHost ?: return null
-            for (ip in ips) {                              // v1.7.1: rotate provider IPs
+            for (ip in ips) {                              // Rotate provider IPs
                 try {
                     val raw = Socket()
                     try {
@@ -658,7 +658,7 @@ class DnsUpstream(
 }
 
 // =====================================================================
-// v1.7.1: provider health-check (DNS settings screen: "Проверить соединение")
+// provider health-check (DNS settings screen: "Test connection")
 // =====================================================================
 
 object DnsProbe {

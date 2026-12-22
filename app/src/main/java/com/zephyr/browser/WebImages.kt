@@ -13,8 +13,8 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 /**
- * v1.9.23: a page image as a local file — for the long-press sheet's preview,
- * «Копировать изображение» and «Поделиться картинкой» (which used to share only
+ * A page image as a local file — for the long-press sheet's preview,
+ * "Copy image" and "Share image" (which used to share only
  * the address). One fetch per image: the file lives in cache/shared_images,
  * keyed by the URL, so the preview and the later copy/share reuse it.
  *
@@ -76,7 +76,7 @@ object WebImages {
             return write(ctx, key, extFor(mime), bytes)
         }
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return null
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = Net.open(url)
         try {
             c.connectTimeout = 10_000
             c.readTimeout = 15_000

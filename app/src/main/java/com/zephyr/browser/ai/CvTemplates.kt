@@ -1,7 +1,7 @@
 package com.zephyr.browser.ai
 
 /**
- * v1.7.67: three CVs a person would actually be glad to send.
+ * Three CVs a person would actually be glad to send.
  *
  * A model asked for "a beautiful CV" with no reference produces a safe, dull
  * one — the same way a person would. These are the reference. Each is a
@@ -44,16 +44,16 @@ object CvTemplates {
     }
 
     /**
-     * v1.7.88: put the skeleton into the document's language.
+     * Put the skeleton into the document's language.
      *
      * The model is told to take the template whole and replace only the
      * CONTENT, which means the headings survive verbatim — so a French CV came
-     * out with «Опыт работы» over its job list. The prose inside is filler the
+     * out with "Work experience" over its job list. The prose inside is filler the
      * model rewrites anyway; the headings and the structural placeholders are
      * what has to be right, and those come from [DocLang].
      *
-     * Replacements run longest-first: "Должность, на которую претендую"
-     * contains "Должность", and swapping the short one first would leave a
+     * Replacements run longest-first: "Position applied for"
+     * contains "Position", and swapping the short one first would leave a
      * half-translated line behind.
      */
     private fun localise(html: String, lang: String): String {

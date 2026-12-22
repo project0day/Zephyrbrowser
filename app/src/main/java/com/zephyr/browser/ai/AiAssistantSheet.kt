@@ -37,24 +37,23 @@ import kotlinx.coroutines.withContext
 /**
  * The Zephyr AI Assistant window.
  *
- * v1.7.25  — rewrite: Markdown replies with clickable links, photo and document
+ * Rewrite: Markdown replies with clickable links, photo and document
  *            attachments, multi-model support.
- * v1.7.25b — persistent conversations ([AiChatStore]) + minimize into the
+ * Persistent conversations ([AiChatStore]) + minimize into the
  *            draggable [AiFloatingBubble].
- * v1.7.26  — the round of fixes the user reported after living with it:
+ * The round of fixes the user reported after living with it:
  *   - FULL-SCREEN dialog instead of a bottom sheet: BottomSheetBehavior fought
- *     the keyboard and left the composer half-covered («диалог обрезанный…
- *     потом резко опустился и уже за клавой»);
+ *     the keyboard and left the composer half-covered;
  *   - STREAMING answers with a real status row — stage, elapsed seconds, Stop,
- *     and an expandable «Размышления» block («не вижу, что происходит»);
- *   - Stop keeps the partial answer and hands focus back to the composer
- *     («нажал стоп — в поле ввода написать уже не получается»);
+ *     and an expandable "Thinking" block;
+ *   - Stop keeps the partial answer and hands focus back to the
+ *     composer;
  *   - the message actions are icon-only;
  *   - voice dictation in the composer;
- *   - работа в фоне: a request in flight survives closing the window and the
+ *   - background work: a request in flight survives closing the window and the
  *     answer arrives as a badge on the floating bubble.
  */
-/** v1.7.28: UI hooks of the window currently showing a running request. */
+/** UI hooks of the window currently showing a running request. */
 private interface LiveUi {
     fun status(stage: String)
     fun reasoning(all: String)
@@ -64,13 +63,12 @@ private interface LiveUi {
 }
 
 /**
- * v1.7.28: a request in flight, held OUTSIDE the window.
+ * A request in flight, held OUTSIDE the window.
  *
  * The status row, the elapsed clock and the partially streamed answer used to
- * be locals of the open window, so minimizing and re-opening threw them away
- * (user: «сворачиваю диалог, обратно открываю — оно всё пропадает»). The stream
- * now writes here and only mirrors into [onUi], which any freshly opened window
- * re-attaches to.
+ * be locals of the open window, so minimizing and re-opening threw them away.
+ * The stream now writes here and only mirrors into [onUi], which any freshly
+ * opened window re-attaches to.
  */
 private class LiveRequest(val chatId: String) {
     var job: kotlinx.coroutines.Job? = null
@@ -106,11 +104,11 @@ object AiAssistantSheet {
     private var openDialog: android.app.Dialog? = null
 
     /**
-     * v1.7.46: collapse the assistant so a browser action is visible.
+     * Collapse the assistant so a browser action is visible.
      *
      * The chat covers the whole screen. When the model opened a page, the page
      * loaded underneath and the user saw nothing but the chat still saying
-     * «открыл» — which read as a lie. Now the window folds into the floating
+     * "opened" — which read as a lie. Now the window folds into the floating
      * bubble, the page is right there, and one tap brings the conversation back
      * with everything intact.
      */
@@ -125,9 +123,9 @@ object AiAssistantSheet {
     }
 
     /**
-     * v1.9.23: the window is about to be rebuilt (a theme applied from a card) —
-     * close the chat quietly; MainActivity opens it again afterwards. No
-     * floating bubble: it would belong to the window that is going away.
+     * The window is about to be rebuilt (a theme applied from a card) — close
+     * the chat quietly; MainActivity opens it again afterwards. No floating
+     * bubble: it would belong to the window that is going away.
      */
     fun closeForRecreate() {
         val d = openDialog ?: return
@@ -157,7 +155,7 @@ object AiAssistantSheet {
     private var seededAsk = false
 
     /**
-     * v1.7.48: send a page selection straight to the assistant.
+     * Send a page selection straight to the assistant.
      *
      * Selecting text and asking about it used to mean copy, open the chat,
      * paste, type a question. Now the selection arrives with the question
@@ -176,8 +174,8 @@ object AiAssistantSheet {
     private var seededFiles: List<android.net.Uri>? = null
 
     /**
-     * v1.7.76: open the chat with files already attached and the question
-     * already asked.
+     * Open the chat with files already attached and the question already
+     * asked.
      *
      * The camera uses this. Reading an attachment is I/O, so the send waits for
      * it — otherwise the question would leave without its picture, which is the
@@ -192,9 +190,6 @@ object AiAssistantSheet {
     }
 
     /**
-     * v1.7.77 (user: «я сам буду его спрашивать что делать, и потом сам
-     * отправлять кнопкой»).
-     *
      * Photos arrive in the composer as attachments and stop there. The question
      * is the user's to write — the camera only supplies the picture, and
      * guessing the intention for them was the mistake of the first version.
@@ -224,11 +219,11 @@ object AiAssistantSheet {
         val dp = { v: Int -> AiUi.dp(ctx, v) }
 
         AiFloatingBubble.hide(activity)
-        // v1.7.33: bring the agent link up whenever the assistant is opened, so
-        // the pairing is live by the time the first question is typed
+        // Bring the agent link up whenever the assistant is opened, so the
+        // pairing is live by the time the first question is typed
         if (AgentLink.isPaired()) AgentLink.start()
-        // v1.7.52: warm the TLS connection while the user is still typing, so
-        // the handshake does not land inside «Подключаюсь…» on the first ask
+        // Warm the TLS connection while the user is still typing, so the
+        // handshake does not land inside "Connecting…" on the first ask
         try {
             if (AiSwarm.active()) AiSwarm.members().take(2).forEach { AiClient.prewarm(it) }
             else AiClient.prewarm(AiModels.active())
@@ -251,9 +246,6 @@ object AiAssistantSheet {
 
         val pending = ArrayList<AiAttachment>()
         /**
-         * v1.7.99 (user: «как у Claude — не ждать, а отправить ещё одно
-         * сообщение, и он подхватит»).
-         *
          * Messages typed while an answer is still being produced. The request
          * already in flight cannot be changed, but the assistant's tool loop
          * starts a new request every round, so a queued line can ride along
@@ -265,7 +257,7 @@ object AiAssistantSheet {
         val queued = java.util.Collections.synchronizedList(ArrayList<String>())
         var busy = false
         var currentJob: Job? = null
-        /** v1.7.48: the next answer continues the previous one, not replaces it. */
+        /** The next answer continues the previous one, not replaces it. */
         var mergeContinuation = false
         /** true → closing collapses into the bubble; false → really close. */
         var minimize = true
@@ -294,16 +286,16 @@ object AiAssistantSheet {
         }
 
         fun refreshHeader() {
-            // v1.7.37: the header has to say WHO will answer — with the swarm on
-            // that is a team, not a model.
+            // The header has to say WHO will answer — with the swarm on that is
+            // a team, not a model.
             modelLabel.text = if (AiSwarm.active()) {
                 val team = AiSwarm.members()
                 "▾  " + ctx.getString(R.string.swarm_title) + "  ·  " +
                     ctx.getString(R.string.swarm_count, team.size)
             } else {
                 val p = AiModels.active()
-                // v1.7.51: show the reasoning mode when it is not the default,
-                // so a slow answer is never a mystery
+                // Show the reasoning mode when it is not the default, so a
+                // slow answer is never a mystery
                 val mode = if (p.thinking == "auto") ""
                 else "  ·  " + AiModelDialogs.thinkLabel(ctx, p.thinking)
                 "▾  " + p.name + "  ·  " + p.model + mode
@@ -359,8 +351,7 @@ object AiAssistantSheet {
         }
 
         /**
-         * v1.7.27 — THE input bug (user: «при тапе в поле на мгновение
-         * появляется иконка смайликов и тут же пропадает, в поле не пишется»).
+         * THE input bug.
          *
          * It was never a keyboard problem: `ScrollView.fullScroll(FOCUS_DOWN)`
          * does not only scroll — it MOVES FOCUS to a focusable child in that
@@ -402,17 +393,13 @@ object AiAssistantSheet {
                     cornerRadius = dp(14).toFloat(); setColor(surfaceVar)
                 }
                 try { setImageURI(a.uri) } catch (_: Throwable) {}
-                // v1.7.40 (user: «отправленное фото в бабле открыть уже никак
-                // нельзя»): a tap opens it in the browser's own fullscreen
-                // viewer — zoom, share, info, the lot.
+                // A tap opens it in the browser's own fullscreen viewer —
+                // zoom, share, info, the lot.
                 isClickable = true
                 foreground = AiUi.ripple(ctx, borderless = false)
                 setOnClickListener { openAttachment(ctx, m, a) }
             }
 
-            // v1.9.9 (user: «баблы некрасивые, две фотки одна под другой, а
-            // справа столько же пустоты»).
-            //
             // Every picture was a fixed 150×150 in a single column, while the
             // bubble is as wide as its text — so a message with two photographs
             // showed a narrow stack down the left and a band of empty bubble
@@ -464,9 +451,9 @@ object AiAssistantSheet {
 
 
         /**
-         * v1.7.50: a path the assistant mentioned becomes a proper file card —
-         * icon by type, name, size, and the folder underneath. Reads as a file
-         * instead of a run of grey text, and carries its own actions.
+         * A path the assistant mentioned becomes a proper file card — icon by
+         * type, name, size, and the folder underneath. Reads as a file instead
+         * of a run of grey text, and carries its own actions.
          */
         fun attachFileCards(into: LinearLayout, text: String) {
             val paths = Regex("""(?<![\w/])(/(?:storage|sdcard|mnt)/[\w.\-@+ /]{2,180})""")
@@ -533,14 +520,18 @@ object AiAssistantSheet {
 
 
         /**
-         * v1.9.23: the theme / home background the assistant designed — a mini
-         * browser preview in its colours, the swatches, and «Применить» /
-         * «Отмена». The state is stored, so a reopened chat shows the outcome.
+         * The theme / home background the assistant designed — a mini browser
+         * preview in its colours, the swatches, and "Apply" / "Cancel".
+         * The state is stored, so a reopened chat shows the outcome.
          */
         fun attachStyleCards(into: LinearLayout, text: String) {
             for (id in AiStyleProposals.idsIn(text)) {
                 val p0 = AiStyleProposals.get(ctx, id) ?: continue
                 val theme = AiStyleProposals.theme(ctx, p0)
+                val homeFrom = p0.homeFrom
+                val homeTo = p0.homeTo
+                val homeDir = p0.homeDir
+                val hasHome = p0.hasHome
                 val tp = com.zephyr.browser.ThemePalette
                 val bg = theme?.background ?: tp.color(ctx, R.attr.zBackground, Color.WHITE)
                 val bar = theme?.toolbar ?: tp.color(ctx, R.attr.zToolbar, Color.WHITE)
@@ -559,13 +550,13 @@ object AiAssistantSheet {
                 }
                 // ---- mini browser: toolbar with the address field, then the home screen ----
                 val homeBg: android.graphics.drawable.Drawable = when {
-                    p0.hasHome && p0.homeTo != 0 -> GradientDrawable(
-                        com.zephyr.browser.ui.HomeBackground.DIRECTIONS[p0.homeDir.coerceIn(0, 3)],
-                        intArrayOf(p0.homeFrom, p0.homeTo))
-                    p0.hasHome -> GradientDrawable().apply { setColor(p0.homeFrom) }
+                    hasHome && homeTo != 0 -> GradientDrawable(
+                        com.zephyr.browser.ui.HomeBackground.DIRECTIONS[homeDir.coerceIn(0, 3)],
+                        intArrayOf(homeFrom, homeTo))
+                    hasHome -> GradientDrawable().apply { setColor(homeFrom) }
                     else -> GradientDrawable().apply { setColor(bg) }
                 }
-                val homeColor = if (p0.hasHome) p0.homeFrom else bg
+                val homeColor = if (hasHome) homeFrom else bg
                 val mock = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
                     clipToOutline = true
@@ -646,7 +637,7 @@ object AiAssistantSheet {
                     }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                     val swatches = buildList {
                         if (theme != null) { add(theme.background); add(theme.toolbar); add(theme.accent) }
-                        if (p0.hasHome) { add(p0.homeFrom); if (p0.homeTo != 0) add(p0.homeTo) }
+                        if (hasHome) { add(homeFrom); if (homeTo != 0) add(homeTo) }
                     }
                     for ((i, c) in swatches.withIndex()) addView(View(ctx).apply {
                         background = GradientDrawable().apply {
@@ -728,11 +719,11 @@ object AiAssistantSheet {
                     setColor(AiUi.withAlpha(ACCENT, 0x14))
                     setStroke(dp(1), AiUi.withAlpha(ACCENT, 0x3A))
                 }
-                // v1.9.8 (user: «анимация не под размер фото»): the placeholder
-                // now occupies exactly the frame the picture will occupy —
-                // MATCH_PARENT × dp(220), the same as buildImageView. It used to
-                // wrap its content, so the bubble grew when the image landed and
-                // the chat jumped under the reader's thumb.
+                // The placeholder now occupies exactly the frame the picture
+                // will occupy — MATCH_PARENT × dp(220), the same as
+                // buildImageView. It used to wrap its content, so the bubble
+                // grew when the image landed and the chat jumped under the
+                // reader's thumb.
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(220)
                 ).apply { topMargin = dp(8) }
@@ -762,8 +753,8 @@ object AiAssistantSheet {
             foreground = AiUi.ripple(ctx, borderless = false)
             setImageBitmap(bmp)
             setOnClickListener { openImageBitmap(ctx, bmp) }
-            // v1.7.48: a generated picture you cannot keep is only half a
-            // feature — long press saves it to Pictures/Zephyr
+            // A generated picture you cannot keep is only half a feature
+            // — long press saves it to Pictures/Zephyr
             setOnLongClickListener { saveGeneratedImage(activity, bmp); true }
         }
 
@@ -831,10 +822,9 @@ object AiAssistantSheet {
         /**
          * Media already shown in this conversation.
          *
-         * v1.9.7 (user: «под плеером дублирующая картинка, которая была
-         * сгенерирована до этого»). The model had echoed an earlier image's URL
-         * at the top of a later answer, and every answer was scanned on its own,
-         * so the same picture was drawn a second time. One id, one bubble.
+         * . The model had echoed an earlier image's URL at the top of a later
+         * answer, and every answer was scanned on its own, so the same picture
+         * was drawn a second time. One id, one bubble.
          *
          * Cleared with the chat, not with the message — the point is the
          * conversation.
@@ -843,23 +833,19 @@ object AiAssistantSheet {
 
         /** Probe [url], keep retrying while it is still being generated. */
         fun attachAnswerMedia(into: LinearLayout, text: String, isError: Boolean = false) {
-            // v1.7.53 FIX (user: «на сообщении об ошибке внизу два окна
-            // „Генерирую 127 сек"»): an error text QUOTES the endpoint it failed
-            // to reach. That url sits on the model's own host, so it passed the
-            // media filter, answered 404, and 404 meant «still being drawn».
-            // Error messages never carry media — do not look.
+            // An error text QUOTES the endpoint it failed to reach. That url
+            // sits on the model's own host, so it passed the media filter,
+            // answered 404, and 404 meant «still being drawn». Error messages
+            // never carry media — do not look.
             if (isError) return
             for (url in mediaCandidates(text)) {
-                // v1.9.7: one id, one bubble, for the whole conversation — a
-                // model that quotes an earlier picture's URL must not redraw it
+                // One id, one bubble, for the whole conversation — a model that
+                // quotes an earlier picture's URL must not redraw it
                 if (!shownMedia.add(url)) continue
                 val (holder, caption) = mediaPlaceholder()
                 holder.visibility = View.GONE          // nothing shown until we know
                 into.addView(holder)
 
-                // v1.9.9 (user: «захожу обратно — картинок нет, опять идёт
-                // генерация, ждать долго, иногда не появляется вовсе»).
-                //
                 // 1.9.8 started caching the bytes, but this loop still began
                 // with a network probe, so reopening a chat re-ran the whole
                 // ceremony — placeholder, request, wait — for a picture already
@@ -905,12 +891,11 @@ object AiAssistantSheet {
                                 shown = true
                             }
                             probe.kind == AiClient.MediaKind.AUDIO -> {
-                                // v1.9.8 (user: «жму плей, второй раз плей, а в
-                                // это время идёт генерация»). The player used to
-                                // appear the moment the URL answered, and then
-                                // MediaPlayer streamed the file on the first
-                                // press — so the first press did nothing visible
-                                // and the user pressed again.
+                                // . The player used to appear the moment the URL
+                                // answered, and then MediaPlayer streamed the
+                                // file on the first press — so the first press
+                                // did nothing visible and the user pressed
+                                // again.
                                 //
                                 // The bytes are fetched here instead, while the
                                 // generating animation is still up, and the
@@ -964,10 +949,10 @@ object AiAssistantSheet {
                 ).apply { bottomMargin = dp(10) }
             }
 
-            // v1.9.23 (user: «убрать пузыри»): an answer is text on the panel,
-            // full width, like a document; only what the USER wrote stays a
-            // bubble, so the two voices are still told apart at a glance.
-            // Errors keep their tinted card — they must stand out.
+            // An answer is text on the panel, full width, like a document;
+            // only what the USER wrote stays a bubble, so the two voices are
+            // still told apart at a glance. Errors keep their tinted card —
+            // they must stand out.
             val flat = !isUser && !m.error && Prefs.aiFlatAnswers
             val maxW = if (flat) Int.MAX_VALUE
                        else (ctx.resources.displayMetrics.widthPixels * 0.84f).toInt()
@@ -1015,8 +1000,8 @@ object AiAssistantSheet {
                 if (isUser) {
                     tv.text = m.text
                 } else if (m.text.isNotBlank()) {
-                    // v1.9.7: the URLs that are about to become bubbles never
-                    // appear in the prose — see stripMediaUrls
+                    // The URLs that are about to become bubbles never appear
+                    // in the prose — see stripMediaUrls
                     val bodyForDisplay =
                         if (isUser || m.error) AiStyleProposals.strip(m.text)
                         else stripMediaUrls(AiStyleProposals.strip(m.text), mediaCandidates(m.text))
@@ -1037,11 +1022,10 @@ object AiAssistantSheet {
                 }
             }
 
-            // v1.9.8 (user: «жму поделиться — а там внутри ссылка на мой мост»).
-            // The bubble hides media URLs, but copy and share were still sending
-            // the raw text — so sharing a picture handed over the address of a
-            // private bridge, and anyone receiving it could open its root.
-            // What leaves the app is what the user can see.
+            // . The bubble hides media URLs, but copy and share were still
+            // sending the raw text — so sharing a picture handed over the
+            // address of a private bridge, and anyone receiving it could open
+            // its root. What leaves the app is what the user can see.
             val shareText = {
                 AiMarkdown.stripMarkdown(
                     if (isUser || m.error) AiStyleProposals.strip(m.text)
@@ -1093,7 +1077,7 @@ object AiAssistantSheet {
 
             wrap.addView(bubble)
 
-            // ── icon-only action strip (user: «можно не писать слова») ────────
+            // ── icon-only action strip ────────
             if (m.text.isNotBlank()) {
                 fun actionBtn(icon: Int, desc: Int, onClick: () -> Unit) = ImageButton(ctx).apply {
                     setImageResource(icon)
@@ -1123,25 +1107,24 @@ object AiAssistantSheet {
                 if (!isUser) strip.addView(
                     actionBtn(R.drawable.ic_replay, R.string.ai_retry) { retryHook?.invoke() }
                 )
-                // v1.7.48: the model hit its token ceiling mid-sentence. Offer
-                // to carry on instead of leaving the user to spot the cut and
-                // type "продолжи" themselves.
+                // The model hit its token ceiling mid-sentence. Offer to carry
+                // on instead of leaving the user to spot the cut and type
+                // "continue" themselves.
                 if (!isUser && m.truncated) strip.addView(
                     actionBtn(R.drawable.ic_arrow_down, R.string.ai_continue) { continueHook?.invoke() }
                 )
-                // v1.7.48: fix a typo without retyping the whole question —
-                // the message goes back into the composer and everything after
-                // it is dropped, so the conversation re-runs from that point.
+                // Fix a typo without retyping the whole question — the message
+                // goes back into the composer and everything after it is
+                // dropped, so the conversation re-runs from that point.
                 if (isUser) strip.addView(
                     actionBtn(R.drawable.ic_edit, R.string.ai_edit_msg) { editHook?.invoke(m) }
                 )
-                // v1.7.27: token / timing readout (Settings → «Показывать
-                // расход токенов»), the Roo-Code style accounting the user asked
-                // about. Providers report it in the stream's final frame; a
-                // provider that reports nothing simply shows the elapsed time.
-                // v1.7.44: WHO answered is shown on every reply, always. The
-                // swarm quietly answering in place of the selected profile cost
-                // an entire evening of debugging precisely because nothing on
+                // Token / timing readout, the Roo-Code style accounting the user
+                // asked about. Providers report it in the stream's final frame;
+                // a provider that reports nothing simply shows the elapsed time.
+                // WHO answered is shown on every reply, always. The swarm
+                // quietly answering in place of the selected profile cost an
+                // entire evening of debugging precisely because nothing on
                 // screen ever named the responder.
                 val showFooter = !isUser &&
                     (m.via.isNotBlank() || (Prefs.aiShowUsage && (m.tokens > 0 || m.elapsedMs > 0)))
@@ -1177,9 +1160,8 @@ object AiAssistantSheet {
         }
 
         /**
-         * v1.7.38 (user: «добавить число и дату по середине в маленьком
-         * бейджике в чате»): a centred day badge, inserted whenever the next
-         * message falls on a different calendar day than the previous one.
+         * A centred day badge, inserted whenever the next message falls on a
+         * different calendar day than the previous one.
          */
         var lastDayStamp = ""
 
@@ -1231,7 +1213,7 @@ object AiAssistantSheet {
         }
 
         /**
-         * v1.7.99: a message typed while the assistant is still answering.
+         * A message typed while the assistant is still answering.
          *
          * Drawn straight away, faded, so the user can see it was accepted and
          * stop wondering — but visibly not yet part of the conversation. It is
@@ -1330,10 +1312,10 @@ object AiAssistantSheet {
                     })
                     setOnClickListener {
                         sendText(
-                            // v1.7.86: these are instructions for the MODEL, so
-                            // they are English — but the LANGUAGE they ask for
-                            // is the user's. "Translate this page" used to say
-                            // «на русский язык» outright, so a French user who
+                            // These are instructions for the MODEL, so they are
+                            // English — but the LANGUAGE they ask for is the
+                            // user's. "Translate this page" used to say "into
+                            // Russian" outright, so a French user who
                             // tapped "Traduire la page" got Russian back.
                             when (label) {
                                 ctx.getString(R.string.ai_sug_summary) ->
@@ -1372,9 +1354,9 @@ object AiAssistantSheet {
             messagesContainer.removeAllViews()
             emptyState = null
             lastDayStamp = ""
-            // v1.9.7: the "shown once" rule is per conversation, and the views
-            // are being rebuilt from scratch here — without this, reopening a
-            // chat would suppress every picture it already contains.
+            // The "shown once" rule is per conversation, and the views are
+            // being rebuilt from scratch here — without this, reopening a chat
+            // would suppress every picture it already contains.
             shownMedia.clear()
             for (m in c.messages) appendMessage(m, false)
             showEmptyState()
@@ -1382,11 +1364,10 @@ object AiAssistantSheet {
             scrollToEnd()
         }
 
-        // ── live status line (replaces the blind three dots) ──────────────────
-        // v1.7.26 (user: «я отправил сообщение и не вижу, что происходит — ИИ
-        // думает или нет, или проблемы какие-то»): a real status row — spinner,
-        // stage text, elapsed seconds, a Stop button and an expandable
-        // «Размышления» block fed by the model's reasoning stream.
+        // ── live status line (replaces the blind three dots)
+        // ──────────────────: a real status row — spinner, stage text, elapsed
+        // seconds, a Stop button and an expandable "Thinking" block fed by
+        // the model's reasoning stream.
         val statusText = TextView(ctx).apply {
             textSize = 12.5f
             setTextColor(ACCENT)
@@ -1445,11 +1426,10 @@ object AiAssistantSheet {
                 }
                 addView(statusSpinner)
                 addView(statusText)
-                // v1.9.12 (user: «в этом поле есть кнопка отмена, хотя у нас
-                // уже есть круглая кнопка отмены»). The "Stop" chip used to sit
-                // here, next to the status. It did the same thing as the round
-                // composer button, one row below it, so the window offered two
-                // ways to cancel the same answer and neither looked primary.
+                // . The "Stop" chip used to sit here, next to the status. It
+                // did the same thing as the round composer button, one row
+                // below it, so the window offered two ways to cancel the same
+                // answer and neither looked primary.
                 //
                 // stopBtn itself stays — it is where the cancel logic lives,
                 // and the round button drives it through performClick(). Only
@@ -1526,12 +1506,11 @@ object AiAssistantSheet {
         }
 
         /**
-         * v1.7.26 FIX (user: «нажал стоп, но в поле ввода написать уже не
-         * получается — клава появилась, а в поле не пишется»): every reply
-         * bubble hosts a SELECTABLE TextView, and a selectable TextView is
-         * focusable in touch mode — adding one steals the focus from the
-         * composer while the keyboard stays open, so the typing went nowhere.
-         * The composer takes its focus back after every list mutation.
+         * Every reply bubble hosts a SELECTABLE TextView, and a selectable
+         * TextView is focusable in touch mode — adding one steals the focus
+         * from the composer while the keyboard stays open, so the typing went
+         * nowhere. The composer takes its focus back after every list
+         * mutation.
          */
         fun reclaimInput() {
             input.post {
@@ -1560,7 +1539,7 @@ object AiAssistantSheet {
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
         }
 
-        // v1.7.26: dictation
+        // Dictation
         val micBtn = ImageButton(ctx).apply {
             setImageResource(R.drawable.ic_mic)
             background = AiUi.ripple(ctx)
@@ -1595,17 +1574,11 @@ object AiAssistantSheet {
         }
 
         /**
-         * v1.7.77 (user: «в чём разница фото и изображение? „снять камерой" —
-         * а чем я могу снять, жопой?»).
-         *
-         * Both fair. "Фото или изображение" named one thing twice, and the
+         * Both fair. "Photo or image" named one thing twice, and the
          * camera entry described the instrument instead of the action. Three
-         * sources, three icons, three words: Камера · Изображение · Документ.
+         * sources, three icons, three words: Camera · Image · Document.
          */
         /**
-         * v1.7.78 (user: «почему ты не сохранил маленькое меню, а пошёл делать
-         * выезжающее снизу?»).
-         *
          * Right — the ask was for icons in the menu that was already there, not
          * for a different kind of surface. A popup next to the button is the
          * correct weight for three choices; a sheet climbing up from the bottom
@@ -1622,8 +1595,8 @@ object AiAssistantSheet {
                 .setIcon(R.drawable.ic_image)
             menu.menu.add(0, 3, 2, ctx.getString(R.string.ai_attach_doc))
                 .setIcon(R.drawable.ic_file)
-            // v1.7.79 (user: «иконки чёрные, а названия белые»): a PopupMenu
-            // leaves an icon's own colour alone — withIcons tints it like its label
+            // A PopupMenu leaves an icon's own colour alone — withIcons tints it
+            // like its label
             AiUi.withIcons(ctx, menu)
             menu.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
@@ -1653,7 +1626,7 @@ object AiAssistantSheet {
         var liveView: View? = null
         var liveText: TextView? = null
 
-        /** v1.9.23: paces the streamed text into [liveText] (Prefs.aiTypewriter). */
+        /** Paces the streamed text into [liveText] (Prefs.aiTypewriter). */
         var writer: AiTypewriter? = null
 
         /** Paint the streamed text as it is to be seen right now. */
@@ -1693,8 +1666,7 @@ object AiAssistantSheet {
         }
 
         /**
-         * v1.7.99.1 (user: «кнопка с крестика на отправку не меняется, когда
-         * текст набираю»).
+         * 1.
          *
          * The icon is now a function of two things — whether an answer is
          * running and whether there is anything to send — instead of being
@@ -1733,9 +1705,6 @@ object AiAssistantSheet {
                     if (wasGone || styled.isNotEmpty()) scrollToEnd()
                 } else null
             }
-            // v1.9.12 (user: «когда ищет, в бабле появляются пустые строки и
-            // бабл спускается вниз, как будто что-то пишется, а там пусто»).
-            //
             // Before a tool call the model usually emits a couple of bare
             // newlines. They are real content deltas, so the bubble grew by a
             // blank line each time and the list scrolled after it. Trailing
@@ -1752,12 +1721,11 @@ object AiAssistantSheet {
         }
 
         /**
-         * v1.7.28 (user: «свернул диалог, открыл — статус и часы пропали, так не
-         * должно быть»): the in-flight request lives in [live], an object-level
-         * holder, not in this window's locals. Re-opening the window simply
-         * re-attaches its views to the running request — the status row, the
-         * elapsed clock, the reasoning block and the partially streamed answer
-         * all come back exactly where they were.
+         * The in-flight request lives in [live], an object-level holder, not in
+         * this window's locals. Re-opening the window simply re-attaches its
+         * views to the running request — the status row, the elapsed clock, the
+         * reasoning block and the partially streamed answer all come back
+         * exactly where they were.
          */
         fun bindLive() {
             val l = live ?: return
@@ -1831,8 +1799,8 @@ object AiAssistantSheet {
                             l.active && generation == requestGeneration
 
                         /**
-                         * v1.7.99: hand the loop whatever the user typed while
-                         * this answer was running.
+                         * Hand the loop whatever the user typed while this
+                         * answer was running.
                          *
                          * Taken, not peeked — the message leaves the queue here
                          * and becomes part of the conversation, so it is shown
@@ -1869,8 +1837,8 @@ object AiAssistantSheet {
                         }
 
                         override fun onDone(result: AiResult) {
-                            // v1.7.48: a continuation is folded into the answer
-                            // it continues, and the synthetic "carry on"
+                            // A continuation is folded into the answer it
+                            // continues, and the synthetic "carry on"
                             // instruction is dropped from the history
                             if (mergeContinuation) {
                                 mergeContinuation = false
@@ -1888,10 +1856,6 @@ object AiAssistantSheet {
                                         tokens = prev.tokens + (result.usage?.total ?: 0)
                                     )
                                     AiChatStore.touch(ctx, target)
-                                    // v1.7.58 CRASH FIX (user: «вышел краш —
-                                    // CalledFromWrongThreadException… clearBusyUi
-                                    // … DefaultDispatcher-worker-4»).
-                                    //
                                     // onDone arrives on the request's IO thread.
                                     // The main branch below always hopped to the
                                     // main thread; THIS early return did not, so
@@ -1916,8 +1880,8 @@ object AiAssistantSheet {
                                     return
                                 }
                             }
-                            // v1.9.23: a theme / background the assistant designed
-                            // becomes a card under this answer
+                            // A theme / background the assistant designed becomes
+                            // a card under this answer
                             val msg = AiMessage(
                                 "assistant", AiStyleProposals.attachMarkers(result.text), error = !result.ok,
                                 tokens = result.usage?.total ?: 0,
@@ -1940,20 +1904,20 @@ object AiAssistantSheet {
                                     AiFloatingBubble.show(activity, unread)
                                     Toast.makeText(ctx, R.string.ai_reply_ready, Toast.LENGTH_SHORT).show()
                                 }
-                                // v1.7.80: whether or not the chat is open, the
-                                // browser itself may not be the window in front
-                                // of the user — and then none of the above is
-                                // seen by anyone. Both branches fall through to
-                                // the same check.
+                                // Whether or not the chat is open, the browser
+                                // itself may not be the window in front of the
+                                // user — and then none of the above is seen by
+                                // anyone. Both branches fall through to the
+                                // same check.
                                 if (result.ok && !com.zephyr.browser.MainActivity.onScreen) {
                                     AiReplyNotice.post(ctx, plainAnswerText(AiStyleProposals.strip(result.text)))
                                 }
-                                // v1.7.99: anything still queued was typed too
-                                // late for this answer — the loop had already
-                                // run out of rounds, or the request stopped. It
-                                // becomes the next turn rather than being lost,
-                                // which is the difference between a queue and a
-                                // black hole.
+                                // Anything still queued was typed too late for
+                                // this answer — the loop had already run out of
+                                // rounds, or the request stopped. It becomes
+                                // the next turn rather than being lost, which
+                                // is the difference between a queue and a black
+                                // hole.
                                 if (ui != null && generation == requestGeneration) {
                                     val leftover = synchronized(queued) {
                                         val all = ArrayList(queued); queued.clear(); all
@@ -2002,7 +1966,7 @@ object AiAssistantSheet {
         }
 
         /**
-         * v1.7.48: carry on from where the token limit cut the model off.
+         * Carry on from where the token limit cut the model off.
          *
          * The follow-up instruction never appears in the chat — it is a
          * mechanism, not something the user said — and the continuation is
@@ -2015,8 +1979,7 @@ object AiAssistantSheet {
                 chat.messages.add(
                     AiMessage(
                         "user",
-                        "Продолжи ровно с места обрыва, без вступлений и без повтора уже " +
-                            "написанного. Последние строки твоего ответа:\n\n" + tail
+                        ctx.getString(R.string.ai_continue_prompt, tail)
                     )
                 )
                 mergeContinuation = true
@@ -2044,8 +2007,8 @@ object AiAssistantSheet {
         }
 
         sendText = fun(text: String) {
-            // v1.7.99: typing during an answer no longer means waiting. The
-            // message joins the queue, is drawn faded so it is clearly
+            // Typing during an answer no longer means waiting. The message
+            // joins the queue, is drawn faded so it is clearly
             // accepted-but-not-yet-sent, and the tool loop picks it up between
             // rounds. Attachments are not queued: they belong to a turn of
             // their own, and silently dropping them would be worse than making
@@ -2062,7 +2025,7 @@ object AiAssistantSheet {
             if (text.isBlank() && atts.isEmpty()) return
             pending.clear(); refreshAttachStrip()
             hideEmptyState()
-            val msg = AiMessage("user", text.ifBlank { "Опиши вложение." }, atts)
+            val msg = AiMessage("user", text.ifBlank { ctx.getString(R.string.ai_describe_attachment) }, atts)
             chat.messages.add(msg)
             AiChatStore.touch(ctx, chat)
             refreshHeader()
@@ -2072,8 +2035,8 @@ object AiAssistantSheet {
             runRequest()
         }
 
-        // v1.7.99.1: the button's meaning changes with the box's contents while
-        // an answer is running, so its picture has to follow the typing.
+        // 1: the button's meaning changes with the box's contents while an
+        // answer is running, so its picture has to follow the typing.
         input.addTextChangedListener(object : android.text.TextWatcher {
             override fun afterTextChanged(s: android.text.Editable?) { refreshSendIcon() }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -2083,8 +2046,8 @@ object AiAssistantSheet {
 
         sendBtn.setOnClickListener {
             val q = input.text.toString().trim()
-            // v1.7.99: while an answer is running the button means "stop" only
-            // when there is nothing to say. With text in the box it sends —
+            // While an answer is running the button means "stop" only when
+            // there is nothing to say. With text in the box it sends —
             // otherwise the one key you reach for to add a thought would throw
             // the answer away instead.
             if (busy && q.isEmpty()) { stopBtn.performClick(); return@setOnClickListener }
@@ -2092,8 +2055,8 @@ object AiAssistantSheet {
             sendText(q)
         }
 
-        // v1.9.12: with the duplicate "Stop" chip gone, this is the only way to
-        // cancel while there is text in the box — there the tap means "send".
+        // With the duplicate "Stop" chip gone, this is the only way to cancel
+        // while there is text in the box — there the tap means "send".
         sendBtn.setOnLongClickListener {
             if (!busy) false
             else { stopBtn.performClick(); true }
@@ -2138,8 +2101,8 @@ object AiAssistantSheet {
                 when (item.itemId) {
                     1 -> AiModelsSheet.show(ctx) { refreshHeader() }
                     8 -> {
-                        // v1.7.51: change the active model's reasoning effort
-                        // without a trip through Settings
+                        // Change the active model's reasoning effort without
+                        // a trip through Settings
                         val idx = AiModels.activeIndex()
                         val p = AiModels.list().getOrNull(idx)
                         if (p != null) AiModelDialogs.pickThinking(ctx, p.thinking, p.model) { mode ->
@@ -2178,11 +2141,9 @@ object AiAssistantSheet {
 
         root.addView(header)
         root.addView(AiUi.divider(ctx))
-        // v1.7.29 (user: «добавим кнопку стрелку вниз, которая появляется когда
-        // поднимаемся почитать — нажал, быстро спустился»): a jump-to-latest
-        // button that fades in only while the view is scrolled away from the
-        // bottom. It shares a FrameLayout with the message list so it floats
-        // over the conversation instead of taking layout space.
+        // A jump-to-latest button that fades in only while the view is scrolled
+        // away from the bottom. It shares a FrameLayout with the message list
+        // so it floats over the conversation instead of taking layout space.
         val jumpBtn = ImageButton(ctx).apply {
             setImageResource(R.drawable.ic_arrow_down)
             imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
@@ -2261,8 +2222,8 @@ object AiAssistantSheet {
         refreshHeader()
         scrollToEnd()
 
-        // v1.7.28: if a request is still running, re-attach this window to it so
-        // the status row, the clock and the half-streamed answer come back
+        // If a request is still running, re-attach this window to it so the
+        // status row, the clock and the half-streamed answer come back
         live?.let { if (it.active && it.chatId == chat.id) bindLive() }
 
         dialog.setOnDismissListener {
@@ -2276,14 +2237,14 @@ object AiAssistantSheet {
             else if (busy) AiFloatingBubble.show(activity, unread)
         }
         dialog.setOnCancelListener { minimize = true }   // back button = minimize
-        // v1.9.23: reopened right after a theme was applied — no slide-up; the
-        // previous screen dissolves into this one instead (ThemeCrossfade)
+        // Reopened right after a theme was applied — no slide-up; the previous
+        // screen dissolves into this one instead (ThemeCrossfade)
         val crossfade = ThemeCrossfade.active
         if (crossfade) dialog.window?.setWindowAnimations(0)
         dialog.show()
         if (crossfade) ThemeCrossfade.reveal(dialog.window, owner = false)
 
-        // v1.7.77: photos from the camera, waiting for their question
+        // Photos from the camera, waiting for their question
         if (seededAttachOnly) {
             seededAttachOnly = false
             val files = seededFiles
@@ -2305,13 +2266,13 @@ object AiAssistantSheet {
             }
         }
 
-        // v1.7.48: a page selection handed over by the browser
+        // A page selection handed over by the browser
         seeded?.let { text ->
             seeded = null
             val files = seededFiles
             seededFiles = null
             when {
-                // v1.7.76: a camera shot — read it, then ask, in that order
+                // A camera shot — read it, then ask, in that order
                 files != null -> {
                     input.setText("")
                     Toast.makeText(ctx, R.string.ai_reading_file, Toast.LENGTH_SHORT).show()
@@ -2346,7 +2307,7 @@ object AiAssistantSheet {
     // ---------------- small helpers ----------------
 
     /**
-     * v1.7.40: open a chat attachment fullscreen.
+     * Open a chat attachment fullscreen.
      *
      * Images go to the browser's own [PhotoViewerActivity] — every image in the
      * same message is handed over, so swiping between them works. Documents are
@@ -2355,8 +2316,7 @@ object AiAssistantSheet {
     /**
      * Decode a `data:` image or download an http one. Blocking — off the UI thread.
      *
-     * v1.9.8 (user: «выхожу из чата, захожу обратно — фотки нету, появится
-     * потом»). Nothing was kept: every time the chat was drawn, the picture was
+     * . Nothing was kept: every time the chat was drawn, the picture was
      * fetched again over the network, so an old answer showed the generating
      * placeholder before showing a picture that had existed for hours. Worse,
      * bridges expire their media — retention there is about three days — so
@@ -2376,7 +2336,7 @@ object AiAssistantSheet {
             if (cached != null && cached.length() > 0) {
                 android.graphics.BitmapFactory.decodeFile(cached.absolutePath)
             } else {
-                val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                val conn = com.zephyr.browser.Net.open(url).apply {
                     connectTimeout = 12000
                     readTimeout = 20000
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Android) Zephyr")
@@ -2412,7 +2372,7 @@ object AiAssistantSheet {
                 f == null -> null
                 f.length() > 0 -> f.absolutePath
                 else -> {
-                    val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    val conn = com.zephyr.browser.Net.open(url).apply {
                         connectTimeout = 12000
                         readTimeout = 30000
                         setRequestProperty("User-Agent", "Mozilla/5.0 (Android) Zephyr")
@@ -2460,11 +2420,11 @@ object AiAssistantSheet {
     }
 
     /**
-     * v1.7.48: keep a generated picture (user: «сгенерировал — а забрать
-     * некуда»). Saved into Pictures/Zephyr, where the gallery finds it.
+     * Keep a generated picture. Saved into Pictures/Zephyr, where the
+     * gallery finds it.
      */
     /**
-     * v1.7.49: tapping a path in an answer opens the file manager on it.
+     * Tapping a path in an answer opens the file manager on it.
      *
      * The assistant names where a file lives; the user should not then have to
      * remember that path and walk the folder tree by hand. The chat folds into
@@ -2486,7 +2446,7 @@ object AiAssistantSheet {
     }
 
     /**
-     * v1.7.50: long-press a path for the full set of things you might want.
+     * Long-press a path for the full set of things you might want.
      *
      * A single tap shows the file in the browser's file manager; this is the
      * rest — open it in whatever app handles the type, copy the path, share it.
@@ -2554,8 +2514,8 @@ object AiAssistantSheet {
 
     /** Human size for a file card. */
     private fun humanSize(bytes: Long): String {
-        // v1.7.88: the units were Russian literals (Б/КБ/МБ/ГБ), so an English
-        // user's attachment read "1.4 МБ".
+        // The units were Russian literals (B/KB/MB/GB in Cyrillic), so an English user's
+        // attachment read "1.4" with a Russian unit.
         val ctx = com.zephyr.browser.App.ctx
         fun unit(res: Int, fallback: String) =
             try { ctx?.getString(res).orEmpty().ifBlank { fallback } } catch (_: Throwable) { fallback }
@@ -2650,9 +2610,9 @@ object AiAssistantSheet {
     private fun pageContextOf(title: String, url: String, text: String): String {
         if (title.isBlank() && url.isBlank() && text.isBlank()) return ""
         return buildString {
-            if (title.isNotBlank()) append("Заголовок: ").append(title).append('\n')
+            if (title.isNotBlank()) append("Title: ").append(title).append('\n')
             if (url.isNotBlank()) append("URL: ").append(url).append('\n')
-            if (text.isNotBlank()) append("Текст:\n").append(text)
+            if (text.isNotBlank()) append("Text:\n").append(text)
         }
     }
 

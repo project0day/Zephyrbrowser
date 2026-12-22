@@ -11,7 +11,7 @@ import android.os.Build
 import com.zephyr.browser.R
 
 /**
- * v1.7.3: slim foreground HOLD service for the WireGuard/AmneziaWG tunnels.
+ * Slim foreground HOLD service for the WireGuard/AmneziaWG tunnels.
  *
  * The GoBackend engines (official libwg-go + vendored AmneziaWG libawg-go) run
  * the LIBRARY'S own VpnService inside THIS process — but that library service is
@@ -20,9 +20,9 @@ import com.zephyr.browser.R
  * process alive with the standard "VPN active" notification while a tunnel is
  * up. No tunnel logic of its own lives here.
  *
- * Replaces the OpenVPN-era hold service (the OpenVPN engine was
- * removed from the product in v1.7.3): everything except ACTION_HOLD and the
- * layered startForeground fallback was dropped.
+ * Replaces the OpenVPN-era hold service (the OpenVPN engine was removed from
+ * the product): everything except ACTION_HOLD and the layered
+ * startForeground fallback was dropped.
  *
  * Lifecycle contract (mirrors the old hold semantics exactly):
  *  - [hold] starts the service in foreground mode with ACTION_HOLD;

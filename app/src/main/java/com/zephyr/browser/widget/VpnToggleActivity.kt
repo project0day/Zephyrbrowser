@@ -9,7 +9,7 @@ import com.zephyr.browser.proxy.VpnController
 import com.zephyr.browser.settings.SettingsActivity
 
 /**
- * v1.9.22: what a tap on the VPN widget does — no screen of its own.
+ * What a tap on the VPN widget does — no screen of its own.
  *
  *  - VPN up or connecting → disconnect;
  *  - no profile yet → the VPN screen, to import one;

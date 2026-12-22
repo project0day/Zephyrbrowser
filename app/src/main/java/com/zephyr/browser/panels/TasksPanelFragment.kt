@@ -37,8 +37,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.54 «Дела» (user: «внутренний календарь дел и рандеву, чтобы было удобно
- * по дням расписывать, и работал бы будильник»).
+ * "Tasks".
  *
  * Two halves on one screen, because a month view alone hides what matters today
  * and a flat list alone hides next week:
@@ -49,8 +48,7 @@ import java.util.Locale
  *  - the LIST for the selected day, or — one tap away — everything still ahead,
  *    grouped by day with headers.
  *
- * v1.7.55 (user: «хотелось бы просмотреть календарь 3 месяца, 6 и 12 разом»):
- * the calendar shows 1, 3, 6 or 12 months at once. Past one month the whole
+ * The calendar shows 1, 3, 6 or 12 months at once. Past one month the whole
  * page scrolls as a single surface — a fixed calendar over a scrolling list
  * works for one month and traps eleven of them off-screen — and the cells go
  * compact so a year still fits a phone's width. The choice is remembered.
@@ -88,9 +86,9 @@ class TasksPanelFragment : Fragment() {
 
         val page = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
-        // v1.7.95 (F-016): reminders here are not the phone's own alarms — they
-        // belong to the browser, the assistant can create them, and that is
-        // worth saying once.
+        // (F-016): reminders here are not the phone's own alarms — they belong
+        // to the browser, the assistant can create them, and that is worth
+        // saying once.
         PanelUi.hintBanner(ctx, "tasks_hint", R.drawable.ic_list,
             ctx.getString(R.string.tk_hint_title), ctx.getString(R.string.tk_hint_body))
             ?.let { page.addView(it) }
@@ -194,8 +192,8 @@ class TasksPanelFragment : Fragment() {
         }
         listBar.addView(listHeader)
         listBar.addView(modeBtn)
-        // v1.7.57: tasks leave the browser as .ics — the one format every
-        // calendar reads, so a reminder is checkable from a laptop too
+        // Tasks leave the browser as .ics — the one format every calendar
+        // reads, so a reminder is checkable from a laptop too
         listBar.addView(ImageView(ctx).apply {
             setImageResource(R.drawable.ic_download)
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginStart = dp(2) }
@@ -242,7 +240,7 @@ class TasksPanelFragment : Fragment() {
         list = PanelUi.listColumn(ctx)
         page.addView(list)
 
-        // v1.7.55: ONE scrolling surface. A twelve-month calendar pinned above a
+        // ONE scrolling surface. A twelve-month calendar pinned above a
         // scrolling list would put eleven months where nobody can reach them.
         val scroll = ScrollView(ctx).apply {
             isFillViewport = true
@@ -253,8 +251,8 @@ class TasksPanelFragment : Fragment() {
 
         reload()
 
-        // v1.7.61: arriving from «Сценарии» → straight into the editor with the
-        // scenario already filled in as a job, so scheduling one is two taps
+        // Arriving from "Scenarios" → straight into the editor with the scenario
+        // already filled in as a job, so scheduling one is two taps
         val jobPrompt = activity?.intent?.getStringExtra("job_prompt")
         if (!jobPrompt.isNullOrBlank()) {
             val jobTitle = activity?.intent?.getStringExtra("job_title").orEmpty()
@@ -268,10 +266,10 @@ class TasksPanelFragment : Fragment() {
             }
         }
 
-        // v1.7.91: the + on the home-screen widget. Same idea as the scenario
-        // hand-off above — arrive with the editor already open, because the
-        // person who tapped "add" has the task in their head right now and
-        // should not have to find the button again.
+        // The + on the home-screen widget. Same idea as the scenario hand-off
+        // above — arrive with the editor already open, because the person who
+        // tapped "add" has the task in their head right now and should not
+        // have to find the button again.
         if (activity?.intent?.getBooleanExtra("new", false) == true) {
             activity?.intent?.removeExtra("new")
             page.post { if (isAdded) editTask(null) }
@@ -358,8 +356,8 @@ class TasksPanelFragment : Fragment() {
                 val id = if (isNew) dao.insert(r) else { dao.update(r); r.id }
                 Reminders.schedule(app, r.copy(id = id))
             } catch (_: Throwable) {}
-            // v1.7.91: a to-do widget showing yesterday's list is worse than no
-            // widget — the user stops trusting it and goes back to the app
+            // A to-do widget showing yesterday's list is worse than no widget —
+            // the user stops trusting it and goes back to the app
             com.zephyr.browser.widget.TasksWidgetProvider.refreshAll(app)
             withContext(Dispatchers.Main) { if (isAdded) reload() }
         }
@@ -414,7 +412,7 @@ class TasksPanelFragment : Fragment() {
         }
     }
 
-    /** "Сентябрь" for one month, "Сентябрь — Ноябрь 2026" for a range. */
+    /** "September" for one month, "September — November 2026" for a range. */
     private fun periodLabel(): String {
         val start = monthStart(monthAnchor)
         if (span == 1) {
@@ -633,7 +631,7 @@ class TasksPanelFragment : Fragment() {
             append(Reminders.timeText(r.dueAt))
             if (r.repeat != Reminders.ONCE) append(" · ").append(Reminders.repeatLabel(ctx, r.repeat))
             if (!r.alarm) append(" · ").append(getString(R.string.tk_quiet))
-            // v1.7.57: a task about a page shows which one, by host
+            // A task about a page shows which one, by host
             if (r.url.isNotBlank()) {
                 append(" · ")
                 append(try { android.net.Uri.parse(r.url).host ?: r.url } catch (_: Throwable) { r.url })
@@ -678,7 +676,7 @@ class TasksPanelFragment : Fragment() {
         var at = existing?.dueAt ?: defaultTime()
         var repeat = existing?.repeat ?: Reminders.ONCE
         var alarm = existing?.alarm ?: true
-        // v1.7.57: the same row is either a reminder or a job for the assistant
+        // The same row is either a reminder or a job for the assistant
         var isJob = existing?.source == com.zephyr.browser.tasks.AgentJobs.SOURCE
 
         val box = LinearLayout(ctx).apply {
@@ -827,7 +825,7 @@ class TasksPanelFragment : Fragment() {
                     source = if (isJob) com.zephyr.browser.tasks.AgentJobs.SOURCE
                     else existing?.source.orEmpty().takeIf { it != com.zephyr.browser.tasks.AgentJobs.SOURCE }.orEmpty()
                 )
-                // a row handed in from «Сценарии» has no id yet — it is new,
+                // a row handed in from "Scenarios" has no id yet — it is new,
                 // even though "existing" is not null
                 save(row, isNew = existing == null || existing.id == 0L)
                 selectedDay = Reminders.dayStart(at)
@@ -850,9 +848,9 @@ class TasksPanelFragment : Fragment() {
     private fun openUrl(url: String) {
         try {
             startActivity(
-                android.content.Intent(
-                    android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)
-                ).setClass(requireContext(), com.zephyr.browser.MainActivity::class.java)
+                com.zephyr.browser.InternalEntry.intent(requireContext())
+                    .setAction(android.content.Intent.ACTION_VIEW)
+                    .setData(android.net.Uri.parse(url))
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
             )
             activity?.finish()

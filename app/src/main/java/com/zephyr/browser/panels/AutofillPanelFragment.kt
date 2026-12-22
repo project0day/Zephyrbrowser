@@ -75,8 +75,8 @@ class AutofillPanelFragment : Fragment() {
         val ctx = context ?: return
         list.removeAllViews()
 
-        // v1.5.1: explains HOW profile autofill works (user question: "как работает
-        // автозаполнение?") — profiles are offered when an identity form is detected.
+        // Explains HOW profile autofill works — profiles are offered when an identity
+        // form is detected.
         list.addView(PanelUi.emptyView(ctx, R.string.af_how_it_works))
 
         if (items.isEmpty()) {
@@ -89,8 +89,8 @@ class AutofillPanelFragment : Fragment() {
                 val o = JSONObject(a.fields)
                 o.keys().asSequence().take(3).joinToString(", ")
             } catch (_: Exception) { "" }
-            // v1.5.1 FIX: rows were dead (only long-press worked) — a tap now opens
-            // the editor directly (same discoverability fix as the bookmarks panel).
+            // Rows were dead (only long-press worked) — a tap now opens the editor
+            // directly (same discoverability fix as the bookmarks panel).
             list.addView(PanelUi.cardRow(ctx, iconRes = R.drawable.ic_user, title = a.label, subtitle = summary) {
                 editDialog(a)
             }.apply {
@@ -118,9 +118,6 @@ class AutofillPanelFragment : Fragment() {
     }
 
     /**
-     * v1.7.58 (user: «окно топорное — именно пункты с `=`; неужели нельзя
-     * обычные поля ввода: имя, email, телефон, адрес, индекс, город, страна»).
-     *
      * The profile was edited as raw `key=value` lines, which asked the user to
      * know the storage format to fill in their own address. The shape is the
      * same underneath — a JSON object keyed by field name, which is what the

@@ -28,8 +28,8 @@ open class BrowserClient(
 
     companion object {
         /**
-         * v1.8.0: the schemes the WebView itself renders. Everything outside
-         * this set belongs to some other app — see [isExternalScheme].
+         * The schemes the WebView itself renders. Everything outside this
+         * set belongs to some other app — see [isExternalScheme].
          *
          * `javascript` is here deliberately: bookmarklets and injected scripts
          * run in the page, and handing one to the system would be both broken
@@ -39,7 +39,7 @@ open class BrowserClient(
             "http", "https", "file", "data", "about", "blob", "javascript", "content"
         )
 
-        // v1.8.0: the old EXT_SCHEMES whitelist lived here — mailto, tel, tg,
+        // The old EXT_SCHEMES whitelist lived here — mailto, tel, tg,
         // whatsapp and a dozen more. It is gone rather than extended, because
         // an incomplete list was the bug: `fb://` was simply missing, and the
         // next missing scheme would have looked like a broken browser again.
@@ -60,11 +60,11 @@ open class BrowserClient(
         )
         private val hostCache = LruCache<String, String>(256)   // host -> package or ""
 
-        // v1.7.9 «Данные сайтов»: per-site request counter shared by ALL WebView
-        // clients. Request-path cost = ONE ConcurrentHashMap.merge; the DB round-trip
-        // (read + upsert) runs on a shared IO scope and drains every count that piled
-        // up for the host while a flush was in flight — bursts never queue hundreds
-        // of transactions and nothing is dropped.
+        // "Site data": per-site request counter shared by ALL WebView clients.
+        // Request-path cost = ONE ConcurrentHashMap.merge; the DB round-trip (read +
+        // upsert) runs on a shared IO scope and drains every count that piled up for
+        // the host while a flush was in flight — bursts never queue hundreds of
+        // transactions and nothing is dropped.
         private val counterScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val pendingCounts = ConcurrentHashMap<String, Long>()
         private val flushingHosts = ConcurrentHashMap<String, Boolean>()
@@ -116,12 +116,12 @@ open class BrowserClient(
         return try {
             val url = request.url.toString()
             if (!url.startsWith("http")) return null
-            if (request.isForMainFrame) mainFrameUrl[view] = url
-            val tab = activity.currentTabForThreads() ?: return null
-            val pageUrl = tab.pageUrlSnapshot
             val isMain = request.isForMainFrame
+            if (isMain) mainFrameUrl[view] = url
+            // the page of THIS WebView: a background tab's requests are judged by its own site
+            val pageUrl = mainFrameUrl[view] ?: ""
             if (isMain) {
-                // v1.7.9: main-frame requests pass through normally — they count too
+                // Main-frame requests pass through normally — they count too
                 countRequest(request.url)
                 return null
             }
@@ -135,7 +135,7 @@ open class BrowserClient(
                 } ?: "text/plain"
                 WebResourceResponse(mime, "utf-8", ByteArrayInputStream(ByteArray(0)))
             } else {
-                // v1.7.9: normally passed-through request → per-site counter (cache manager)
+                // Normally passed-through request → per-site counter (cache manager)
                 countRequest(request.url)
                 null
             }
@@ -153,34 +153,38 @@ open class BrowserClient(
     }
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-        // v1.9.22: a hidden popup is judged first (an ad is closed unseen)
+        // A hidden popup is judged first (an ad is closed unseen)
         if (activity.popupGuard.onPageStarted(view, url)) return
         activity.markDocumentLoad(view, true)
-        // v1.9.27: a new document — the old page's script menu commands are gone
+        if (url.startsWith("http")) mainFrameUrl[view] = url
+        // A new document — the old page's script menu commands are gone
         activity.tabs.tabs.firstOrNull { it.webView === view }?.scriptCommands?.clear()
         if (activity.isCurrentView(view)) activity.onPageStarted(url)
         else activity.onBackgroundPageStarted(view, url)
-        // v1.9.27 (user: «у сайта мэрии в адресной строке и в истории логотип
-        // ютуба»): [favicon] is NOT this page's icon — the WebView glue passes the
-        // icon it holds at that moment, i.e. the PREVIOUS page's. It is ignored;
-        // the page's own icon arrives through ChromeClient.onReceivedIcon.
+        // [favicon] is NOT this page's icon — the WebView glue passes the icon it
+        // holds at that moment, i.e. the PREVIOUS page's. It is ignored; the
+        // page's own icon arrives through ChromeClient.onReceivedIcon.
     }
 
-    /** v1.9.27: the new page has content to draw — a home screen held over the
+    /** The new page has content to draw — a home screen held over the
      *  previous page (MainActivity.navigate) can go now. */
     override fun onPageCommitVisible(view: WebView, url: String) {
+        CosmeticFilter.apply(view, url)
         if (activity.isCurrentView(view)) activity.onPageCommitVisible()
     }
 
     override fun onPageFinished(view: WebView, url: String) {
-        activity.tabs.onPageFinished(view)   // v1.9.22: ends a cache-first restore
+        activity.tabs.onPageFinished(view)   // Ends a cache-first restore
         activity.markDocumentLoad(view, false)
-        // v1.9.22: page events of WebViews not on screen do not drive the UI
+        CosmeticFilter.apply(view, url)
+        // Page events of WebViews not on screen do not drive the UI
         if (activity.isCurrentView(view)) activity.onPageFinished(view, url)
         else activity.onBackgroundPageStarted(view, url)
     }
 
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+        // back/forward and same-document navigations do not pass shouldInterceptRequest
+        if (url != null && url.startsWith("http")) mainFrameUrl[view] = url
         if (activity.isCurrentView(view)) activity.onVisitedHistory(url ?: view.url ?: "")
     }
 
@@ -193,9 +197,6 @@ open class BrowserClient(
     }
 
     /**
-     * v1.7.50 FIX (user: «жму „остаться" — окно не уходит, „покинуть" не
-     * работает, а тап рядом закрывает»).
-     *
      * The handler was cancelled BEFORE the user was asked, so the answer could
      * not be acted on: accepting reloaded the page, the same error fired again
      * and the dialog came straight back; declining did nothing at all. The
@@ -210,10 +211,9 @@ open class BrowserClient(
             handler.proceed()
             return
         }
-        // v1.9.23 (user: kinogo — «Небезопасное соединение» on a site whose own
-        // certificate is fine). WebView reports EVERY resource here; the warning
-        // came from the page's player/ad host. Like Chrome, a resource from
-        // another origin is simply not loaded; only the page itself asks.
+        // . WebView reports EVERY resource here; the warning came from the
+        // page's player/ad host. Like Chrome, a resource from another origin is
+        // simply not loaded; only the page itself asks.
         if (Prefs.sslQuietSub && !isMainFrameOrigin(view, error.url)) {
             android.util.Log.i("ZSsl", "blocked subresource (" + error.primaryError + "): " + Urls.domainOf(error.url))
             handler.cancel()
@@ -243,11 +243,10 @@ open class BrowserClient(
     /**
      * Should this link leave the browser?
      *
-     * v1.8.0 (user: «ссылка facebook из WhatsApp — ERR_UNKNOWN_URL_SCHEME»).
-     * This asked whether the scheme was on a hand-written list of about twenty.
-     * `fb://` was not on it, so the link fell through to the WebView, which
-     * cannot render a scheme it does not know and failed with a raw Chromium
-     * error.
+     * . This asked whether the scheme was on a hand-written list of about
+     * twenty. `fb://` was not on it, so the link fell through to the WebView,
+     * which cannot render a scheme it does not know and failed with a raw
+     * Chromium error.
      *
      * A list of app schemes can never be complete — every app invents its own,
      * and each missing one looks to the user like a broken browser. So the
@@ -255,7 +254,6 @@ open class BrowserClient(
      * and **everything else goes to the system**, which knows what is installed.
      * If nothing is, `handleExternal` says so plainly instead of the WebView
      * failing.
-     *
      */
     fun isExternalScheme(uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return false

@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * v1.7.57 «Проекты» — the assistant's workspace, with a way in.
+ * "Projects" — the assistant's workspace, with a way in.
  *
  * Until now the assistant could create a whole project and the only way to see
  * it was to go hunting in a file manager. That is half a feature. This is the
@@ -50,8 +50,8 @@ class WorkspacePanelFragment : Fragment() {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
-        // v1.7.95 (F-016): "projects" means files the assistant made, which is
-        // not something a first-time reader would guess from the name.
+        // (F-016): "projects" means files the assistant made, which is not
+        // something a first-time reader would guess from the name.
         PanelUi.hintBanner(ctx, "workspace_hint", R.drawable.ic_folder,
             ctx.getString(R.string.ws_hint_title), ctx.getString(R.string.ws_hint_body))
             ?.let { root.addView(it) }
@@ -78,11 +78,11 @@ class WorkspacePanelFragment : Fragment() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(8), dp(10), dp(4))
         }
-        // v1.7.75 (user: «там две кнопки назад»). The screen already sits under
-        // the panel toolbar's back arrow, so a second one right below it made
-        // "назад" ambiguous — one closed the screen, the other went up a folder,
-        // and nothing said which. The path itself is the way up now, and the
-        // system back button goes up before it closes.
+        // . The screen already sits under the panel toolbar's back arrow, so a
+        // second one right below it made "back" ambiguous — one closed the
+        // screen, the other went up a folder, and nothing said which. The path
+        // itself is the way up now, and the system back button goes up before it
+        // closes.
         crumb = TextView(ctx).apply {
             textSize = 13f
             maxLines = 1
@@ -210,8 +210,6 @@ class WorkspacePanelFragment : Fragment() {
     }
 
     /**
-     * v1.7.74 (user: «они все в список файлы и папки — неудобно ничего»).
-     *
      * A row of names is fine for a folder of source files and useless for a
      * folder of documents: the thing that identifies a quote is what it looks
      * like. So anything that CAN be shown is shown — a PDF's first page, an
@@ -299,8 +297,7 @@ class WorkspacePanelFragment : Fragment() {
      */
     private fun viewFile(f: File) {
         val ctx = context ?: return
-        // v1.7.74 (user: «при нажатии на pdf выходит „это не текстовый файл"»).
-        // It is not text, but it is perfectly viewable — and a document the
+        // . It is not text, but it is perfectly viewable — and a document the
         // assistant just produced is the one file a person most wants to open.
         val ext = f.extension.lowercase()
         if (ext == "pdf") { PdfViewer.show(requireActivity(), f); return }

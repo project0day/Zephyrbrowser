@@ -23,8 +23,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.6 (user: «Оффлайн-страницы — кнопка "сохранить для чтения без сети"»):
- * the list of pages snapshotted by MainActivity.saveOffline(). Rows open the
+ * The list of pages snapshotted by MainActivity.saveOffline(). Rows open the
  * saved web-archive in a new tab (offline — no network needed); long-press offers
  * "open online" (the original URL) and delete (archive file + row).
  */
@@ -40,7 +39,7 @@ class OfflinePanelFragment : Fragment() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
         }
-        // v1.7.8: dismissable explanation banner (was a bare empty screen)
+        // Dismissable explanation banner (was a bare empty screen)
         PanelUi.hintBanner(ctx, "offline_hint", R.drawable.ic_download,
             ctx.getString(R.string.offline_hint_title), ctx.getString(R.string.offline_hint_body))
             ?.let { root.addView(it) }
@@ -91,7 +90,7 @@ class OfflinePanelFragment : Fragment() {
             Toast.makeText(ctx, R.string.offline_failed, Toast.LENGTH_SHORT).show()
             return
         }
-        val intent = Intent(ctx, MainActivity::class.java).apply {
+        val intent = com.zephyr.browser.InternalEntry.intent(ctx).apply {
             putExtra(MainActivity.EXTRA_ACTION, "offline")
             putExtra("path", p.path)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -110,7 +109,7 @@ class OfflinePanelFragment : Fragment() {
             .setItems(options) { d, which ->
                 when (which) {
                     0 -> {
-                        val intent = Intent(ctx, MainActivity::class.java).apply {
+                        val intent = com.zephyr.browser.InternalEntry.intent(ctx).apply {
                             putExtra(MainActivity.EXTRA_ACTION, "offline")
                             putExtra("url", p.url)
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

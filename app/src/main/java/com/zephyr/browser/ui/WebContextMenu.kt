@@ -7,7 +7,7 @@ import com.zephyr.browser.Urls
 import com.zephyr.browser.WebImages
 
 /**
- * v1.9.23: the long-press sheet for a page link, image or image-link, built on
+ * The long-press sheet for a page link, image or image-link, built on
  * [ActionSheet]. Every row ends in [MainActivity.contextAction] with an action
  * id and the address it applies to, so the behavior stays in one place.
  *

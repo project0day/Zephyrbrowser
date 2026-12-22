@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → General → Speed (Net, SpeedEngine). -->
+<resources>
+    <string name="spd_section">Velocità</string>
+    <string name="spd_prerender">Apertura istantanea delle pagine</string>
+    <string name="h_spd_prerender">Le pagine possono caricare in anticipo il link che probabilmente aprirai (risultati di ricerca, articoli), così si apre subito. Non nelle schede private.</string>
+    <string name="spd_preconnect">Connetti in anticipo</string>
+    <string name="h_spd_preconnect">Mentre digiti nella barra degli indirizzi, la connessione al motore di ricerca o al sito viene aperta in anticipo. Non nelle schede private.</string>
+    <string name="spd_quic">HTTP/3 (QUIC) per download e servizi</string>
+    <string name="h_spd_quic">Download, liste di filtri, script e assistente usano il protocollo QUIC, più veloce (Android 14+). Con un proxy attivo passano dal proxy.</string>
+    <string name="spd_warmup">Avvio rapido</string>
+    <string name="h_spd_warmup">Il motore delle pagine si avvia in background con l\u2019app e la prima pagina si apre prima. Vale dal prossimo avvio.</string>
+</resources>

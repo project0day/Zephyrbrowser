@@ -5,5 +5,7 @@
     <string name="dl_cancel">Annuler le téléchargement</string>
     <string name="dl_cancelled">Téléchargement annulé</string>
     <string name="ai_act_run_js">Exécuter un script sur la page</string>
+    <string name="ai_act_send_out">L\'assistant veut envoyer une requête</string>
+    <string name="ai_act_send_out_msg">Il a lu vos données et du texte de pages ou de fichiers, qui peut contenir des instructions écrites par d\'autres. Il va envoyer :\n\n%1$s\n\nN\'autorisez que si vous l\'avez demandé.</string>
     <string name="bk_password_required">Les mots de passe et les cartes ne sont inclus que si vous définissez un mot de passe de fichier — la copie est alors chiffrée en AES-256. Laissez-le vide et tout le reste est exporté quand même.</string>
 </resources>

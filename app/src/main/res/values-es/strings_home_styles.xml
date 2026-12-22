@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_style_hub">Hub</string>
+    <string name="home_style_focus">Enfoque</string>
+    <string name="home_style_tiles">Mosaico</string>
+    <string name="home_style_photo">Foto</string>
+    <string name="home_my_sites">Mis sitios</string>
+    <string name="home_style_pult">Panel</string>
+    <string name="home_style_zen">Calma</string>
+    <string name="home_sites">Sitios</string>
+</resources>

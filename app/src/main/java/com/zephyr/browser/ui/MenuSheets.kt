@@ -29,6 +29,7 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 import com.zephyr.browser.Scripts
 import com.zephyr.browser.Urls
+import com.zephyr.browser.of
 import com.zephyr.browser.db.AppDb
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,8 +43,8 @@ import org.json.JSONObject
  * (with icons), site-info sheet with per-site settings, fullscreen reader.
  *
  * Sheet insets: every sheet content root applies window insets (status bar top + nav bar bottom)
- * as padding and is height-capped, so rows NEVER slip under the status bar at any drag state
- * and never get clipped at half-expanded (fixes the v1.2.1 drag bug).
+ * as padding and is height-capped, so rows NEVER slip under the status bar at any drag state and
+ * never get clipped at half-expanded (fixes the drag bug).
  */
 object MenuSheets {
 
@@ -54,9 +55,9 @@ object MenuSheets {
     // =====================================================================
 
     /**
-     * v1.9.23: every menu action by id — one map shared by the standard menu
-     * (tiles), the smart menu and its search. Each run is counted for the
-     * smart menu's «Часто используете» ([MenuUsage]).
+     * Every menu action by id — one map shared by the standard menu (tiles),
+     * the smart menu and its search. Each run is counted for the smart
+     * menu's "Frequently used" ([MenuUsage]).
      */
     fun menuActions(activity: MainActivity): Map<String, Triple<Int, Int, () -> Unit>> {
         fun openSettingsScreenId(screen: String) = openSettingsScreen(activity, screen)
@@ -64,11 +65,11 @@ object MenuSheets {
         // tab actions (tile-born)
         "newtab" to Triple(R.drawable.im_newtab, R.string.menu_new_tab) { activity.tabs.newTab(Urls.DEFAULT_HOME, false) },
         "private" to Triple(R.drawable.im_private, R.string.menu_new_private) { activity.tabs.newTab(Urls.DEFAULT_HOME, true) },
-        // v1.6.0 core rows — as a tile they simply run the action
-        // ("desktop" loses its Switch and just toggles — acceptable as tile)
+        // Core rows — as a tile they simply run the action ("desktop" loses
+        // its Switch and just toggles — acceptable as tile)
         "passwords" to Triple(R.drawable.im_passwords, R.string.menu_passwords) { activity.openPanel("passwords") },
         "scripts" to Triple(R.drawable.im_scripts, R.string.menu_scripts) { activity.openPanel("scripts") },
-        // v1.7.54: Дела — календарь с напоминаниями
+        // Tasks — a calendar with reminders
         "tasks" to Triple(R.drawable.im_tasks, R.string.panel_tasks) { activity.openPanel("tasks") },
         "workspace" to Triple(R.drawable.im_workspace, R.string.panel_workspace) { activity.openPanel("workspace") },
         "workflows" to Triple(R.drawable.im_workflows, R.string.panel_workflows) { activity.openPanel("workflows") },
@@ -78,7 +79,7 @@ object MenuSheets {
         "desktop" to Triple(R.drawable.im_desktop, R.string.menu_desktop) { activity.toggleDesktopMode() },
         "find" to Triple(R.drawable.im_find, R.string.menu_find) { activity.showFindBar() },
         "addbookmark" to Triple(R.drawable.im_addbookmark, R.string.menu_add_bookmark) { activity.addBookmark() },
-        // v1.7.3: "add to quick access" — home-screen quick tile from the site menu.
+        // "add to quick access" — home-screen quick tile from the site menu.
         "addquick" to Triple(R.drawable.im_addquick, R.string.menu_add_quick) { activity.addToQuickAccess() },
         "translate" to Triple(R.drawable.im_translate, R.string.menu_translate) { activity.translateCurrent() },
         "reader" to Triple(R.drawable.im_reader, R.string.menu_reader) { activity.openReader() },
@@ -90,35 +91,35 @@ object MenuSheets {
         "closeall" to Triple(R.drawable.im_closeall, R.string.ts_close_all) { confirmCloseAll(activity) },
         "appearance" to Triple(R.drawable.im_appearance, R.string.menu_page_appearance) { showAppearancePicker(activity) },
         "settings" to Triple(R.drawable.im_settings, R.string.menu_settings) { openSettingsScreen(activity, null) },
-        // v1.6.0 extended rows
+        // Extended rows
         "vpn" to Triple(R.drawable.im_vpn, R.string.menu_vpn) { openSettingsScreenId("proxy") },
         "adblock" to Triple(R.drawable.im_adblock, R.string.menu_adblock) { openSettingsScreenId("adblock") },
         "privacy" to Triple(R.drawable.im_privacy, R.string.menu_privacy) { openSettingsScreenId("privacy") },
         "site" to Triple(R.drawable.im_site, R.string.menu_site_settings) { openSettingsScreenId("site") },
         "history" to Triple(R.drawable.im_history, R.string.menu_history) { activity.openPanel("history") },
-        "recent" to Triple(R.drawable.im_recent, R.string.menu_recent_closed) { activity.showRecentlyClosed() },   // v1.9.27
+        "recent" to Triple(R.drawable.im_recent, R.string.menu_recent_closed) { activity.showRecentlyClosed() },
         "downloads" to Triple(R.drawable.im_downloads, R.string.menu_downloads) { activity.openPanel("downloads") },
         "bookmarks" to Triple(R.drawable.im_bookmarks, R.string.menu_bookmarks) { activity.openPanel("bookmarks") },
         "ai" to Triple(R.drawable.im_ai, R.string.ai_chat) { activity.openAiChat(com.zephyr.browser.Prefs.engineId) },
-        // v1.7.76: photograph something and tell the assistant what to do with it
+        // Photograph something and tell the assistant what to do with it
         "camai" to Triple(R.drawable.im_camai, R.string.cam_title) { activity.openAiCamera() },
         "voice" to Triple(R.drawable.im_voice, R.string.voice_search) { activity.startVoiceSearch() },
         "imagesearch" to Triple(R.drawable.im_imagesearch, R.string.image_search) { activity.openImageSearch(com.zephyr.browser.Prefs.engineId) },
         "source" to Triple(R.drawable.im_source, R.string.page_source) { activity.showPageSource() },
         "screenshot" to Triple(R.drawable.im_screenshot, R.string.menu_screenshot) { activity.captureScreenshot() },
         "pdf" to Triple(R.drawable.im_pdf, R.string.menu_save_pdf) { activity.saveAsPdf() },
-        // v1.7.0 new: built-in DNS settings screen (deep-linked by id, like "vpn"→proxy)
+        // New: built-in DNS settings screen (deep-linked by id, like "vpn"→proxy)
         "dns" to Triple(R.drawable.im_dns, R.string.menu_dns) { openSettingsScreenId("dns") },
-        // v1.7.56: burn and the offline pair were rows only — now they can sit
-        // on the horizontal tile strip too, which is where a panic button belongs
+        // Burn and the offline pair were rows only — now they can sit on the
+        // horizontal tile strip too, which is where a panic button belongs
         "burn" to Triple(R.drawable.im_burn, R.string.burn_title) { activity.burnEverything() },
         "saveoffline" to Triple(R.drawable.im_saveoffline, R.string.menu_save_offline) { activity.saveOffline() },
         "offline" to Triple(R.drawable.im_offline, R.string.set_offline) { activity.openPanel("offline") },
-        // v1.7.7: files app / QR scanner / site styles — pinnable like every other action
+        // Files app / QR scanner / site styles — pinnable like every other action
         "files" to Triple(R.drawable.im_files, R.string.files_title) {
-            // v1.7.12: mark the launch attempt — if FilesActivity dies before its
-            // first line (class load / super.onCreate), MainActivity's resume check
-            // surfaces the crash report instead of a silent bounce back.
+            // Mark the launch attempt — if FilesActivity dies before its first line
+            // (class load / super.onCreate), MainActivity's resume check surfaces
+            // the crash report instead of a silent bounce back.
             try { java.io.File(activity.filesDir, "files_launch_probe.txt")
                 .writeText(System.currentTimeMillis().toString()) } catch (_: Throwable) {}
             activity.startActivity(android.content.Intent(activity, com.zephyr.browser.files.FilesActivity::class.java))
@@ -131,11 +132,10 @@ object MenuSheets {
             activity.overridePendingTransition(R.anim.panel_in, R.anim.hold)
         },
         "styles" to Triple(R.drawable.im_styles, R.string.menu_styles) { activity.openSiteStyles() },
-        // v1.7.8: the video sniffer entry — no more floating pill, the sheet
-        // lives here (user: «поставь в попап функцию с возможностью убрать сниффер»)
+        // The video sniffer entry — no more floating pill, the sheet lives here
         "video" to Triple(R.drawable.im_video, R.string.sniff_menu) { activity.showVideoSheet() },
-        // v1.7.17: floating player — shrink the CURRENT tab's live WebView
-        // into a draggable mini window and keep browsing (music/video keeps
+        // Floating player — shrink the CURRENT tab's live WebView into a
+        // draggable mini window and keep browsing (music/video keeps
         // playing); the row is injected into the saved order below so it is
         // visible by default right after the sniffer row.
         "floating" to Triple(R.drawable.im_floating, R.string.fl_menu) { activity.floatCurrentTab() }
@@ -144,24 +144,22 @@ object MenuSheets {
     }
 
     fun showMainMenu(activity: MainActivity) {
-        // v1.9.23: the smart menu is a choice in Settings → Меню; this one stays the standard
+        // The smart menu is a choice in Settings → Menu; this one stays the standard
         if (Prefs.menuSmart) { SmartMenu.show(activity); return }
-        // v1.4.2 FIX 2: NO outer elevation shadow at all (user request — the popup must sit
-        // flat on the page). Depth is suggested by two THIN inner gradients drawn inside
-        // the rounded card: a soft light line along the top (#26FFFFFF → transparent) and
-        // a soft shade line along the bottom (transparent → #14000000).
+        // NO outer elevation shadow at all (user request — the popup must sit flat on the
+        // page). Depth is suggested by two THIN inner gradients drawn inside the rounded
+        // card: a soft light line along the top (#26FFFFFF → transparent) and a soft shade
+        // line along the bottom (transparent → #14000000).
         val cornerDp = dp(activity, 24)
         fun cardBg() = GradientDrawable().apply {
-            // v1.7.23 (user: «попап меню во всех темах… сливается с фоном»): the ⋮ menu
-            // on the main screen is THIS PopupWindow — and it used to be painted with
-            // zBackground, the SAME attr as the screen behind it, so it merged into the
-            // page 1:1 in every theme. v1.7.22 lightened only the small system popups.
-            // Now the main menu takes zPopupBg — the theme's own color lightened ~3.5%,
-            // same hue, NO outline stroke — in every theme.
+            // The ⋮ menu on the main screen is THIS PopupWindow — and it used to be
+            // painted with zBackground, the SAME attr as the screen behind it, so it
+            // merged into the page 1:1 in every theme. Lightened only the small system
+            // popups. Now the main menu takes zPopupBg — the theme's own color
+            // lightened ~3.5%, same hue, NO outline stroke — in every theme.
             setColor(themedColor(activity, R.attr.zPopupBg))
             cornerRadius = cornerDp.toFloat()
-            // v1.9.23: a hairline edge instead of the inner light/shade gradients
-            // (user: «в выпадающем меню сверху есть дымка — убрать»)
+            // A hairline edge instead of the inner light/shade gradients
             setStroke(1, (themedColor(activity, R.attr.colorOnSurface) and 0x00FFFFFF) or 0x14000000)
         }
         val root = android.widget.FrameLayout(activity).apply {
@@ -179,9 +177,9 @@ object MenuSheets {
                 super.onMeasure(widthMeasureSpec, limited)
             }
         }.apply {
-            // v1.5.0 FIX (bug 9): vertical scrollbar DISABLED — ScrollView reserves space for
-            // its scrollbar, which made the popup wider than its content with a dead gap on
-            // the right (right of the anchor button). No scrollbar → no reserved inset.
+            // (bug 9): vertical scrollbar DISABLED — ScrollView reserves space for its
+            // scrollbar, which made the popup wider than its content with a dead gap on the
+            // right (right of the anchor button). No scrollbar → no reserved inset.
             isVerticalScrollBarEnabled = false
             // 276 exactly matches the PopupWindow width below (was dp(280) inside a
             // WRAP_CONTENT popup measured WITH the scrollbar reserve → extra width).
@@ -200,20 +198,20 @@ object MenuSheets {
 
         val popup = android.widget.PopupWindow(activity).apply {
             contentView = root
-            // v1.5.0 FIX (bug 9): EXPLICIT width (was WRAP_CONTENT — the measure pass
-            // included the ScrollView's scrollbar reserve, so the card looked too wide).
+            // (bug 9): EXPLICIT width (was WRAP_CONTENT — the measure pass included the
+            // ScrollView's scrollbar reserve, so the card looked too wide).
             width = dp(activity, 272)
             height = ViewGroup.LayoutParams.WRAP_CONTENT
             isFocusable = true
-            // v1.4.2 FIX 2: elevation explicitly ZERO — no outer shadow under any theme
+            // Elevation explicitly ZERO — no outer shadow under any theme
             elevation = 0f
             // rounded drawable → outside-tap dismissal still works, no shadow drawn
             setBackgroundDrawable(cardBg())
         }
         val dismiss: () -> Unit = {
-            // v1.5.1: graceful EXIT — the card scales/fades back into the anchor corner
-            // BEFORE the actual dismissal, instead of vanishing in one frame (was the
-            // abrupt "clunky" dismissal). Outside-tap dismissals stay instant.
+            // Graceful EXIT — the card scales/fades back into the anchor corner BEFORE
+            // the actual dismissal, instead of vanishing in one frame (was the abrupt
+            // "clunky" dismissal). Outside-tap dismissals stay instant.
             root.animate().cancel()
             root.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f)
                 .setDuration(130)
@@ -224,14 +222,13 @@ object MenuSheets {
 
         val tab = activity.tabs.current
 
-        // ---- action grid: 1.2.1 reference — colored rounded tiles with white icons ----
-        // v1.5.1: tile order (and which tiles are shown) comes from the user's saved
-        // order (Settings → Меню) — fully customizable.
-        // v1.7.0 UNIFIED TILES ("почему на горизонтальный ряд я не могу поставить
-        // опцию перевести страницу?"): the horizontal row now accepts ANY menu
-        // action — the full id set of the vertical rows (+ the two tab actions +
-        // DNS). ONE shared spec map with ONE entry per id; history/downloads/
-        // bookmarks keep the same panel-opening action in both sections.
+        // Action grid: 1.2.1 reference — colored rounded tiles with white icons ---- tile
+        // order (and which tiles are shown) comes from the user's saved order (Settings →
+        // Menu) — fully customizable. UNIFIED TILES:
+        // the horizontal row now accepts ANY
+        // menu action — the full id set of the vertical rows (+ the two tab actions +
+        // DNS). ONE shared spec map with ONE entry per id; history/downloads/ bookmarks
+        // keep the same panel-opening action in both sections.
         val actionSpecs = menuActions(activity)
         fun openSettingsScreenId(screen: String) = openSettingsScreen(activity, screen)
         /** 1.2.1-style quick action tile: colored circular badge + white icon + label.
@@ -253,7 +250,7 @@ object MenuSheets {
             item.addView(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
-                    // v1.9.16 redesign: calm neutral circles (mockup), purple in incognito
+                    // Redesign: calm neutral circles (mockup), purple in incognito
                     setColor(if (tab?.incognito == true) 0xFF6E5A96.toInt()
                         else (themedColor(activity, R.attr.colorOnSurface) and 0x00FFFFFF) or 0x14000000)
                     shape = GradientDrawable.OVAL
@@ -289,11 +286,11 @@ object MenuSheets {
             col.addView(r1)
             for ((_, spec) in visibleTiles) tileTo(r1, spec.first, spec.second, spec.third)
         } else {
-            // v1.7.0: more than 5 pinned tiles → the strip SCROLLS horizontally.
-            // Cells switch to fixed 54dp width so the content width is deterministic
-            // and overflows into the scroll; the HorizontalScrollView itself stays
+            // More than 5 pinned tiles → the strip SCROLLS horizontally. Cells
+            // switch to fixed 54dp width so the content width is deterministic and
+            // overflows into the scroll; the HorizontalScrollView itself stays
             // MATCH_PARENT inside the fixed 276dp popup (scrollbar disabled → no
-            // width reserve → the popup NEVER grows wider, mirroring the v1.5.0
+            // width reserve → the popup NEVER grows wider, mirroring the
             // vertical-scrollbar fix). Tile visuals are pixel-identical.
             val strip = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -319,7 +316,7 @@ object MenuSheets {
             alpha = 0.5f
         })
 
-        // ---- full option list (1.2.1 parity; v1.5.1: order + visibility from settings) ----
+        // Full option list (1.2.1 parity; order + visibility from settings) ----
         fun desktopSwitchRow(): View {
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -343,9 +340,9 @@ object MenuSheets {
                 }
                 setTextColor(themedColor(activity, R.attr.colorOnSurface))
             })
-            // v1.9.22 (user: «тумблер сделал строку в два ряда» → «обрезан»): the row is
-            // the touch target, so the state is shown by a compact pill that is exactly
-            // the size it draws — the row stays as tall as every other menu row.
+            // The row is the touch target, so the state is shown by a compact pill that
+            // is exactly the size it draws — the row stays as tall as every other menu
+            // row.
             row.addView(CompactToggle(
                 activity,
                 onColor = themedColor(activity, R.attr.colorPrimary),
@@ -366,12 +363,12 @@ object MenuSheets {
             "desktop" to { desktopSwitchRow() },
             "find" to { menuRow(activity, dismiss, R.drawable.im_find, R.string.menu_find) { activity.showFindBar() } },
             "addbookmark" to { menuRow(activity, dismiss, R.drawable.im_addbookmark, R.string.menu_add_bookmark) { activity.addBookmark() } },
-            // v1.7.3: "add to quick access" row (same action as the tile above).
+            // "add to quick access" row (same action as the tile above).
             "addquick" to { menuRow(activity, dismiss, R.drawable.im_addquick, R.string.menu_add_quick) { activity.addToQuickAccess() } },
             "translate" to { menuRow(activity, dismiss, R.drawable.im_translate, R.string.menu_translate) { activity.translateCurrent() } },
             "reader" to { menuRow(activity, dismiss, R.drawable.im_reader, R.string.menu_reader) { activity.openReader() } },
-            // v1.7.6: offline reading — save the current page as an archive, and the
-            // saved-pages list as its own row (also in Settings → Данные и панели).
+            // Offline reading — save the current page as an archive, and the
+            // saved-pages list as its own row (also in Settings → Data and panels).
             "saveoffline" to { menuRow(activity, dismiss, R.drawable.im_saveoffline, R.string.menu_save_offline) { activity.saveOffline() } },
             "offline" to { menuRow(activity, dismiss, R.drawable.im_offline, R.string.set_offline) { activity.openPanel("offline") } },
             "addhomescreen" to { menuRow(activity, dismiss, R.drawable.im_addhomescreen, R.string.menu_add_home) { activity.addToHomeScreen() } },
@@ -381,25 +378,25 @@ object MenuSheets {
             "clearsite" to { menuRow(activity, dismiss, R.drawable.im_clearsite, R.string.menu_clear_site) { activity.clearSiteDataCurrent() } },
             "closeall" to { menuRow(activity, dismiss, R.drawable.im_closeall, R.string.ts_close_all) { confirmCloseAll(activity) } },
             "appearance" to { menuRow(activity, dismiss, R.drawable.im_appearance, R.string.menu_page_appearance) { showAppearancePicker(activity) } },
-            // v1.7.8: video-from-page row (only useful on a real page, still fine anywhere)
+            // Video-from-page row (only useful on a real page, still fine anywhere)
             "video" to { menuRow(activity, dismiss, R.drawable.im_video, R.string.sniff_menu) { activity.showVideoSheet() } },
             "camai" to { menuRow(activity, dismiss, R.drawable.im_camai, R.string.cam_title) { activity.openAiCamera() } },
-            // v1.7.17: floating-player row — toggle the current tab into the mini
-            // window / back (see floatCurrentTab); armored there, toast if no media.
+            // Floating-player row — toggle the current tab into the mini window /
+            // back (see floatCurrentTab); armored there, toast if no media.
             "floating" to { menuRow(activity, dismiss, R.drawable.im_floating, R.string.fl_menu) { activity.floatCurrentTab() } },
             "settings" to { menuRow(activity, dismiss, R.drawable.im_settings, R.string.menu_settings) {
                 openSettingsScreen(activity, null)
             } }
         )
 
-        // ---- v1.6.0: the extended row set — every browser capability the user asked
-        // for ("в вертикальных пунктах нет VPN, прокси и других опций браузера") is now
-        // a menu row available in the Меню кастомизации screen.
-        // (openSettingsScreenId is defined above, next to actionSpecs.)
+        // The extended row set — every browser capability the user asked for
+        // is now a menu
+        // row available in the menu customization screen. (openSettingsScreenId is
+        // defined above, next to actionSpecs.)
         val extraRowSpecs: Map<String, () -> View> = mapOf(
             "vpn" to { menuRow(activity, dismiss, R.drawable.im_vpn, R.string.menu_vpn) { openSettingsScreenId("proxy") } },
-            // v1.7.0: built-in DNS settings screen as a row (may ALSO be a tile — the
-            // user's choice; ids may deliberately appear in both sections)
+            // Built-in DNS settings screen as a row (may ALSO be a tile — the user's
+            // choice; ids may deliberately appear in both sections)
             "dns" to { menuRow(activity, dismiss, R.drawable.im_dns, R.string.menu_dns) { openSettingsScreenId("dns") } },
             "adblock" to { menuRow(activity, dismiss, R.drawable.im_adblock, R.string.menu_adblock) { openSettingsScreenId("adblock") } },
             "privacy" to { menuRow(activity, dismiss, R.drawable.im_privacy, R.string.menu_privacy) { openSettingsScreenId("privacy") } },
@@ -414,23 +411,22 @@ object MenuSheets {
             "source" to { menuRow(activity, dismiss, R.drawable.im_source, R.string.page_source) { activity.showPageSource() } },
             "screenshot" to { menuRow(activity, dismiss, R.drawable.im_screenshot, R.string.menu_screenshot) { activity.captureScreenshot() } },
             "pdf" to { menuRow(activity, dismiss, R.drawable.im_pdf, R.string.menu_save_pdf) { activity.saveAsPdf() } },
-            // v1.7.38: DuckDuckGo-style fire button
+            // DuckDuckGo-style fire button
             "burn" to { menuRow(activity, dismiss, R.drawable.im_burn, R.string.burn_title) { activity.burnEverything() } },
-            // v1.9.18 (user: «галочка стоит сканировать QR, но в меню его нету»):
-            // these three were offered in Settings → Меню but had no ROW here, so a
+            // These three were offered in Settings → Menu but had no ROW here, so a
             // ticked row silently never appeared. Rows reuse the tile actions.
             "qr" to { menuRow(activity, dismiss, R.drawable.im_qr, R.string.qr_title) { actionSpecs["qr"]?.third?.invoke() } },
             "files" to { menuRow(activity, dismiss, R.drawable.im_files, R.string.files_title) { actionSpecs["files"]?.third?.invoke() } },
             "styles" to { menuRow(activity, dismiss, R.drawable.im_styles, R.string.menu_styles) { activity.openSiteStyles() } }
         )
         val allRowSpecs = rowSpecs + extraRowSpecs
-        // v1.7.17: one-time — surface the «Плавающий плеер» row for every install
-        // whose saved order predates it, right next to the video-sniffer row (the
-        // v1.7.8 "video" row shipped through a Prefs.kt migration; Prefs.kt is
+        // One-time — surface the "Floating player" row for every install whose
+        // saved order predates it, right next to the video-sniffer row (the
+        // "video" row shipped through a Prefs.kt migration; Prefs.kt is
         // coordinator-owned this round, so the injection lives here instead).
         // Flag-guarded through the persisted hints set, mirroring the flag-guarded
-        // v1.7.6 offline migration: strictly one shot, so a user who later removes
-        // the row in Settings → Меню keeps it removed.
+        // offline migration: strictly one shot, so a user who later removes the
+        // row in Settings → Menu keeps it removed.
         var rowOrder = Prefs.menuRowsOrder.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         if (!Prefs.isHintDismissed("menu_v1717_floating")) {
             if (!rowOrder.contains("floating")) {
@@ -445,7 +441,7 @@ object MenuSheets {
             }
             Prefs.dismissHint("menu_v1717_floating")
         }
-        // v1.7.38: one-time — surface the fire button for existing installs
+        // One-time — surface the fire button for existing installs
         if (!Prefs.isHintDismissed("menu_v1738_burn")) {
             if (!rowOrder.contains("burn")) {
                 val order = rowOrder.toMutableList()
@@ -456,7 +452,7 @@ object MenuSheets {
             }
             Prefs.dismissHint("menu_v1738_burn")
         }
-        // v1.9.27: one-time — «Недавно закрытые» right after History for existing installs
+        // One-time — "Recently closed" right after History for existing installs
         if (!Prefs.isHintDismissed("menu_v1927_recent")) {
             if (!rowOrder.contains("recent")) {
                 val order = rowOrder.toMutableList()
@@ -467,10 +463,9 @@ object MenuSheets {
             }
             Prefs.dismissHint("menu_v1927_recent")
         }
-        // v1.7.29: the saved order is already grouped by meaning (see the
-        // default in Prefs.menuRowsOrder); v1.7.30 dropped the printed group
-        // captions — the user found them clunky («убери! это топорно»).
-        // v1.9.27: the menu commands of the userscripts on this page (GM_registerMenuCommand)
+        // The saved order is already grouped by meaning (see the default in
+        // Prefs.menuRowsOrder); dropped the printed group captions — the user found them
+        // clunky. The menu commands of the userscripts on this page (GM_registerMenuCommand)
         activity.tabs.current?.scriptCommands?.toList()?.forEach { c ->
             col.addView(textRow(activity, R.drawable.im_scripts, c.caption) { dismiss(); activity.runScriptCommand(c) })
         }
@@ -485,15 +480,14 @@ object MenuSheets {
                 dismiss(); com.zephyr.browser.MenuCustom.run(activity, c)
             })
         }
-        // v1.9.18: the full-screen menu style was removed (user: «очень страшная»)
+        // The full-screen menu style was removed
 
         val anchor = activity.findViewById<View>(R.id.btnMenu)
-        // v1.7.32 (user: «при вызове меню оно вниз открывается под панель
-        // навигации, а должно вверх»): with the search bar moved to the BOTTOM
-        // the menu button sits at the bottom of the screen, and a plain
-        // showAsDropDown() still dropped the card downwards — straight under the
-        // gesture bar. Measure what is actually available and flip upwards when
-        // the space below is not enough.
+        // With the search bar moved to the BOTTOM the menu button sits at the
+        // bottom of the screen, and a plain showAsDropDown() still dropped the
+        // card downwards — straight under the gesture bar. Measure what is
+        // actually available and flip upwards when the space below is not
+        // enough.
         var openedUpwards = false
         if (anchor != null) {
             val loc = IntArray(2)
@@ -520,9 +514,9 @@ object MenuSheets {
         } else {
             popup.showAtLocation(activity.window.decorView, Gravity.TOP or Gravity.END, dp(activity, 8), dp(activity, 54))
         }
-        // v1.5.1: layered entrance — the card grows out of the anchor corner, then the
-        // rows cascade in (material-emphasized-decelerate feel, much smoother than the
-        // old single pop).
+        // Layered entrance — the card grows out of the anchor corner, then the rows
+        // cascade in (material-emphasized-decelerate feel, much smoother than the old
+        // single pop).
         root.post {
             root.pivotX = root.width.toFloat()
             // grow from the corner the card is actually anchored to
@@ -535,17 +529,17 @@ object MenuSheets {
     /** Public entry for the home hub tools (same deep-link as the menu rows). */
     fun openSettingsScreenId(activity: MainActivity, screen: String?) = openSettingsScreen(activity, screen)
 
-    /** v1.6.0: deep-link into a Settings screen (null = root) with the slide-up transition. */
+    /** Deep-link into a Settings screen (null = root) with the slide-up transition. */
     private fun openSettingsScreen(activity: MainActivity, screen: String?) {
         activity.startActivity(android.content.Intent(activity, com.zephyr.browser.settings.SettingsActivity::class.java).apply {
             if (screen != null) putExtra(com.zephyr.browser.settings.SettingsActivity.EXTRA_SCREEN, screen)
         })
-        // v1.5.0: smooth slide-up transition into Settings instead of a hard cut
+        // Smooth slide-up transition into Settings instead of a hard cut
         @Suppress("DEPRECATION")
         activity.overridePendingTransition(R.anim.panel_in, R.anim.hold)
     }
 
-    /** v1.5.1: "Close all" now asks first — closing every tab in the section is a
+    /** "Close all" now asks first — closing every tab in the section is a
      *  destructive action (a misclick used to wipe the whole session instantly). */
     fun confirmCloseAll(activity: MainActivity) {
         val inc = activity.tabs.current?.incognito == true
@@ -557,7 +551,7 @@ object MenuSheets {
                 val closing = if (inc) activity.tabs.privateTabs() else activity.tabs.regularTabs()
                 val kept = closing.toList().mapNotNull { activity.tabs.closeTab(it, selectReplacement = false) }
                 if (activity.tabs.current == null) activity.tabs.newTab(Urls.DEFAULT_HOME, com.zephyr.browser.Prefs.alwaysIncognito)
-                activity.offerReopen(kept, activity.getString(R.string.ts_closed_n, closing.size))   // v1.9.27
+                activity.offerReopen(kept, activity.getString(R.string.ts_closed_n, closing.size))
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
@@ -570,8 +564,8 @@ object MenuSheets {
         }
 
     /** Page appearance picker (light / dark / sepia / gray / contrast).
-     *  v1.7.5: delegates to MainActivity — the picker is now PER-SITE (the choice is
-     *  stored for the current domain; "как в настройках" resets to the global). */
+     *  Delegates to MainActivity — the picker is now PER-SITE (the choice is stored
+     *  for the current domain; "as in settings" resets to the global). */
     fun showAppearancePicker(activity: MainActivity) {
         activity.showAppearancePicker()
     }
@@ -600,8 +594,8 @@ object MenuSheets {
             items.add(Triple(R.drawable.ic_download, activity.getString(R.string.ctx_download)) { action("download", url, link) })
             items.add(Triple(R.drawable.ic_copy, activity.getString(R.string.ctx_copy)) { action("copy", url, link) })
             items.add(Triple(R.drawable.ic_share, activity.getString(R.string.ctx_share)) { action("share", url, link) })
-            // v1.7.57: a link you cannot deal with now becomes a reminder that
-            // opens it later — the alarm side already existed, this is the way in
+            // A link you cannot deal with now becomes a reminder that opens it
+            // later — the alarm side already existed, this is the way in
             items.add(Triple(R.drawable.ic_calendar, activity.getString(R.string.ctx_remind)) { action("remind", url, link) })
         } else if (isImage && !isLink) {
             items.add(Triple(R.drawable.ic_image, activity.getString(R.string.ctx_open_image)) { action("open", url, null) })
@@ -699,10 +693,9 @@ object MenuSheets {
     // =====================================================================
 
     /**
-     * v1.9.23 (user: «при тапе на замочек выходит меню — оно очень некрасивое,
-     * топорное»): the site sheet is the app's one [ActionSheet] now — the site's
-     * icon and connection state on top, quick tiles, the per-site switches in a
-     * card (they flip in place), and «Clear site data» apart as the red row.
+     * The site sheet is the app's one [ActionSheet] now — the site's icon and
+     * connection state on top, quick tiles, the per-site switches in a card
+     * (they flip in place), and «Clear site data» apart as the red row.
      */
     fun showSiteInfo(activity: MainActivity, url: String) {
         val host = Urls.domainOf(url)
@@ -712,59 +705,66 @@ object MenuSheets {
         io.launch {
             val db = AppDb.get(app)
             val ds = try { db.domainSettingsDao().byDomain(host) } catch (_: Exception) { null }
+            val perms = com.zephyr.browser.SitePermissionStore.get(app, Urls.originOf(url))
             val icon = try { com.zephyr.browser.FaviconLoader.load(app, url, host) } catch (_: Exception) { null }
             withContext(Dispatchers.Main) {
                 if (activity.isFinishing || activity.isDestroyed) return@withContext
-                siteSheet(activity, url, host, secure, ds, icon)
+                siteSheet(activity, url, host, secure, ds, perms, icon)
             }
         }
     }
 
     private fun siteSheet(
         activity: MainActivity, url: String, host: String, secure: Boolean,
-        initial: com.zephyr.browser.db.DomainSettingsEntity?, icon: android.graphics.Bitmap?
+        content: com.zephyr.browser.db.DomainSettingsEntity?,
+        perms: com.zephyr.browser.db.SitePermissionEntity, icon: android.graphics.Bitmap?
     ) {
-        val db = AppDb.get(activity.applicationContext)
-        // every switch edits the same record: the latest one is kept here
-        var ds = initial ?: com.zephyr.browser.db.DomainSettingsEntity(host)
-        fun save(next: com.zephyr.browser.db.DomainSettingsEntity) {
-            ds = next
-            io.launch { try { db.domainSettingsDao().insert(next) } catch (_: Exception) {} }
-        }
         val state = activity.getString(if (secure) R.string.site_secure else R.string.site_insecure)
         ActionSheet(activity).apply {
+            compact()
             header(host, (if (secure) "\uD83D\uDD12 " else "\u26A0\uFE0F ") + state,
                 previewIcon = if (secure) R.drawable.ic_lock else R.drawable.ic_lock_open,
                 bindPreview = icon?.let { b -> { iv: ImageView -> iv.setImageBitmap(b) } })
-            quick(R.drawable.im_copylink, activity.getString(R.string.site_copy_url)) {
+            headerAction(R.drawable.im_copylink, activity.getString(R.string.site_copy_url)) {
                 val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 cm.setPrimaryClip(android.content.ClipData.newPlainText("Zephyr", url))
                 Toast.makeText(activity, R.string.copied, Toast.LENGTH_SHORT).show()
             }
-            quick(R.drawable.im_share, activity.getString(R.string.site_share)) { activity.shareLink(url, host) }
+            headerAction(R.drawable.im_share, activity.getString(R.string.site_share)) { activity.shareLink(url, host) }
 
-            group(activity.getString(R.string.site_settings_title))
-            toggle(R.drawable.ic_script, activity.getString(R.string.site_js), ds.javaScript ?: Prefs.jsEnabled) {
-                save(ds.copy(javaScript = it))
-            }
-            toggle(R.drawable.ic_cookie, activity.getString(R.string.site_cookies), ds.cookies ?: Prefs.cookiesEnabled) {
-                save(ds.copy(cookies = it))
-            }
-            toggle(R.drawable.ic_image, activity.getString(R.string.site_images), ds.images ?: Prefs.imagesEnabled) {
-                save(ds.copy(images = it))
-            }
-            toggle(R.drawable.ic_external, activity.getString(R.string.site_popups), ds.popups ?: Prefs.popupsEnabled) {
-                save(ds.copy(popups = it))
-            }
-            toggle(R.drawable.ic_desktop, activity.getString(R.string.site_desktop), ds.desktop ?: Prefs.desktopDefault) {
-                save(ds.copy(desktop = it))
+            // each tile: the site's own value, or the default for all sites (grey)
+            for ((title, list) in listOf(R.string.ss_group_permissions to com.zephyr.browser.SiteSetting.PERMISSIONS,
+                    R.string.ss_group_content to com.zephyr.browser.SiteSetting.CONTENT)) {
+                group(activity.getString(title))
+                for (s in list) {
+                    val choices = siteChoices(activity, s)
+                    val own = s.exception(perms, content)
+                    stateTile(s.icon, activity.getString(s.title), choices.map { it.second },
+                        choices.indexOfFirst { it.first == own }.coerceAtLeast(0)) { i ->
+                        com.zephyr.browser.SiteExceptions.set(activity, url, s, choices[i].first)
+                    }
+                }
             }
 
             group()
+            item(R.drawable.ic_tune, activity.getString(R.string.ss_all_settings)) {
+                activity.startActivity(android.content.Intent(activity, com.zephyr.browser.settings.SettingsActivity::class.java)
+                    .putExtra(com.zephyr.browser.settings.SettingsActivity.EXTRA_SCREEN, "site"))
+            }
             item(R.drawable.ic_delete, activity.getString(R.string.site_clear_data), danger = true) {
                 activity.clearSiteData(url)
             }
         }.show()
+    }
+
+    /** A site's states for a tile: the default (grey, null), then allowed and blocked. */
+    private fun siteChoices(ctx: Context, s: com.zephyr.browser.SiteSetting): List<Pair<Int?, ActionSheet.Choice>> {
+        val text = com.zephyr.browser.settings.SiteStateText
+        return listOf(
+            null to ActionSheet.Choice(text.of(ctx, s, com.zephyr.browser.SiteDefaults.get(s))),
+            com.zephyr.browser.SiteState.ALLOW to ActionSheet.Choice(text.of(ctx, s, com.zephyr.browser.SiteState.ALLOW), ActionSheet.Tone.GOOD),
+            com.zephyr.browser.SiteState.BLOCK to ActionSheet.Choice(text.of(ctx, s, com.zephyr.browser.SiteState.BLOCK), ActionSheet.Tone.BAD),
+        )
     }
 
     // =====================================================================
@@ -832,7 +832,7 @@ object MenuSheets {
         bar.addView(barBtn(R.drawable.ic_arrow_up, activity.getString(R.string.reader_font_up)) {
             fontSize = (fontSize + 1).coerceAtMost(30); renderReader(webView, title, byline, site, html, fontSize)
         })
-        // v1.7.7: save the extracted article into the Reader LIBRARY (offline, styled)
+        // Save the extracted article into the Reader LIBRARY (offline, styled)
         bar.addView(barBtn(R.drawable.ic_download_done, activity.getString(R.string.reader_save_lib)) {
             activity.saveReaderArticle(json)
         })
@@ -888,11 +888,10 @@ object MenuSheets {
 
     // =====================================================================
     // =====================================================================
-    // v1.7.7: Stylus-like site CSS editor
+    // Stylus-like site CSS editor
     // =====================================================================
 
-    /** v1.7.7 (user: «стили сайтов — свой CSS на домен, обмен по ссылкой»):
-     *  monospace editor for the domain's user CSS with live apply, enable switch,
+    /**  monospace editor for the domain's user CSS with live apply, enable switch,
      *  delete, and SHARE (a zephyr-style:// link another Zephyr can open). */
     fun showSiteStyleEditor(activity: MainActivity, domain: String, presetCss: String) {
         val sheet = BottomSheetDialog(activity)
@@ -977,14 +976,13 @@ object MenuSheets {
     }
 
     // =====================================================================
-    // v1.7.7: premium appearance picker (scope chips + theme preview cards)
+    // premium appearance picker (scope chips + theme preview cards)
     // =====================================================================
 
-    /** v1.7.7 (user: «на википедии — окно „выбор действует только для сайта“ с одной
-     *  кнопкой отмена — что это?») — the OLD per-site dialog confused the user. The
-     *  new picker is a premium bottom sheet: a 3×2 grid of THEME PREVIEW CARDS and
-     *  an explicit SCOPE chip row (Только этот сайт / Все сайты), so one glance
-     *  answers both questions: what changes and where it applies. */
+    /** The OLD per-site dialog confused the user. The new picker is a premium
+     *  bottom sheet: a 3×2 grid of THEME PREVIEW CARDS and an explicit SCOPE chip
+     *  row (This site only / All sites), so one glance answers both questions:
+     *  what changes and where it applies. */
     fun showAppearancePickerSheet(activity: MainActivity) {
         val tab = activity.tabs.current
         val liveUrl = tab?.webView?.url ?: tab?.pageUrlSnapshot ?: ""
@@ -1048,7 +1046,7 @@ object MenuSheets {
         col.addView(scopeRow)
         if (onSite) renderScope()
 
-        // ---- preview grid: 3 per row (v1.9.24: palettes + «Свой цвет») ----
+        // Preview grid: 3 per row ----
         val ids = com.zephyr.browser.PageTheme.ORDER
         fun previewOf(id: Int): Int = com.zephyr.browser.PageTheme.palette(id)?.bg ?: when (id) {
             com.zephyr.browser.PageTheme.SYSTEM -> 0xFFE8EAED.toInt()
@@ -1131,7 +1129,7 @@ object MenuSheets {
                         setPadding(0, dp(activity, 6), 0, 0)
                     })
                     setOnClickListener {
-                        // «Свой цвет» the first time: its color is chosen right away
+                        // "Custom color" the first time: its color is chosen right away
                         if (id == com.zephyr.browser.PageTheme.CUSTOM && sel != id) {
                             pickCustomColor(activity, background = true) { choose(id); renderCards() }
                         } else { choose(id); renderCards() }
@@ -1185,8 +1183,8 @@ object MenuSheets {
         sheet.show()
     }
 
-    /** v1.9.24: the «Свой цвет» page look — its background, or its text
-     *  ([background] false; «По умолчанию» = picked for the background). */
+    /** The "Custom color" page look — its background, or its text
+     *  . */
     private fun pickCustomColor(activity: MainActivity, background: Boolean, done: () -> Unit) {
         val P = com.zephyr.browser.Prefs
         if (background) {
@@ -1295,8 +1293,8 @@ object MenuSheets {
     }
 
     /**
-     * Full-screen menu (Settings → Меню → Вид меню → «Во весь экран»): search field, big tiles for
-     * the pinned actions and a plain list for the rest. Typing filters everything into one list.
+     * Full-screen menu: search field, big tiles for the pinned actions and a plain list for the
+     * rest. Typing filters everything into one list.
      */
     private fun showFullMenu(
         activity: MainActivity,

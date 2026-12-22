@@ -10,7 +10,7 @@ import android.view.View
 import kotlin.math.sin
 
 /**
- * v1.7.47: the "something is being made" animation for the AI chat.
+ * The "something is being made" animation for the AI chat.
  *
  * Three blinking dots said "typing", not "drawing", and looked borrowed. This
  * is Zephyr's own: a field of small dots rolling through a travelling sine

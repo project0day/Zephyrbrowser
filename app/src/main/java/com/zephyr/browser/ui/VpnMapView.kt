@@ -16,7 +16,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * v1.9.22: the VPN screen's mini world map.
+ * The VPN screen's mini world map.
  *
  * A dotted world (land polygons below, sampled once into a dot grid), "you" and
  * the servers of the profiles as markers. Connecting zooms the camera so that
@@ -165,9 +165,8 @@ class VpnMapView(context: Context) : View(context) {
         var gk = 1f; var gx = 180f; var gy = TOP + SPAN_Y / 2
         if (phase != IDLE && h != null && t != null && width > 0) {
             gx = (mx(h) + mx(t)) / 2; gy = (my(h) + my(t)) / 2
-            // v1.9.23 (user: «после подключения карта увеличивается и ничего не
-            // видно»): a WARP-style exit sits next to you, the distance was ~0 and
-            // the camera dove to its 6x limit. Never closer than a region's view.
+            // A WARP-style exit sits next to you, the distance was ~0 and the
+            // camera dove to its 6x limit. Never closer than a region's view.
             val dist = max(hypot(mx(h) - mx(t), my(h) - my(t)), MIN_SPAN)
             gk = (width * 0.5f / (dist * baseScale())).coerceIn(1f, MAX_ZOOM)
         } else if (phase != IDLE && t != null) {

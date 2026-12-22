@@ -6,12 +6,12 @@ import org.json.JSONObject
 object Scripts {
 
     /**
-     * v1.6.0 CRITICAL FIX: this script used to do `window.Zephyr = api`, which
-     * REPLACED the native JavascriptInterface object with a plain JS wrapper that
-     * called ITSELF (infinite recursion, swallowed by catch) — every bridge call
-     * (save password / login autofill / payment / identity) silently died.
-     * The wrapper is gone: watchers now call the native `window.Zephyr` directly.
-     * What remains here is ONLY the Notification permission shim.
+     * This script used to do `window.Zephyr = api`, which REPLACED the native
+     * JavascriptInterface object with a plain JS wrapper that called ITSELF
+     * (infinite recursion, swallowed by catch) — every bridge call (save password
+     * / login autofill / payment / identity) silently died. The wrapper is gone:
+     * watchers now call the native `window.Zephyr` directly. What remains here is
+     * ONLY the Notification permission shim.
      */
     const val BRIDGE = """
         (function(){
@@ -30,17 +30,15 @@ object Scripts {
 
 
     /**
-     * v1.7.7: VIDEO SNIFFER (user: «скачивание видео с сайтов — HLS/mp4-сниффер +
-     * кнопка в плеере»). Hooks everything that can hand a real media URL to a
-     * player — the HTMLMediaElement.src setter, <source src=...> attributes, and
+     * VIDEO SNIFFER. Hooks everything that can hand a real media URL to a player
+     * — the HTMLMediaElement.src setter, <source src=...> attributes, and
      * fetch/XHR traffic carrying .m3u8/.mp4/.webm — and reports each find to the
      * native bridge (MainActivity.onMediaFound). A MutationObserver catches
      * player <video> elements added later by SPA players. Duplicate reports are
      * deduplicated natively.
      *
-     * v1.7.9 (user: «Найденные видео — опция хорошая, но ничего не парсится, не
-     * находит!»): modern players (YouTube first of all) stream via MSE with
-     * blob: URLs, so src/fetch hooks alone see nothing. Added:
+     * Modern players (YouTube first of all) stream via MSE with blob: URLs, so
+     * src/fetch hooks alone see nothing. Added:
      *  - ytInitialPlayerResponse.streamingData walk — plain .url entries from
      *    formats + adaptiveFormats (signatureCipher-only entries are skipped:
      *    deciphering needs the page's own player JS) and .hlsManifestUrl;
@@ -51,15 +49,14 @@ object Scripts {
      *    throttled MutationObserver + the 'yt-navigate-finish' SPA event all
      *    re-run the video scan AND the YouTube walk.
      * Everything is wrapped in try/catch — a broken hook must never kill the
-     * page. (No Kotlin interpolation: the JS never uses a dollar sign.)
-     * v1.7.14: the media regex was widened to .mov/.mkv/.flv (movie sites
-     * hand out these extensions as direct links; native parseSniffed maps
-     * them now too).
-     * v1.7.15: cross-origin iframe PLAYER sources — an embeds() helper reports
-     * every http(s) iframe src via onEmbedFound (own seenE dedupe set; srcs
-     * that already match the media regex are left to report()). Native shows
-     * «Плеер · host» rows that open the player page in a new tab, where the
-     * sniffer then catches the direct media URLs.
+     * page. (No Kotlin interpolation: the JS never uses a dollar sign.) The
+     * media regex was widened to .mov/.mkv/.flv (movie sites hand out these
+     * extensions as direct links; native parseSniffed maps them now too).
+     * Cross-origin iframe PLAYER sources — an embeds() helper reports every
+     * http(s) iframe src via onEmbedFound (own seenE dedupe set; srcs that
+     * already match the media regex are left to report()). Native shows "Player
+     * · host» rows that open the player page in a new tab, where the sniffer
+     * then catches the direct media URLs.
      */
     const val MEDIA_SNIFFER = """
         (function(){
@@ -73,7 +70,7 @@ object Scripts {
                 if(!/\.(m3u8|mp4|webm|m4v|mov|mkv|flv|mpd)(\?|#|$)/i.test(u) && u.indexOf('videoplayback')<0) return false;
                 if(seen[u]) return false;
                 seen[u]=1;
-                window.Zephyr.onMediaFound(String(u));
+                window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'mediaFound',u:String(u)}));
                 hits++;
                 return true;
               }catch(e){}
@@ -120,7 +117,7 @@ object Scripts {
                 }
               }catch(e){}
             }
-            // v1.7.9: plain download links — <a href="....mp4">
+            // Plain download links — <a href="....mp4">
             function anchors(){
               try{
                 var as=document.querySelectorAll('a[href]');
@@ -129,7 +126,7 @@ object Scripts {
                 }
               }catch(e){}
             }
-            // v1.7.9: resource-timing entries — media fetched before hooking
+            // Resource-timing entries — media fetched before hooking
             function perf(){
               try{
                 if(!window.performance||!performance.getEntriesByType) return;
@@ -139,7 +136,7 @@ object Scripts {
                 }
               }catch(e){}
             }
-            // v1.7.9: YouTube — MSE players never touch video.src; the direct
+            // YouTube — MSE players never touch video.src; the direct
             // googlevideo URLs live in ytInitialPlayerResponse.streamingData.
             // Plain .url entries only (signatureCipher needs the page's own JS),
             // plus hlsManifestUrl when present.
@@ -162,9 +159,9 @@ object Scripts {
                   report(pr.streamingData.hlsManifestUrl);
               }catch(e){}
             }
-            // v1.7.15: cross-origin iframe players — the DOM walk cannot enter
-            // them, but their src IS the player page. Reported via onEmbedFound
-            // with a separate dedupe set; plain media srcs stay with report().
+            // Cross-origin iframe players — the DOM walk cannot enter them, but
+            // their src IS the player page. Reported via onEmbedFound with a
+            // separate dedupe set; plain media srcs stay with report().
             function embeds(){
               try{
                 var fs=document.querySelectorAll('iframe');
@@ -179,7 +176,7 @@ object Scripts {
                     if(/\.(m3u8|mp4|webm|m4v|mov|mkv|flv|mpd)(\?|#|$)/i.test(src)||src.indexOf('videoplayback')>=0) continue;
                     if(seenE[src]) continue;
                     seenE[src]=1;
-                    window.Zephyr.onEmbedFound(String(src));
+                    window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'embed',u:String(src)}));
                   }catch(e2){}
                 }
               }catch(e){}
@@ -205,7 +202,7 @@ object Scripts {
               }).observe(document.documentElement,
                 {childList:true,subtree:true});
             }catch(e){}
-            // v1.7.9: SPA players swap the media long after load — follow
+            // SPA players swap the media long after load — follow
             // YouTube's own navigation event as well
             try{
               window.addEventListener('yt-navigate-finish',function(){
@@ -214,8 +211,8 @@ object Scripts {
                 try{ setTimeout(function(){ try{ rescan(); }catch(e){} },1200); }catch(e){}
               });
             }catch(e){}
-            // v1.7.9: keep looking every 2s for up to ~60s (or until 8 finds) —
-            // the player may resolve its URLs lazily, seconds after page load
+            // Keep looking every 2s for up to ~60s (or until 8 finds) — the
+            // player may resolve its URLs lazily, seconds after page load
             var ticks=0;
             var timer=setInterval(function(){
               try{
@@ -229,18 +226,17 @@ object Scripts {
     """
 
     /**
-     * v1.7.14 (user: «⋮ → Видео — пусто на киносайтах»): ONE-SHOT on-demand
-     * collector. showVideoSheet() injects this every time the sheet opens —
-     * independent of the videoSniffer pref, which only governs the always-on
-     * passive hooks. No hooks, no install guard, no timers: it walks the DOM
-     * (including same-origin iframes), plain <a> links, the resource-timing
-     * table and ytInitialPlayerResponse ONCE and reports every candidate to
-     * the native bridge (MainActivity dedupes). Idempotent and safe to re-run.
-     * Everything is wrapped in try/catch. (No Kotlin interpolation.)
-     * v1.7.15: cross-origin iframe PLAYER sources are collected too —
-     * movie sites embed players from other origins and the DOM walk cannot
-     * enter them, so every http(s) iframe src is reported via onEmbedFound
-     * (native shows «Плеер · host» rows that open the player in a new tab).
+     * ONE-SHOT on-demand collector. showVideoSheet() injects this every time
+     * the sheet opens — independent of the videoSniffer pref, which only
+     * governs the always-on passive hooks. No hooks, no install guard, no
+     * timers: it walks the DOM (including same-origin iframes), plain <a>
+     * links, the resource-timing table and ytInitialPlayerResponse ONCE and
+     * reports every candidate to the native bridge (MainActivity dedupes).
+     * Idempotent and safe to re-run. Everything is wrapped in try/catch. (No
+     * Kotlin interpolation.) Cross-origin iframe PLAYER sources are collected
+     * too — movie sites embed players from other origins and the DOM walk
+     * cannot enter them, so every http(s) iframe src is reported via
+     * onEmbedFound.
      */
     const val MEDIA_PROBE = """
         (function(){
@@ -253,7 +249,7 @@ object Scripts {
                 try{ u=new URL(u,location.href).href; }catch(e){}
                 if(!/^https?:/.test(u)) return;
                 if(!RE.test(u)&&u.indexOf('videoplayback')<0) return;
-                try{ window.Zephyr.onMediaFound(String(u)); }catch(e2){}
+                try{ window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'mediaFound',u:String(u)})); }catch(e2){}
               }catch(e){}
             }
             try{
@@ -275,8 +271,8 @@ object Scripts {
                 }catch(e1){}
               }
             }catch(e){}
-            // v1.7.15: CROSS-ORIGIN iframe players — the DOM walk above cannot
-            // enter them, but their src IS the player page. Report each one via
+            // CROSS-ORIGIN iframe players — the DOM walk above cannot enter
+            // them, but their src IS the player page. Report each one via
             // onEmbedFound; native offers opening it in a new tab where the
             // sniffer catches the direct media URLs. Skip srcs that are already
             // plain media links (take() reported those above).
@@ -291,7 +287,7 @@ object Scripts {
                   if(src.indexOf('http')!==0) continue;
                   if(src.indexOf('about:blank')===0) continue;
                   if(RE.test(src)||src.indexOf('videoplayback')>=0) continue;
-                  window.Zephyr.onEmbedFound(String(src));
+                  window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'embed',u:String(src)}));
                 }catch(e1){}
               }
             }catch(e){}
@@ -332,13 +328,10 @@ object Scripts {
     """
 
     /**
-     * v1.7.7: INLINE PAGE TRANSLATOR (user: «автоперевод всей страницы инъекционно,
-     * как Chrome, без обёртки»). v1.7.10 REWORK (user: «Перевод плохо работает и
-     * вообще переводит пару слов и все!») — the old collector skipped every
-     * element that had children (any <p>Hello <b>world</b></p> never reached
-     * translation at all) and native fired one HTTP request per string, so a
-     * normal page (100-500 text nodes) took minutes and the user saw only the
-     * first few words change.
+     * INLINE PAGE TRANSLATOR. REWORK — the old collector skipped every element that
+     * had children (any <p>Hello <b>world</b></p> never reached translation at all)
+     * and native fired one HTTP request per string, so a normal page (100-500 text
+     * nodes) took minutes and the user saw only the first few words change.
      *
      * New design (paired with TranslationApi.translateBatch on the native side):
      *  - a TreeWalker collects individual TEXT NODES (subtrees of SCRIPT/STYLE/
@@ -351,7 +344,7 @@ object Scripts {
      *    groups are skipped;
      *  - groups are batched into bridge calls of ~1400 total chars (NOT
      *    per-string): each call sends the array of group texts (group text =
-     *    its node texts joined with \n) via window.Zephyr.translateChunk(json,
+     *    its node texts joined with \n) via zephyrPage {t:'translate'} (json,
      *    cbId); native runs them through TranslationApi.translateBatch (one
      *    HTTP round-trip per ~1600 chars) and answers __zephyrTrCb(cbId, translations);
      *  - per group: the answer is split by \n; if the part count matches the
@@ -359,11 +352,10 @@ object Scripts {
      *    trailing whitespace re-attached, internal whitespace normalized). On
      *    ANY mismatch the group is left untouched — a batch can never corrupt
      *    page text;
-     *  - after every completed batch: optional native hook
-     *    window.Zephyr.translationProgress(done,total) (v1.7.10 % toast);
-     *    translationFinished() still fires once when the last batch lands.
-     *    __zephyrTrRestore() puts back the ORIGINAL .data of every collected
-     *    node — translated or not.
+     *  - After every completed batch: optional native hook zephyrPage
+     *    {t:'tprogress'}; translationFinished() still fires once when the
+     *    last batch lands. __zephyrTrRestore() puts back the ORIGINAL .data
+     *    of every collected node — translated or not.
      */
     const val PAGE_TRANSLATOR = """
         (function(){
@@ -432,7 +424,7 @@ object Scripts {
             }
             window.__zephyrTranslate = function(target){
               collect();
-              if(!groups.length){ try{window.Zephyr.translationFinished();}catch(e){} return; }
+              if(!groups.length){ try{window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'tdone'}));}catch(e){} return; }
               var batches = [], cur = [], curLen = 0;
               for(var i=0;i<groups.length;i++){
                 var t = groups[i].text;
@@ -457,8 +449,8 @@ object Scripts {
                   }
                 }catch(e){}
                 done++;
-                try{window.Zephyr.translationProgress&&window.Zephyr.translationProgress(done,batches.length);}catch(e){}
-                if(done>=batches.length){ try{window.Zephyr.translationFinished();}catch(e){} }
+                try{window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'tprogress',d:done,n:batches.length}));}catch(e){}
+                if(done>=batches.length){ try{window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'tdone'}));}catch(e){} }
               };
               window.__zephyrTrRestore = function(){
                 for(var i=0;i<groups.length;i++){
@@ -473,7 +465,7 @@ object Scripts {
               for(var c=0;c<batches.length;c++){
                 var arr = [];
                 for(var j=0;j<batches[c].length;j++) arr.push(groups[batches[c][j]].text);
-                try{ window.Zephyr.translateChunk(JSON.stringify(arr), c); }catch(e){}
+                try{ window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'translate',j:JSON.stringify(arr),c:c})); }catch(e){}
               }
             };
           }catch(e){}
@@ -481,10 +473,10 @@ object Scripts {
     """
 
     /**
-     * Login form detector → bridge (v1.4.1: much stronger heuristics).
-     * Catches: classic form submit, button-click logins (no <form> submit), Enter key,
-     * SPA renderings via MutationObserver, and picks the username by scoring
-     * (autocomplete > type=email/tel > name/id hints > first visible text field).
+     * Login form detector → bridge. Catches: classic form submit, button-click logins
+     * (no <form> submit), Enter key, SPA renderings via MutationObserver, and picks
+     * the username by scoring (autocomplete > type=email/tel > name/id hints > first
+     * visible text field).
      */
     const val FORM_WATCHER = """
         (function(){
@@ -533,8 +525,7 @@ object Scripts {
               }
               return best;
             }
-            // v1.9.26 (user: «ввёл одну-две буквы пароля — уже предлагает сохранить»):
-            // as in Chrome, a submit only PARKS the credentials; they are offered once
+            // As in Chrome, a submit only PARKS the credentials; they are offered once
             // the login looks successful — the page leaves, or the password field is
             // gone (SPA logins). A form that stays (wrong password, an error) offers
             // nothing; blur and stray clicks no longer report at all.
@@ -547,9 +538,9 @@ object Scripts {
               if(!pw.value) return;
               var uf = userFieldFor(pw);
               var u = uf && uf.value ? uf.value : '';
-              // v1.9.16 (user: «зарегался — браузер не спросил сохранить»): multi-step
-              // sign-up/sign-in pages ask for the e-mail on one screen and the password
-              // on the next → fall back to the identifier remembered for this site.
+              // Multi-step sign-up/sign-in pages ask for the e-mail on one screen and
+              // the password on the next → fall back to the identifier remembered for
+              // this site.
               if(!u){ try{ u = sessionStorage.getItem('__zephyrLastUser') || ''; }catch(e){} }
               pending = { u: String(u||''), p: String(pw.value), pw: pw, at: Date.now() };
               watch();
@@ -561,7 +552,7 @@ object Scripts {
               var key = c.u + '' + c.p;
               if(window.__zephyrLastRep === key) return;
               window.__zephyrLastRep = key;
-              try{ if(window.Zephyr && window.Zephyr.onLoginSubmitted) window.Zephyr.onLoginSubmitted(c.u, c.p); }catch(e){}
+              try{ if(window.zephyrForms) zephyrForms.postMessage(JSON.stringify({t:'login', u:String(c.u||''), p:String(c.p||'')})); }catch(e){}
             }
             // the field left the page (or was hidden) → the login went through
             var watching = 0;
@@ -590,8 +581,8 @@ object Scripts {
                 return /войти|вход|зарегистр|регистрац|создать|продолжить|далее|log ?in|sign ?in|sign ?up|register|create|continue|next|submit|connexion|s'inscrire|anmelden|registrieren|entrar|registr|accedi/.test(txt);
               }catch(e){ return false; }
             }
-            // v1.9.16: remember the last login identifier typed on this site (e-mail,
-            // phone, username) so a later password-only step can still be saved.
+            // Remember the last login identifier typed on this site (e-mail, phone,
+            // username) so a later password-only step can still be saved.
             function rememberUser(el){
               try{
                 if(!el || el.tagName!=='INPUT' || !el.value) return;
@@ -623,16 +614,16 @@ object Scripts {
                 if(e.target.type==='password' || (e.target.form && e.target.form.querySelector('input[type=password]'))) capture(e.target.form || document);
               }catch(e){}
             }, true);
-            // v1.4.2 FIX 7: FOCUS on a password field → offer saved-login autofill.
-            // v1.7.1 FIX 2: the SAME offer now also fires when the user focuses the
-            // LOGIN/EMAIL field (user report: the popup appeared only on the password
-            // field). Username detection is deliberately conservative — explicit signals
-            // only (autocomplete / type=email / name|id hints / a text-ish field inside a
-            // form that also has a password, i.e. GitHub's name="login" pattern) — and
-            // search-ish fields are excluded up front. Guards: one offer per field per
-            // page lifetime (data-zephyr-user-offer) + ONE shared 4s throttle for both
-            // triggers (window.__zephyrLoginFocusAt) so password+username never
-            // double-fire; the native side gates the fill behind the device lock.
+            // FOCUS on a password field → offer saved-login autofill. The SAME offer now
+            // also fires when the user focuses the LOGIN/EMAIL field (user report: the
+            // popup appeared only on the password field). Username detection is
+            // deliberately conservative — explicit signals only (autocomplete /
+            // type=email / name|id hints / a text-ish field inside a form that also has a
+            // password, i.e. GitHub's name="login" pattern) — and search-ish fields are
+            // excluded up front. Guards: one offer per field per page lifetime
+            // (data-zephyr-user-offer) + ONE shared 4s throttle for both triggers
+            // (window.__zephyrLoginFocusAt) so password+username never double-fire; the
+            // native side gates the fill behind the device lock.
             function isUsernameField(el){
               try{
                 if(!el || el.tagName!=='INPUT') return false;
@@ -662,7 +653,7 @@ object Scripts {
                 var el = e.target;
                 if(!el) return;
                 var isPw = el.type === 'password';
-                // v1.9.23: one offer per FIELD element (was a window-wide flag for the
+                // One offer per FIELD element (was a window-wide flag for the
                 // password: an SPA that swaps logout → login keeps the window, so the
                 // fresh login form never offered again). The native side still allows
                 // one prompt per page load.
@@ -674,7 +665,7 @@ object Scripts {
                 window.__zephyrLoginFocusAt = now;
                 el.setAttribute('data-zephyr-user-offer','1');
                 var host = location.hostname || '';
-                if(host && window.Zephyr && window.Zephyr.onLoginFocus) window.Zephyr.onLoginFocus(String(host));
+                if(host && window.zephyrForms) zephyrForms.postMessage(JSON.stringify({t:'loginFocus'}));
               }catch(err){}
             }, true);
             // SPA: forms appearing later
@@ -692,15 +683,15 @@ object Scripts {
     """
 
     /**
-     * Payment form detector — v1.7.0 STRICT REWRITE.
-     * The v1.4.1 heuristics ('pan' substring, other>=2 via 'exp'/'holder', inputmode
-     * numeric with ANY maxlength, load-time scan + MutationObserver auto-notify,
-     * paypalLike() hostname check) false-positived on ordinary LOGIN pages (github.com)
-     * → the native side toasted "нет сохранённых карт" on pages that had no card form
-     * at all. Now: notify ONLY when the user actually FOCUSES a field that passes the
-     * STRICT card-number test, the enclosing form has NO password field, and there is
-     * ≥1 secondary card signal (cvc/expiry/holder) or the value already looks like a PAN.
-     * No load-time checks, no MutationObserver, no hostname heuristics.
+     * Payment form detector — STRICT REWRITE. The heuristics ('pan' substring, other>=2
+     * via 'exp'/'holder', inputmode numeric with ANY maxlength, load-time scan +
+     * MutationObserver auto-notify, paypalLike() hostname check) false-positived on
+     * ordinary LOGIN pages (github.com) → the native side toasted "no saved cards"
+     * on pages that had no card form at all. Now: notify ONLY when the user actually
+     * FOCUSES a field that passes the STRICT card-number test, the enclosing form has NO
+     * password field, and there is ≥1 secondary card signal (cvc/expiry/holder) or the
+     * value already looks like a PAN. No load-time checks, no MutationObserver, no
+     * hostname heuristics.
      */
     const val PAYMENT_WATCHER = """
         (function(){
@@ -746,7 +737,7 @@ object Scripts {
               try{ return !!(scope.querySelector && scope.querySelector('input[type=password]')); }catch(e){ return false; }
             }
             function notify(){
-              try{ if(window.Zephyr && window.Zephyr.onPaymentForm) window.Zephyr.onPaymentForm(); }catch(e){}
+              try{ if(window.zephyrForms) zephyrForms.postMessage(JSON.stringify({t:'payment'})); }catch(e){}
             }
             document.addEventListener('focusin', function(ev){
               try{
@@ -767,11 +758,11 @@ object Scripts {
     """
 
     /**
-     * v1.7.0 NEW — card SAVE watcher. Complements PAYMENT_WATCHER (which only OFFERS
-     * to fill): when the user actually SUBMITS a form (or, for SPA checkouts without
-     * a <form>, blurs away from a card field) containing a Luhn-valid 13–19-digit PAN,
-     * report it to the native side → "Сохранить карту?" dialog. Never fires on forms
-     * with a password field; one report per page per number.
+     * Card SAVE watcher. Complements PAYMENT_WATCHER (which only OFFERS to fill): when
+     * the user actually SUBMITS a form (or, for SPA checkouts without a <form>, blurs
+     * away from a card field) containing a Luhn-valid 13–19-digit PAN, report it to
+     * the native side → "Save card?" dialog. Never fires on forms with a
+     * password field; one report per page per number.
      */
     const val CARD_SAVE = """
         (function(){
@@ -860,8 +851,8 @@ object Scripts {
                 }
                 var exp = parseExpiry(list);
                 try{
-                  if(window.Zephyr && window.Zephyr.onCardSubmitted){
-                    window.Zephyr.onCardSubmitted(String(num), String(holder), String(exp[0]), String(exp[1]), String(cvc));
+                  if(window.zephyrForms){
+                    zephyrForms.postMessage(JSON.stringify({t:'card', n:String(num), h:String(holder), m:String(exp[0]), y:String(exp[1]), c:String(cvc)}));
                   }
                 }catch(e){}
               }catch(e){}
@@ -984,7 +975,6 @@ object Scripts {
     /**
      * Fill saved credentials; auto-submit for quick login; SPA retry observer.
      *
-     * v1.9.23 (user: «делаю отпечаток но поля не заполняются»):
      *  - values go through the native HTMLInputElement setter: React/Vue keep
      *    their own copy and silently restored the empty field after `el.value=`;
      *  - the login goes into the field of the SAME form, just before the password
@@ -1102,15 +1092,15 @@ object Scripts {
     }
 
     /**
-     * v1.7.4 REWRITE — YouTube ad blocker v4: the START DELAY is gone.
+     * YouTube ad blocker v4: the START DELAY is gone.
      *
-     * Root cause of the 3–10 s spinner (v1.7.3 symptom): ads were removed from the
-     * page only AFTER the player had already received their metadata — the JSON.parse
-     * surgery never sees bodies parsed by the BROWSER (fetch().json() and XHR
-     * responseType:'json' skip the page-level JSON.parse entirely). So the player
-     * scheduled the preroll, requested ad creative/metadata, got an empty fake VAST
-     * or a network-level block, and then waited out its own ad-slot timeout before
-     * starting the content — the "loading circle on a black screen".
+     * Root cause of the 3–10 s spinner: ads were removed from the page only AFTER the
+     * player had already received their metadata — the JSON.parse surgery never sees
+     * bodies parsed by the BROWSER (fetch().json() and XHR responseType:'json' skip
+     * the page-level JSON.parse entirely). So the player scheduled the preroll,
+     * requested ad creative/metadata, got an empty fake VAST or a network-level
+     * block, and then waited out its own ad-slot timeout before starting the content
+     * — the "loading circle on a black screen".
      *
      * v4 uses the technique uBlock Origin ships for Safari/Firefox-iOS (xml-prune /
      * playlist-json modification): the ad fields are deleted from the player
@@ -1125,7 +1115,7 @@ object Scripts {
      *  - ytInitialPlayerResponse (the player response inlined into the watch-page
      *    HTML) is trapped via a defineProperty setter armed at document-start —
      *    the page script assigns the object, we strip the ad keys first;
-     *  - the v1.7.2/v3 defenses stay as fallback layers: fake empty-VAST fetch
+     *  - The /v3 defenses stay as fallback layers: fake empty-VAST fetch
      *    answers for ad URLs, JSON.parse surgery for page-side parses, full CSS
      *    hiding (+ :has() and the DOM-walk fallback), the 500 ms skip loop +
      *    MutationObserver, non-skippable boost (mute + 16x + seek to end) and
@@ -1135,17 +1125,16 @@ object Scripts {
      * Idempotent via window.__zephyrYtBlock4.
      */
     /**
-     * v1.9.27 (user: «жму скачать — только "загрузка начата", и всё»): pages that
-     * build a file in JS (a generated config, an export) make a blob: address, click
-     * a download link and REVOKE the address a millisecond later — measured on
-     * warp-gen: create → revoke in 1 ms. The download reaches us after that, so
-     * the page can no longer read it. Chrome takes the bytes at click time; here
-     * the page keeps every Blob it handed out (by address), and a revoked one is
-     * held 30 s more so the download can still read it. MediaSource objects
-     * (video streaming) are not Blobs and are never kept.
-     * The file NAME the page gives (<a download="PORTALWARP48.yaml">) is remembered
-     * too, by address — WebView hands the download over without it, so blob:
-     * files arrived named by their random address and without an extension.
+     * Pages that build a file in JS (a generated config, an export) make a blob:
+     * address, click a download link and REVOKE the address a millisecond later —
+     * measured on warp-gen: create → revoke in 1 ms. The download reaches us after
+     * that, so the page can no longer read it. Chrome takes the bytes at click time;
+     * here the page keeps every Blob it handed out (by address), and a revoked one
+     * is held 30 s more so the download can still read it. MediaSource objects
+     * (video streaming) are not Blobs and are never kept. The file NAME the page
+     * gives (<a download="PORTALWARP48.yaml">) is remembered too, by address —
+     * WebView hands the download over without it, so blob: files arrived named by
+     * their random address and without an extension.
      */
     const val BLOB_KEEP = """
         (function(){
@@ -1176,33 +1165,29 @@ object Scripts {
     const val YT_ADBLOCK = """
         (function(){
           if(window.__zephyrYtBlock4) return;
-          // v1.9.26 (user: «у ряда роликов в начале реклама»): the script sits in
-          // every YouTube document from its first line (document-start script) —
-          // injected at onPageStarted it raced the player, which sometimes read
-          // its ads first. Whether it runs here is asked first (0 = no).
-          // v1.9.27 (user: «про блокировку рекламы всё соедини в один тумблер»):
-          // ONE way of cutting the ads — only the player answers, only where the
-          // ad keys live (the old «full» mode walked every API answer and every
-          // JSON.parse ten levels deep, and made videos start slowly).
+          // The script sits in every YouTube document from its first line
+          // (document-start script) — injected at onPageStarted it raced the
+          // player, which sometimes read its ads first. Whether it runs here is
+          // asked first (0 = no). ONE way of cutting the ads — only the player
+          // answers, only where the ad keys live (the old «full» mode walked
+          // every API answer and every JSON.parse ten levels deep, and made
+          // videos start slowly).
           var M=0;
           try{ M=(window.Zephyr&&window.Zephyr.ytAdMode)?(window.Zephyr.ytAdMode(location.hostname)|0):0; }catch(eM){}
           if(!M) return;
           window.__zephyrYtBlock4=1;
           try{
-            // v1.9.26 (user: «видео долго грузится»): no fake answers to the player's
-            // ad requests and no blocked YouTube endpoints any more — measured, the
-            // player waited on them before starting the video. As uBlock Origin does
-            // on YouTube, the ads are only cut out of the answers that carry them.
-            // ===== B. the pruner: deletes ad scheduling from player responses =====
-            // v1.9.27 (user found it by intercepting YouTube's requests: «видео
-            // включается сразу» with this filter, ours left the player waiting
-            // 6-20 s): the ad scheduling is not only in the five top keys of the
-            // player response — the instream ad config, the ad signals and ad
-            // renderers inside lists made the player wait for an ad that never
-            // came. The whole answer is walked (only the /player and /get_watch
-            // answers, see isYtApi), list items that ARE ads are removed, and a
-            // player response nested as a JSON string is cleaned too. The streams
-            // (streamingData, adaptiveFormats) are never touched.
+            // No fake answers to the player's ad requests and no blocked YouTube
+            // endpoints any more — measured, the player waited on them before
+            // starting the video. As uBlock Origin does on YouTube, the ads are only
+            // cut out of the answers that carry them. ===== B. the pruner: deletes ad
+            // scheduling from player responses =====: the ad scheduling is not only
+            // in the five top keys of the player response — the instream ad config,
+            // the ad signals and ad renderers inside lists made the player wait for
+            // an ad that never came. The whole answer is walked (only the /player and
+            // /get_watch answers, see isYtApi), list items that ARE ads are removed,
+            // and a player response nested as a JSON string is cleaned too. The
+            // streams (streamingData, adaptiveFormats) are never touched.
             var AD_KEYS={adPlacements:1,adSlots:1,playerAds:1,adSlotsHeader:1,adBreakHeartbeatParams:1,
               ad_placements:1,ad_slots:1,player_ads:1,instreamAdPlayerConfig:1,instream_ad_player_config:1,
               adSignalsInfo:1,adPlacementRenderer:1,adSlotRenderer:1,playerLegacyDesktopWatchAdsRenderer:1};
@@ -1251,20 +1236,19 @@ object Scripts {
               try{ if(o&&(typeof o==='object')) strip(o); }catch(e){}
             }
             function isYtApi(u){
-              // v1.9.26 (user: «реклама перед роликом»): m.youtube.com opens a video
-              // through /youtubei/v1/get_watch (player + next in one answer) —
-              // the light mode pruned only /player, the ads came through get_watch
+              // M.youtube.com opens a video through /youtubei/v1/get_watch (player +
+              // next in one answer) — the light mode pruned only /player, the ads
+              // came through get_watch
               try{
                 if(!u||typeof u!=='string') return false;
                 return u.indexOf('/youtubei/v1/player')>=0||u.indexOf('/youtubei/v1/get_watch')>=0;
               }catch(e){ return false; }
             }
-            // ===== H. as AdGuard Base does it (its m.youtube.com / youtube.com rules,
-            // user: «Soul browser, тоже WebView, утуб грузится сразу без рекламы»).
-            // The page's ad status reads «blocked by nothing» (set-constant), and on
-            // the phone site the player request tells YouTube the user acted just
-            // now (lactMilliseconds) — the same JSON.stringify rule AdGuard ships
-            // for m.youtube.com. Only requests without an ad playback context.
+            // ===== H. as AdGuard Base does it. The page's ad status reads «blocked by
+            // nothing» (set-constant), and on the phone site the player request tells
+            // YouTube the user acted just now (lactMilliseconds) — the same
+            // JSON.stringify rule AdGuard ships for m.youtube.com. Only requests
+            // without an ad playback context.
             try{ Object.defineProperty(window,'google_ad_status',{configurable:false,get:function(){ return 1; },set:function(){}}); }catch(eG){}
             if(location.hostname==='m.youtube.com'){
               try{
@@ -1287,8 +1271,8 @@ object Scripts {
               }catch(eS){}
             }
             // ===== C. ytInitialPlayerResponse trap (inlined in the watch-page HTML) =====
-            // v1.9.27: ytInitialData (the watch page's own first answer) carries ad
-            // slots as well — trapped the same way
+            // ytInitialData (the watch page's own first answer) carries ad slots as well —
+            // trapped the same way
             ['ytInitialPlayerResponse','ytInitialData'].forEach(function(name){
               try{
                 var cur=window[name];
@@ -1392,7 +1376,7 @@ object Scripts {
               'ytd-ad-slot-renderer ytd-badge-supported-renderer,'+
               'ytd-display-ad-renderer ytd-badge-supported-renderer,'+
               '#dialog ytd-enforcement-message-renderer,'+
-              // v1.9.26: m.youtube.com (the phone site) names its parts ytm-*
+              // M.youtube.com (the phone site) names its parts ytm-*
               'ad-slot-renderer,ytm-ad-slot-renderer,ytm-promoted-video-renderer,'+
               'ytm-promoted-sparkles-web-renderer,ytm-promoted-sparkles-text-search-renderer,'+
               'ytm-companion-ad-renderer,ytm-companion-slot,ytm-display-ad-renderer,'+
@@ -1540,31 +1524,31 @@ object Scripts {
     """
 
     /**
-     * v1.7.2: SponsorBlock — skips sponsored segments INSIDE the video (in-stream
-     * "this video is sponsored by…" parts are not ads any network filter can block;
-     * the segment data comes from the community database at sponsor.ajay.app,
-     * whose API sends permissive CORS headers so a plain page fetch works).
+     * SponsorBlock — skips sponsored segments INSIDE the video (in-stream "this
+     * video is sponsored by…" parts are not ads any network filter can block; the
+     * segment data comes from the community database at sponsor.ajay.app, whose API
+     * sends permissive CORS headers so a plain page fetch works).
      *  - fetches skipSegments for the current video (categories: sponsor,
      *    selfpromo, interaction, intro), cached per video in sessionStorage;
      *  - 200ms monitor: when video.currentTime enters a segment it seeks to the
      *    segment end and shows a toast badge bottom-left of the player
-     *    ("Спонсор пропущен · SponsorBlock" with the category label), idempotent
+     *    ("Sponsor skipped · SponsorBlock" with the category label), idempotent
      *    per segment UUID, auto-fades after 2.5s;
      *  - videoId from the v= query param, the shorts path, or
      *    ytInitialPlayerResponse; SPA navigations caught via yt-navigate-finish +
      *    popstate + a throttled MutationObserver;
      *  - never runs while an ad is playing (segment times refer to the content
      *    timeline); silently no-ops when the API fails or nothing matches;
-     *  - idempotent: window.__zephyrSponsorBlock guard. Injected from
-     *    MainActivity.onPageFinished (v1.7.3: YT_ADBLOCK itself moved to
+     *  - Idempotent: window.__zephyrSponsorBlock guard. Injected from
+     *    MainActivity.onPageFinished ( YT_ADBLOCK itself moved to
      *    onPageStarted/document-start), behind the same Prefs.youtubeAdBlock
      *    gate; the script itself only acts on watch pages.
      */
     /**
-     * v1.7.2: SponsorBlock with the user-selected CATEGORY set from Prefs
-     * (Settings → AdBlock → SponsorBlock: Спонсор/Самореклама/Обращение/Заставка).
+     * SponsorBlock with the user-selected CATEGORY set from Prefs (Settings →
+     * AdBlock → SponsorBlock: Sponsor/Self-promo/Interaction/Intro).
      */
-    fun sponsorBlockJs(sponsor: Boolean, selfpromo: Boolean, interaction: Boolean, intro: Boolean): String {
+    fun sponsorBlockJs(ctx: android.content.Context, sponsor: Boolean, selfpromo: Boolean, interaction: Boolean, intro: Boolean): String {
         val cats = buildList {
             if (sponsor) add("'sponsor'")
             if (selfpromo) add("'selfpromo'")
@@ -1572,14 +1556,24 @@ object Scripts {
             if (intro) add("'intro'")
         }
         if (cats.isEmpty()) return ""   // everything disabled → don't inject at all
+        // the toast's words in the user's language: category names and the "skipped" line around one
+        val labels = org.json.JSONObject()
+            .put("sponsor", ctx.getString(R.string.sb_cat_sponsor))
+            .put("selfpromo", ctx.getString(R.string.sb_cat_selfpromo))
+            .put("interaction", ctx.getString(R.string.sb_cat_interaction))
+            .put("intro", ctx.getString(R.string.sb_cat_intro))
+        val skipped = ctx.getString(R.string.sb_skipped, "\u0001").split("\u0001")
         return SPONSORBLOCK.replace("__SB_CATS__", "[${cats.joinToString(",")}]")
+            .replace("__SB_LABELS__", labels.toString())
+            .replace("__SB_PRE__", org.json.JSONObject.quote(skipped.first()))
+            .replace("__SB_POST__", org.json.JSONObject.quote(skipped.getOrElse(1) { "" }))
     }
 
 
     const val SPONSORBLOCK = """        (function(){
           try{
             if(window.__zephyrSponsorBlock) return; window.__zephyrSponsorBlock=true;
-            var CAT_LABELS={sponsor:'Спонсор',selfpromo:'Самореклама',interaction:'Обращение',intro:'Заставка'};
+            var CAT_LABELS=__SB_LABELS__;
             var CATS=__SB_CATS__;
             var segments=[], currentVid=null, skipped={}, lastRecheck=0;
             function isWatchPage(){
@@ -1604,8 +1598,8 @@ object Scripts {
                 if(old){ try{ old.remove(); }catch(e){} }
                 var d=document.createElement('div');
                 d.id='__zephyrSbToast';
-                var label=CAT_LABELS[category]||'Спонсор';
-                d.textContent='⏩ '+label+' пропущен · SponsorBlock';
+                var label=CAT_LABELS[category]||CAT_LABELS.sponsor;
+                d.textContent=__SB_PRE__+label+__SB_POST__;
                 d.setAttribute('style','position:absolute;left:12px;bottom:64px;z-index:2147483646;pointer-events:none;'+
                   'background:rgba(20,20,20,0.78);color:#fff;font:500 13px/1.4 Roboto,Arial,sans-serif;'+
                   'padding:8px 14px;border-radius:10px;max-width:70%;box-shadow:0 2px 10px rgba(0,0,0,0.45);opacity:1;transition:opacity .4s;');
@@ -1693,9 +1687,9 @@ object Scripts {
     """
 
     /**
-     * v1.5.1: Identity-form detector — a visible form with >= 2 identity-ish fields
-     * (name / email / phone / address / city / zip / organization) and NO password
-     * field. Notifies native once per page → profile autofill offer.
+     * Identity-form detector — a visible form with >= 2 identity-ish fields (name /
+     * email / phone / address / city / zip / organization) and NO password field.
+     * Notifies native once per page → profile autofill offer.
      */
     const val IDENTITY_WATCHER = """
         (function(){
@@ -1721,7 +1715,7 @@ object Scripts {
               }catch(e){ return false; }
             }
             function notify(){
-              try{ if(window.Zephyr && window.Zephyr.onIdentityForm) window.Zephyr.onIdentityForm(); }catch(e){}
+              try{ if(window.zephyrForms) zephyrForms.postMessage(JSON.stringify({t:'identity'})); }catch(e){}
             }
             function arm(){
               if(check()){ notify(); return; }
@@ -1740,9 +1734,9 @@ object Scripts {
     """
 
     /**
-     * v1.5.1: Fill an identity form with a saved autofill profile.
-     * [fields] is a flat JSON object (name, email, phone, address, city, zip, ...).
-     * Keys are matched against autocomplete hints first, then name/id/placeholder tokens.
+     * Fill an identity form with a saved autofill profile. [fields] is a flat JSON object
+     * (name, email, phone, address, city, zip, ...). Keys are matched against
+     * autocomplete hints first, then name/id/placeholder tokens.
      */
     fun profileFillScript(fields: JSONObject): String {
         val json = fields.toString()
@@ -1822,14 +1816,14 @@ object Scripts {
     """
 
     /** Page appearance CSS (sepia / grayscale / contrast / css-dark fallback).
-     *  v1.5.0 FIX (dark never applied, sepia worked): the unquoted attribute selector
-     *  is REQUIRED — the old [style*='background-image'] contained single quotes that
-     *  TERMINATED the JS string literal ('html{...}') → the whole script was a syntax
-     *  error inside try/catch → silently dead. Unquoted values are valid CSS identifiers. */
+     *  (dark never applied, sepia worked): the unquoted attribute selector is REQUIRED —
+     *  the old [style*='background-image'] contained single quotes that TERMINATED the JS
+     *  string literal ('html{...}') → the whole script was a syntax error inside
+     *  try/catch → silently dead. Unquoted values are valid CSS identifiers. */
     fun appearanceCss(appearance: Int): String {
         val css = when (appearance) {
-            // v1.9.24: dark, sepia and the other colors are PageTheme palettes;
-            // only the two whole-page filters stay CSS filters
+            // Dark, sepia and the other colors are PageTheme palettes; only the
+            // two whole-page filters stay CSS filters
             4 -> "filter:grayscale(1);"
             5 -> "filter:contrast(1.14) brightness(1.06) saturate(1.05);"
             else -> return ""
@@ -1892,7 +1886,7 @@ object Scripts {
               if(href && /^https?:/.test(href) && (!best || (links[i].rel||'').indexOf('apple')<0)) best=href;
             }
             if(!best) best = location.origin + '/favicon.ico';
-            if(window.Zephyr && window.Zephyr.notifyFavicon) window.Zephyr.notifyFavicon(best);
+            window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'favicon',u:String(best)}));
           }catch(e){}
         })();
     """
@@ -1912,24 +1906,22 @@ object Scripts {
     """
 
     /**
-     * v1.7.15 (user: «на сайте чата потянуть вверх уже срабатывает обновление
-     * страницы вместо прокрутки — всё зависит от сайта»): JS scroll-state gate
-     * for pull-to-refresh. SPA pages (z.ai chat etc.) scroll INSIDE inner
-     * containers — the WebView itself always reports "at top", so SmartPull's
-     * canScrollVertically(-1) check armed the refresh on pages whose chat
-     * history was actually scrolled mid-way. This script watches touchstart/
-     * touchend (capture, passive) and reports whether the PAGE itself or any
-     * ANCESTOR of the touched element can scroll up (scrollTop > 0) via
-     * window.Zephyr.reportScroll(boolean); native disarms the gesture while
-     * that is true. Idempotent (window.__zephyrScrollGate guard), everything
-     * in try/catch, reports once up-front for the already-scrolled case.
-     * v1.7.16: a live 'scroll' listener (capture, passive, throttled to
-     * 100ms) also updates the state DURING gestures — the touchstart
-     * report alone was ASYNC and could land after the native ACTION_DOWN
-     * already latched its armed decision (stale value from the previous
-     * touch); SmartPull now re-checks on every ACTION_MOVE, so this live
-     * feed is what disarms an in-progress pull on a scrolled chat page.
-     * (No Kotlin interpolation: the JS never uses a dollar sign.)
+     * JS scroll-state gate for pull-to-refresh. SPA pages (z.ai chat etc.)
+     * scroll INSIDE inner containers — the WebView itself always reports "at
+     * top", so SmartPull's canScrollVertically(-1) check armed the refresh on
+     * pages whose chat history was actually scrolled mid-way. This script
+     * watches touchstart/ touchend (capture, passive) and reports whether the
+     * PAGE itself or any ANCESTOR of the touched element can scroll up
+     * (scrollTop > 0) via zephyrPage {t:'scroll'}; native disarms the gesture
+     * while that is true. Idempotent (window.__zephyrScrollGate guard),
+     * everything in try/catch, reports once up-front for the already-scrolled
+     * case. A live 'scroll' listener (capture, passive, throttled to 100ms)
+     * also updates the state DURING gestures — the touchstart report alone was
+     * ASYNC and could land after the native ACTION_DOWN already latched its
+     * armed decision (stale value from the previous touch); SmartPull now
+     * re-checks on every ACTION_MOVE, so this live feed is what disarms an
+     * in-progress pull on a scrolled chat page. (No Kotlin interpolation: the
+     * JS never uses a dollar sign.)
      */
     const val SCROLL_GATE = """
         (function(){
@@ -1954,15 +1946,14 @@ object Scripts {
             function rep(el){
               try{
                 var up=pageUp()||elUp(el||document.body);
-                if(window.Zephyr&&Zephyr.reportScroll) Zephyr.reportScroll(!!up);
+                window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'scroll',up:!!up}));
               }catch(e){}
             }
             document.addEventListener('touchstart',function(e){try{rep(e&&e.target);}catch(x){}},{capture:true,passive:true});
             document.addEventListener('touchend',function(e){try{rep(e&&e.target);}catch(x){}},{capture:true,passive:true});
             var lastSR=0;
-            // v1.9.23 (user: «листаю mistral — обновляет страницу»): an inner scroller's
-            // scroll event reports THAT element — checking only body reported «at top»
-            // in the middle of a chat and armed pull-to-refresh
+            // An inner scroller's scroll event reports THAT element — checking only body
+            // reported «at top» in the middle of a chat and armed pull-to-refresh
             document.addEventListener('scroll',function(e){try{var n=Date.now();if(n-lastSR<100)return;lastSR=n;var t=e&&e.target;rep(t&&t.nodeType===1?t:document.body);}catch(x){}},{capture:true,passive:true});
             rep(document.body);
           }catch(e){}

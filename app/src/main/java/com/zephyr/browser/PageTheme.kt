@@ -3,8 +3,7 @@ package com.zephyr.browser
 import org.json.JSONObject
 
 /**
- * v1.9.24 (user: «хочу сайт в тёмном режиме — они как-то плохо всё отрабатывают;
- * больше цветов, а лучше выбрать на свой вкус»): page looks by PALETTE.
+ * Page looks by PALETTE.
  *
  * The old dark look stacked two mechanisms that undid each other — WebView's
  * algorithmic darkening and a CSS `invert(1)` filter on <html> — so pages came
@@ -209,7 +208,7 @@ object PageTheme {
     if (deep) { var all = el.getElementsByTagName('*'); for (var i = 0; i < all.length; i++) push(all[i]); }
     schedule();
   }
-  /* v1.9.24: the next task, not the next frame — WebView gives no frames to a
+  /* The next task, not the next frame — WebView gives no frames to a
      page it does not draw (a tab loading in the background, the browser
      paused, a link opened from another app), and the queue waited there: the
      page stayed white until it was shown, or for good */
@@ -268,8 +267,7 @@ object PageTheme {
     st.disabled = false;
     return hsl(c)[2];
   }
-  /* v1.9.24 (user: «на google при обновлении мерцание»): recoloring starts as
-     soon as <body> exists and new elements are recolored in the mutation
+  /* Recoloring starts as soon as <body> exists and new elements are recolored in the mutation
      callback itself — before the frame that would show them in their own
      colors. It used to wait for DOMContentLoaded, and pages that stream
      (Google search) flashed their white blocks first. */

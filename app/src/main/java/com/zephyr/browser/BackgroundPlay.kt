@@ -1,15 +1,14 @@
 package com.zephyr.browser
 
 /**
- * v1.9.26 (user: «воспроизведение в фоне при свёрнутом браузере — YouTube и
- * сайт фильма играли бы, свернул — играет, открыл снова»): WebView itself keeps
- * a page's media playing when the browser is left; it is the SITES that pause —
- * YouTube and most film players stop on `visibilitychange` once the page is
- * hidden. With «background playback» on, the one tab that plays (see
- * MainActivity.mediaKeepAliveTab) keeps being told that it is visible while the
- * browser is away: `document.hidden` / `visibilityState` read as visible and the
- * hide event does not reach the page. Every frame gets it — film players sit in
- * iframes. Back in the browser, the page sees the real state again.
+ * WebView itself keeps a page's media playing when the browser is left; it is
+ * the SITES that pause — YouTube and most film players stop on
+ * `visibilitychange` once the page is hidden. With «background playback» on, the
+ * one tab that plays (see MainActivity.mediaKeepAliveTab) keeps being told that
+ * it is visible while the browser is away: `document.hidden` / `visibilityState`
+ * read as visible and the hide event does not reach the page. Every frame gets
+ * it — film players sit in iframes. Back in the browser, the page sees the real
+ * state again.
  *
  * The decision is the app's, asked per read through the bridge
  * (`Zephyr.keepPlaying()`), so nothing has to be switched inside the frames.

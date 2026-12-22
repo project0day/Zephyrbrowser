@@ -25,12 +25,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * v1.9.27 (user: «как у Kiwi — окно как История, недавно закрытые с иконками,
- * тапаю — там же открывается страница на весь экран»): the closed tabs as a
- * panel of their own, laid out like History. A tap reopens the TAB (its place,
- * group and, while the process lives, its Back history — see RecentlyClosed) in
- * the browser, which comes to the front; a swipe drops one entry; «Очистить» in
- * the toolbar drops them all.
+ * The closed tabs as a panel of their own, laid out like History. A tap reopens
+ * the TAB (its place, group and, while the process lives, its Back history —
+ * see RecentlyClosed) in the browser, which comes to the front; a swipe drops
+ * one entry; "Clear" in the toolbar drops them all.
  */
 class RecentlyClosedPanelFragment : Fragment() {
 
@@ -162,7 +160,7 @@ class RecentlyClosedPanelFragment : Fragment() {
     private fun reopen(e: RecentlyClosed.Entry) {
         val ctx = context ?: return
         RecentlyClosed.pendingReopen = e.id
-        startActivity(Intent(ctx, MainActivity::class.java).apply {
+        startActivity(com.zephyr.browser.InternalEntry.intent(ctx).apply {
             addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         })
         // same hardening as History: finish after the browser is on its way up

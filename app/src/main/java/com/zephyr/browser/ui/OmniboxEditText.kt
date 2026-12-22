@@ -9,8 +9,8 @@ import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 
 /**
- * v1.9.27: the address field with INLINE autocomplete (typed «yo» → «yo|utube.com»,
- * the added part selected), the way Chrome and Firefox do it.
+ * The address field with INLINE autocomplete (typed «yo» → «yo|utube.com», the
+ * added part selected), the way Chrome and Firefox do it.
  *
  * The completion is plain selected text after what the user typed, so Go / Enter
  * submits the whole address and a tap or → accepts it. What makes it safe with a

@@ -5,12 +5,11 @@ import com.zephyr.browser.Prefs
 /**
  * Media URLs in an assistant answer: finding them, and taking them back out.
  *
- * v1.9.10. These five lived inside AiAssistantSheet.show(), where only the
- * open chat could reach them. But the bubble is not the only place an answer
- * is shown: the chat list draws a preview of the last message, and the push
- * notification quotes the reply. Both were printing the raw text, so the
- * address of the user's private bridge appeared in the history list and on the
- * lock screen (user: «в истории в превью показывает ссылку нашего моста»).
+ * These five lived inside AiAssistantSheet.show(), where only the open chat
+ * could reach them. But the bubble is not the only place an answer is shown:
+ * the chat list draws a preview of the last message, and the push notification
+ * quotes the reply. Both were printing the raw text, so the address of the
+ * user's private bridge appeared in the history list and on the lock screen.
  *
  * Top-level functions, not an object, so the existing unqualified calls in
  * AiAssistantSheet keep resolving without a diff.
@@ -40,22 +39,20 @@ fun mediaHosts(): Set<String> {
 
 
 /**
- * v1.7.46: media in the bubble instead of a link to open.
+ * Media in the bubble instead of a link to open.
  *
  * A bridge that draws pictures cannot hold the HTTP connection for the
  * 30–90 seconds it takes — the platform's balancer cuts it. So it
- * answers instantly with a link and finishes in the background (user:
- * «он присылает ссылку… а я хочу чтобы точки мерцали и потом появлялась
- * фотография»). Zephyr probes the link's Content-Type and waits out the
- * generation with a placeholder.
+ * answers instantly with a link and finishes in the background. Zephyr
+ * probes the link's Content-Type and waits out the generation with a
+ * placeholder.
  *
- * v1.7.47 FIX (user: «попросил открыть amazon.fr — а внизу „Генерирую
- * 207 сек"»): the first cut probed EVERY url in an answer, so an
- * ordinary link the model merely mentioned was treated as a picture
- * being born. A link now qualifies only when it is explicitly media —
- * Markdown image, `<img>`/`<audio>`, a media file extension — or when it
- * points at the very host the assistant is talking to. amazon.fr can no
- * longer be mistaken for a generated file.
+ * The first cut probed EVERY url in an answer, so an ordinary link the
+ * model merely mentioned was treated as a picture being born. A link now
+ * qualifies only when it is explicitly media — Markdown image,
+ * `<img>`/`<audio>`, a media file extension — or when it points at the
+ * very host the assistant is talking to. amazon.fr can no longer be
+ * mistaken for a generated file.
  */
 fun mediaCandidates(text: String): List<String> {
     val explicit = LinkedHashSet<String>()
@@ -76,8 +73,8 @@ fun mediaCandidates(text: String): List<String> {
     val picked = LinkedHashSet<String>()
     explicit.map(::clean).forEach { picked.add(it) }
     plain.map(::clean).forEach { u ->
-        // v1.7.53: an API endpoint is never a file — quoting it in an
-        // error must not start a generation watch
+        // An API endpoint is never a file — quoting it in an error
+        // must not start a generation watch
         val low = u.lowercase()
         val isApi = low.contains("/chat/completions") || low.endsWith("/v1") ||
             low.endsWith("/models") || low.contains("/api/v1/chat")
@@ -100,9 +97,6 @@ fun mediaCandidates(text: String): List<String> {
 }
 
 /**
- * v1.9.7 (user: «не хочу тупых ссылок, хочу чисто — анимация, потом
- * картинка, как у любого ИИ»).
- *
  * Every media URL becomes a bubble, so leaving it in the text as well
  * shows the user the plumbing: a raw link above the picture it is
  * already displaying. This takes those URLs back out of the prose —

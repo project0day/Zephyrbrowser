@@ -6,9 +6,6 @@ import android.graphics.BitmapFactory
 import java.io.File
 
 /**
- * v1.7.73 (user: «я бы хотел видеть визуально миниатюрно, как вкладки у хрома,
- * страницу devis, которую я сделал»).
- *
  * A list of names tells you nothing about a document. A picture of it tells you
  * everything at a glance, and that is the whole difference between a file
  * manager and a workspace.
@@ -46,9 +43,6 @@ object TemplatePreview {
         Thread {
             var result: Bitmap? = null
             try {
-                // v1.7.74 FIX (user: «загрузил pdf или docx — миниатюры
-                // показывает набор ромбиков и квадратиков»).
-                //
                 // Every template was rendered as HTML. A .docx or .pdf is a
                 // binary archive, so the WebView drew its raw bytes as text —
                 // hence the mojibake. Each format now produces its thumbnail

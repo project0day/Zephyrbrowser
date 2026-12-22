@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * v1.7.25: multi-model support for the AI Assistant.
+ * Multi-model support for the AI Assistant.
  *
  * The assistant used to be locked to ONE provider config (key/endpoint/model in
  * [Prefs]). Users can now keep a LIST of model profiles (OpenAI + NVIDIA NIM +
@@ -21,14 +21,14 @@ data class AiProfile(
     val model: String,
     val key: String,
     /**
-     * v1.7.48: system prompt for THIS model only, blank = the global one.
-     * A bridge to GLM and a Gemini key have different strengths, so telling
-     * them the same thing was always a compromise.
+     * System prompt for THIS model only, blank = the global one. A bridge
+     * to GLM and a Gemini key have different strengths, so telling them the
+     * same thing was always a compromise.
      */
     val prompt: String = "",
     /**
-     * v1.7.51: how hard this model should think before answering.
-     * "auto" sends nothing, "off" asks it not to reason at all, and
+     * How hard this model should think before answering. "auto"
+     * sends nothing, "off" asks it not to reason at all, and
      * low/medium/high map to the providers' reasoning-effort levels.
      */
     val thinking: String = "auto"
@@ -41,8 +41,8 @@ object AiModels {
 
     /** Known providers: label → (base endpoint, default model). */
     val PRESETS: List<Triple<String, String, String>> = listOf(
-        // v1.7.36: the genuinely FREE tiers first — «всегда доступный ИИ» is
-        // mostly a matter of knowing these exist.
+        // The genuinely FREE tiers first — "an AI that is always available" is mostly a
+        // matter of knowing these exist.
         Triple(
             "Google Gemini (free)",
             "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -76,8 +76,8 @@ object AiModels {
         if (low.endsWith("/chat/completions") || low.endsWith("/completions") ||
             low.endsWith("/messages") || low.endsWith("/api/chat") || low.endsWith("/generate")
         ) return e
-        // v1.7.45: a very easy mistake — dashboards show `<base>/v1/models` as
-        // the "check I am alive" link, and pasting that produced
+        // A very easy mistake — dashboards show `<base>/v1/models` as the "check
+        // I am alive" link, and pasting that produced
         // `.../v1/models/v1/chat/completions` and a baffling 404. `/models` is a
         // catalogue, never a chat endpoint, so swap it for the real one.
         if (low.endsWith("/models")) return e.dropLast("/models".length) + "/chat/completions"
@@ -173,7 +173,7 @@ object AiModels {
         persist(items, index)
     }
 
-    /** v1.7.33: the pseudo-profile that routes the chat through a paired agent. */
+    /** The pseudo-profile that routes the chat through a paired agent. */
     fun ensureAgentProfile(code: String) {
         val endpoint = AiClient.AGENT_SCHEME + AgentCrypto.normalize(code)
         val items = list().toMutableList()
@@ -200,7 +200,7 @@ object AiModels {
 
     /** True when the active profile can actually be called (local endpoints need no key). */
     fun isConfigured(p: AiProfile = active()): Boolean {
-        // v1.7.33: a paired agent needs neither an endpoint nor a key
+        // A paired agent needs neither an endpoint nor a key
         if (isAgent(p)) return Prefs.agentCode.isNotBlank()
         val local = p.endpoint.contains("localhost") || p.endpoint.contains("127.0.0.1") ||
             p.endpoint.contains("10.0.2.2")

@@ -17,7 +17,7 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.7.91: colour for the tasks widget.
+ * Colour for the tasks widget.
  *
  * Only a colour to choose here — unlike the search widget there is no engine —
  * so the screen is the preview, the swatches and the button, in that order.
@@ -42,9 +42,9 @@ class TasksWidgetConfigActivity : Activity() {
             AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
-        // v1.7.93: this screen now serves both task widgets. Which one is asking
-        // is read from the widget itself rather than passed in, because the
-        // system launches a configure activity with nothing but the widget id.
+        // This screen now serves both task widgets. Which one is asking is read
+        // from the widget itself rather than passed in, because the system
+        // launches a configure activity with nothing but the widget id.
         isPill = try {
             AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)
                 ?.provider?.className?.contains("TaskPill") == true

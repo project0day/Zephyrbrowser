@@ -14,6 +14,7 @@
     <string name="us_done">«%s» установлен</string>
     <string name="us_require_failed">Не удалось загрузить библиотеки скрипта — он не установлен</string>
     <string name="us_updated_n">Обновлено скриптов: %d</string>
+    <string name="us_update_wider">Это обновление просит больше, чем установленная версия: больше сайтов, адресов или библиотек (ниже). Обновляйте, только если доверяете автору.</string>
     <string name="set_script_update">Автообновление скриптов</string>
     <string name="h_script_update">Раз в день проверять новые версии установленных скриптов (Greasy Fork и др.)</string>
 </resources>

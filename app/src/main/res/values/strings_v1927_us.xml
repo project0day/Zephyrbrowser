@@ -14,6 +14,7 @@
     <string name="us_done">«%s» installed</string>
     <string name="us_require_failed">The script\'s libraries could not be loaded — it was not installed</string>
     <string name="us_updated_n">Scripts updated: %d</string>
+    <string name="us_update_wider">This update asks for more than the installed version: more sites, more hosts or more libraries (see below). Update only if you trust the author.</string>
     <string name="set_script_update">Update scripts automatically</string>
     <string name="h_script_update">Once a day, check installed userscripts (Greasy Fork and others) for new versions</string>
 </resources>

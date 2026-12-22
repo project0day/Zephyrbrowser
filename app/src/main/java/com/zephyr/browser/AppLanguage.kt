@@ -5,10 +5,9 @@ import android.os.LocaleList
 import java.util.Locale
 
 /**
- * v1.9.23 (user: «язык приложения английский, а в карточках "2 мин. назад",
- * "Поиск в Google"»): the language picked in Settings was given to the app's
- * resources only — the process locale stayed the phone's, so everything that
- * reads [Locale.getDefault] (relative times, dates, the Accept-Language the
+ * The language picked in Settings was given to the app's resources only —
+ * the process locale stayed the phone's, so everything that reads
+ * [Locale.getDefault] (relative times, dates, the Accept-Language the
  * WebView and our own requests send) kept speaking the phone's language.
  *
  * [apply] makes the process locale the app's language; it runs before any

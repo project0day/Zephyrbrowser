@@ -43,19 +43,18 @@ import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 
 /**
- * v1.9.23 (user: «сделаем красивую страницу — редизайн экрана Блокировка
- * рекламы»). Replaces [AdBlockPrefsFragment] while Prefs.adblockScreenV2 is on.
+ * . Replaces [AdBlockPrefsFragment] while Prefs.adblockScreenV2 is on.
  *
  *  - HERO: gradient card (emerald on / muted rose off) with today's count,
  *    a round power button, a status chip and three stat tiles (total,
  *    trackers, active rules). Built once, updated in place; live every 2 s.
- *  - «Защита»: YouTube ad skipping (the switch existed, it was not on screen).
- *  - «Исключения»: the whitelist as chips — ✕ removes with «Отменить», a chip
+ *  - "Protection": YouTube ad skipping (the switch existed, it was not on screen).
+ *  - "Exceptions": the whitelist as chips — ✕ removes with "Undo", a chip
  *    adds a site.
- *  - «Списки фильтров»: one card — «N из M · правил» + «Обновить все», the
+ *  - "Filter lists": one card — "N of M · rules" + "Update all", the
  *    catalog with category badges and a loading state, own lists with a ⋮
- *    sheet, then «По ссылке» / «Из файла».
- *  - «Как это работает»: a folded card at the bottom.
+ *    sheet, then "From a link" / "From a file".
+ *  - "How it works": a folded card at the bottom.
  *
  * Every change to the lists now rebuilds the rule engine at once (the classic
  * screen only did on download — a switched-off list kept blocking until restart).
@@ -67,7 +66,7 @@ class AdBlockScreenFragment : Fragment() {
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ui = Handler(Looper.getMainLooper())
     private var lists: List<FilterListEntity> = emptyList()
-    /** URLs / list ids being downloaded right now (rows show «Загрузка…»). */
+    /** URLs / list ids being downloaded right now. */
     private val busy = HashSet<String>()
     private var updatingAll = false
 
@@ -315,7 +314,7 @@ class AdBlockScreenFragment : Fragment() {
         val c = card(ctx)
         c.addView(SettingsUi.switchRow(ctx, R.drawable.ic_video, getString(R.string.adblock_youtube),
             getString(R.string.ab2_youtube_sum), Prefs.youtubeAdBlock) { Prefs.setYoutubeAdBlock(it) })
-        // v1.9.27: «Быстрый старт видео» merged into this one switch (user: «всё в один тумблер»)
+        // "Fast video start" merged into this one switch
     }
 
     private fun exceptionsCard(ctx: android.content.Context) {
@@ -395,7 +394,7 @@ class AdBlockScreenFragment : Fragment() {
         val onSoft = SettingsUi.themedColor(ctx, R.attr.colorOnSurfaceVariant)
         val accent = SettingsUi.accent(ctx)
 
-        // ---- summary + «Обновить все» ----
+        // ---- summary + "Update all" ----
         val catalogUrls = AdBlockManager.catalog.map { it.second }.toSet()
         val enabled = lists.count { it.enabled }
         val rules = lists.filter { it.enabled }.sumOf { it.ruleCount.toLong() }

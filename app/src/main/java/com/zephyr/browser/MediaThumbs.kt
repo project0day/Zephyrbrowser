@@ -4,13 +4,12 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 
 /**
- * v1.7.25b: real thumbnails + real resolution for the video sniffer.
+ * Real thumbnails + real resolution for the video sniffer.
  *
- * The sheet used to show only a text label (user: «я бы сделал чтобы в окне
- * сниффера он находил бы и показывал сразу мелкие миниатюры видео и разрешения
- * и кнопку скачать»). [probe] pulls a frame and the intrinsic dimensions
- * straight from the stream with [MediaMetadataRetriever], using the page's own
- * User-Agent / Referer / Cookie so hot-link-protected CDNs still answer.
+ * The sheet used to show only a text label. [probe] pulls a frame and the
+ * intrinsic dimensions straight from the stream with [MediaMetadataRetriever],
+ * using the page's own User-Agent / Referer / Cookie so hot-link-protected
+ * CDNs still answer.
  *
  * Blocking — always call it from a background thread. Results are cached by URL
  * so reopening the sheet is instant.

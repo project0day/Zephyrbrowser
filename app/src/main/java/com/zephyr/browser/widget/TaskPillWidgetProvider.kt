@@ -15,8 +15,6 @@ import com.zephyr.browser.tasks.Reminders
 import kotlin.concurrent.thread
 
 /**
- * v1.7.93 (user: «дела тоже можно как пилюлю… селва вправо бегать по желанию»).
- *
  * One task at a time, in the same pill as the search widget, with arrows to
  * step through what is due.
  *
@@ -141,7 +139,7 @@ class TaskPillWidgetProvider : AppWidgetProvider() {
         }
 
         private fun open(ctx: Context, id: Int, action: String): PendingIntent {
-            val intent = Intent(ctx, MainActivity::class.java).apply {
+            val intent = com.zephyr.browser.InternalEntry.intent(ctx).apply {
                 this.action = "com.zephyr.browser.widget.pill.$action"
                 putExtra(MainActivity.EXTRA_ACTION, action)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

@@ -13,12 +13,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.7.68 (user: «ИИ вызывает и открывает sheets меню, где говорит: выбирай
- * шаблон какой хочешь, или спрашивает какой цвет»).
- *
  * A good idea for a reason worth naming: choosing a look is a matter of taste,
  * and taste is the one thing the model cannot read from a prompt. Asking in
- * words costs a whole round trip and still ends in "ну сделай красиво". A
+ * words costs a whole round trip and still ends in "just make it pretty". A
  * picker answers it in two taps.
  *
  * Each template is shown as a tiny drawn preview rather than a word — "sidebar"
@@ -28,9 +25,9 @@ object CvStyleSheet {
 
     class Choice(val template: String, val accent: String)
 
-    // v1.7.88: name and description were Russian literals, so the style picker
-    // was in Russian whatever the app language. These describe the INTERFACE
-    // choice, not the document, so they are plain resources.
+    // Name and description were Russian literals, so the style picker was in
+    // Russian whatever the app language. These describe the INTERFACE choice,
+    // not the document, so they are plain resources.
     private val TEMPLATES = listOf(
         Triple("sidebar", R.string.cvs_sidebar, R.string.cvs_sidebar_sub),
         Triple("classic", R.string.cvs_classic, R.string.cvs_classic_sub),
@@ -61,9 +58,8 @@ object CvStyleSheet {
             try {
                 val ctx = activity
                 val d = { v: Int -> AiUi.dp(ctx, v) }
-                // v1.7.71 (user: «кнопки снизу чуть опустить — тогда выбор
-                // шаблонов не придётся скролить»). Taller sheet, tighter
-                // cards: all three layouts and the colours fit at once.
+                // . Taller sheet, tighter cards: all three layouts and the
+                // colours fit at once.
                 val (dialog, root) = AiUi.sheet(ctx, 0.88f)
 
                 root.addView(AiUi.sheetTitle(ctx, ctx.getString(R.string.cv_pick_title)))
@@ -162,9 +158,8 @@ object CvStyleSheet {
                         swatches.add(dot)
                         addView(dot)
                     }
-                    // v1.7.69 (user: «добавил бы выбор своего цвета или код
-                    // цвета»). The palette covers the common answer; this
-                    // covers the one a company brand book already decided.
+                    // . The palette covers the common answer; this covers
+                    // the one a company brand book already decided.
                     addView(TextView(ctx).apply {
                         text = "+"
                         textSize = 17f

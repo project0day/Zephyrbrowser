@@ -10,9 +10,6 @@ import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import java.io.File
 
 /**
- * v1.7.63 (user: «хочу, чтобы агент мог создавать красивые CV для работы и
- * потом конвертировать docx в pdf, чтобы распечатать… я безработный»).
- *
  * Converting an arbitrary .docx to PDF is genuinely hard: it needs a layout
  * engine that reproduces Word's line breaking, and the honest tools for that
  * are LibreOffice-sized. Saying "no" there would have been correct.

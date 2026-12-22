@@ -45,6 +45,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.widget.doAfterTextChanged
 import com.zephyr.browser.ui.ZDialogBuilder
@@ -65,15 +66,18 @@ import java.util.concurrent.Executors
 import org.json.JSONObject
 import org.json.JSONTokener
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), SystemBars.Host {
+
+    /** The status and navigation bars: every color and icon change goes through here. */
+    override val systemBars by lazy { SystemBars(window) { keepSystemBarsHiddenIfFullscreen() } }
 
     companion object {
-        /** v1.9.23: requestFocusNodeHref answer for the long-press sheet. */
+        /** RequestFocusNodeHref answer for the long-press sheet. */
         private const val MSG_FOCUS_HREF = 9001
-        /** v1.9.22: how often idle tabs are checked for sleeping. */
+        /** How often idle tabs are checked for sleeping. */
         private const val SLEEP_CHECK_MS = 60_000L
         /**
-         * v1.7.80: is the browser the window the user is actually looking at?
+         * Is the browser the window the user is actually looking at?
          *
          * Read from the assistant's IO threads to decide whether a finished
          * answer needs a status-bar notification, so it is deliberately a
@@ -85,28 +89,26 @@ class MainActivity : AppCompatActivity() {
         var onScreen: Boolean = false
             private set
 
-        /** v1.9.23: the window was re-themed from an assistant card → open the chat again. */
+        /** The window was re-themed from an assistant card → open the chat again. */
         private var reopenAiAfterRecreate = false
 
         const val EXTRA_ACTION = "zephyr.action"
         const val EXTRA_ENGINE = "engine"
         const val VOICE_RC = 501
         const val FILE_RC = 502
-        const val AUTH_RC = 701   // v1.4.2 FIX 7: keyguard/biometric gate for login autofill
-        const val CAMERA_PERM_RC = 503
-        const val GEO_PERM_RC = 504
-        const val MIC_PERM_RC = 505
-        const val STARTUP_PERMS_RC = 717   // v1.7.1 FIX 3: one-time storage/media+notifications ask
-        const val AI_ATTACH_RC = 730       // v1.7.25: photo/document picker for the AI chat
-        const val AI_VOICE_RC = 731        // v1.7.26: dictation into the AI composer
-        const val CAMERA_AI_RC = 733       // v1.7.76: camera as an input to the assistant
+        const val AUTH_RC = 701   // Keyguard/biometric gate for login autofill
+        const val SITE_PERM_RC = 503
+        const val STARTUP_PERMS_RC = 717   // One-time storage/media+notifications ask
+        const val AI_ATTACH_RC = 730       // Photo/document picker for the AI chat
+        const val AI_VOICE_RC = 731        // Dictation into the AI composer
+        const val CAMERA_AI_RC = 733       // Camera as an input to the assistant
     }
 
     private val main = Handler(Looper.getMainLooper())
     private val ioScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     lateinit var tabs: TabManager
-    /** v1.9.22: window.open() popups stay hidden until judged (see PopupGuard). */
+    /** Window.open() popups stay hidden until judged (see PopupGuard). */
     val popupGuard by lazy {
         PopupGuard(tabs) { Toast.makeText(this, R.string.popup_ad_blocked, Toast.LENGTH_SHORT).show() }
     }
@@ -120,7 +122,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var omniboxInput: com.zephyr.browser.ui.OmniboxEditText
     private lateinit var btnSiteSecurity: ImageButton
     private lateinit var imgFavicon: ImageView
-    /** v1.9.23: the action buttons the bar layout put in the top bar (tinted with the bar). */
+    /** The action buttons the bar layout put in the top bar (tinted with the bar). */
     private val barActionButtons = ArrayList<ImageButton>()
     private lateinit var tabCounter: TextView
     private lateinit var webContainer: FrameLayout
@@ -138,18 +140,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var suggestionsList: androidx.recyclerview.widget.RecyclerView
     private var suggestionsAdapter: SuggestionsAdapter? = null
 
-    // v1.7.8: Chrome-style INLINE url bar (the row appears BELOW the omnibox in the
-    // suggestions area — NOT a bottom sheet; user: «не меню sheets делай, а сверху
-    // строкой ниже ссылки, там же где подсказки, кнопки слева от самой ссылки»)
+    // Chrome-style INLINE url bar
     private var urlOverlayPanel: LinearLayout? = null
     private var urlOverlayScrim: View? = null
 
-    // v1.7.8: sniffed video candidates with parsed quality labels.
-    // v1.7.9: kind — 0 = video with sound (muxed/progressive or plain file),
-    // 1 = adaptive video WITHOUT its audio track (muxed in on download),
-    // 2 = audio-only stream (needsAudio stays false; it IS the audio).
-    // v1.7.25b: + probed metadata (real resolution, duration, preview frame) and
-    // the embed-resolver state for kind 3 rows.
+    // Sniffed video candidates with parsed quality labels. Kind — 0 = video with
+    // sound (muxed/progressive or plain file), 1 = adaptive video WITHOUT its
+    // audio track (muxed in on download), 2 = audio-only stream (needsAudio
+    // stays false; it IS the audio). + probed metadata (real resolution,
+    // duration, preview frame) and the embed-resolver state for kind 3 rows.
     class SniffedMedia(
         val url: String, val label: String, val isHls: Boolean, val size: Long,
         val needsAudio: Boolean = false, var audioUrl: String? = null, val kind: Int = 0
@@ -166,20 +165,19 @@ class MainActivity : AppCompatActivity() {
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var cameraFile: File? = null
-    private var lastGeoOrigin: String? = null
-    private var lastGeoCallback: GeolocationPermissions.Callback? = null
-    private var pendingPermissionRequest: PermissionRequest? = null
+    /** What sites may use (location, camera, microphone, protected media). */
+    val webPermissions by lazy { WebPermissionController(this, SITE_PERM_RC) }
     private var findIndex = 0
     private var findTotal = 0
 
     private val pageHistoryUrls = ArrayDeque<String>()
 
-    // v1.7.6: omnibox swipe-down gesture state
+    // Omnibox swipe-down gesture state
     private var omniboxSwipeDownY = 0f
     private var omniboxSwipeDownX = 0f
     private var omniboxSwipeFired = false
 
-    // v1.7.6: double-tap page jump (top ↔ bottom) state
+    // Double-tap page jump (top ↔ bottom) state
     private var dtapDownX = 0f
     private var dtapDownY = 0f
     private var dtapLastUpAt = 0L
@@ -189,8 +187,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Theme generation seen at onCreate; if it changes while we are paused → recreate(). */
     private var appliedThemeId = 0
+    // True from onCreate until the first onResume: the UI was just built from the
+    // current settings, so that resume has nothing to re-apply.
+    private var uiFreshFromCreate = false
 
-    /** v1.7.21: in-process delivery sink for the panels (bookmarks / history).
+    /** In-process delivery sink for the panels (bookmarks / history).
      *  Registered for as long as THIS instance is alive — see PendingOpen. */
     private val panelSink: (String, Boolean) -> Boolean =
         { url, newTab -> openFromPanelDirect(url, newTab) }
@@ -202,15 +203,19 @@ class MainActivity : AppCompatActivity() {
         Prefs.init(this)
         appliedThemeId = Prefs.themeSnapshot(this)
         setTheme(Prefs.themeStyle())
+        // The system splash of the next cold start is painted in this theme's background
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            try { splashScreen.setSplashScreenTheme(Prefs.themeStyle()) } catch (_: Exception) {}
+        }
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        // v1.7.1 FIX 3: polite one-time runtime permission ask (media/storage for
-        // downloads + notifications on 13+). Flag-first → never re-asked; denial is
-        // silent — the app fully works without these permissions.
+        // Polite one-time runtime permission ask (media/storage for downloads +
+        // notifications on 13+). Flag-first → never re-asked; denial is silent —
+        // the app fully works without these permissions.
         maybeAskStartupPermissions()
         AdBlockManager.init(this)
         FaviconLoader.init(this)
-        SitePreviews.init(this)   // v1.9.21: home-card site snapshots
+        SitePreviews.init(this)   // Home-card site snapshots
         DownloadEngine.init(this)
         tabs = TabManager(this)
         browserClient = BrowserClient(this)
@@ -223,7 +228,7 @@ class MainActivity : AppCompatActivity() {
         setupTabSwitcher()
         setupFindBar()
         setupErrorOverlay()
-        // v1.9.20: media notification → the page (all frames) of the tab that played
+        // Media notification → the page (all frames) of the tab that played
         MediaControls.init(this)
         MediaControls.commander = { id, cmd, arg ->
             val wv = tabs.tabs.firstOrNull { it.id == id }?.webView
@@ -241,141 +246,158 @@ class MainActivity : AppCompatActivity() {
             }
         }
         tabs.refreshDomainSettingsAsync()
-        refreshSiteStylesAsync()   // v1.7.7: Stylus-like site styles cache
+        refreshSiteStylesAsync()   // Stylus-like site styles cache
         com.zephyr.browser.proxy.ProxyHelper.applyFromPrefs(this)
 
         val crashed = CrashRecovery.consume(this)
-        PrivateProfile.wipe()   // v1.9.27: no private session survives the process
+        PrivateProfile.wipe()   // No private session survives the process
         val restored = tabs.restoreSession()
         if (restored.isEmpty()) {
             tabs.newTab(Urls.DEFAULT_HOME, Prefs.alwaysIncognito, select = true)
-            // v1.9.22: the last run crashed and the tabs were not restored by
+            // The last run crashed and the tabs were not restored by
             // themselves → offer them back
             if (crashed && Prefs.crashRestore && !Prefs.restoreTabs) main.post { offerCrashRestore() }
         } else {
-            // v1.7.7 FIX (user: «свернул на экране вкладок — вернулся на главную»):
-            // the session now remembers WHICH tab was current and whether the tab
+            // The session now remembers WHICH tab was current and whether the tab
             // switcher was on screen — restore the exact state, not just tab #1.
-            tabs.select(tabs.restoreSelection(restored))
+            val selected = tabs.restoreSelection(restored)
+            // A home tab's page (what the home covers, for Back) is not part of the
+            // first frame: it is created right after that frame is drawn.
+            tabs.select(selected, deferHomePage = true)
+            if (selected.isHome) window.decorView.doOnPreDraw { decor ->
+                decor.post { if (!isFinishing && tabs.current === selected) tabs.ensureWebView(selected) }
+            }
             if (tabs.restoreSwitcherOpen) {
                 tabSwitcher.post { openTabSwitcher() }
             }
         }
-        // v1.4.2 FIX 4: drop preview files of tabs that are no longer in the session
+        // Drop preview files of tabs that are no longer in the session
         tabs.sweepOrphanThumbnails()
-        tabs.loadHomePreview()   // v1.9.22: the shared home-card picture
-        // v1.9.22: saved previews decoded once the start has settled → the first
+        tabs.loadHomePreview()   // The shared home-card picture
+        // Saved previews decoded once the start has settled → the first
         // tab-switcher opening is instant
         main.postDelayed({ if (!isFinishing) tabs.prewarmThumbnails() }, 2500)
-        // v1.7.21: the panels can now hand URLs straight into this live instance
-        // (same process — no intent system involved in carrying the payload).
+        // The panels can now hand URLs straight into this live instance (same
+        // process — no intent system involved in carrying the payload).
         PendingOpen.sink = panelSink
-        // v1.9.27 (user: «открыл гугл, зашёл в настройки, назад — вместо гугла
-        // страница kinogo, которую открывал из мессенджера»): Android re-creates
-        // this activity with the intent it was LAST given — after recreate() (a
-        // theme change in Settings), after the system destroyed it, and on a launch
-        // from Recents. That intent was the messenger's link, so it was opened again
-        // in a new tab and selected over the page the user was on (the tab switch
-        // was traced to here). An intent is acted on only when it is new; the
-        // restored session already holds whatever it opened.
+        // Android re-creates this activity with the intent it was LAST given — after
+        // recreate() (a theme change in Settings), after the system destroyed it,
+        // and on a launch from Recents. That intent was the messenger's link, so it
+        // was opened again in a new tab and selected over the page the user was on
+        // (the tab switch was traced to here). An intent is acted on only when it is
+        // new; the restored session already holds whatever it opened.
         val replayed = savedInstanceState != null ||
             (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (!replayed) handleWidgetIntent(intent)
         maybeFirstRun()
-        main.postDelayed(sleepTick, SLEEP_CHECK_MS)   // v1.9.22: idle tabs sleep
-        main.postDelayed({ if (!isFinishing) maybeUpdateUserscripts() }, 15_000)   // v1.9.27: after the start settled
+        main.postDelayed(sleepTick, SLEEP_CHECK_MS)   // Idle tabs sleep
+        main.postDelayed({ if (!isFinishing) maybeUpdateUserscripts() }, 15_000)   // After the start settled
         if (!Prefs.firstRunDone) Prefs.setFirstRunDone()
+        uiFreshFromCreate = true
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // v1.9.4: Android does NOT update getIntent() by itself here — the
-        // activity keeps returning the intent it was first created with, for
-        // the rest of its life. Several things read getIntent() in onResume
-        // (the tasks panel's "new" flag, a workflow hand-off, the Files launch
-        // probe), so without this they either never see a new intent's extras
-        // or act on stale ones a second time. onResume always follows
-        // onNewIntent, which is precisely when that matters.
+        // Android does NOT update getIntent() by itself here — the activity
+        // keeps returning the intent it was first created with, for the rest
+        // of its life. Several things read getIntent() in onResume (the tasks
+        // panel's "new" flag, a workflow hand-off, the Files launch probe), so
+        // without this they either never see a new intent's extras or act on
+        // stale ones a second time. onResume always follows onNewIntent, which
+        // is precisely when that matters.
         setIntent(intent)
         handleWidgetIntent(intent)
     }
 
     private fun handleWidgetIntent(intent: Intent?) {
         if (intent == null) return
-        // v1.9.22: the media notification was tapped → the tab that plays
+        // Extras are commands only when the browser itself sent the intent;
+        // from anyone else only a web link (or a shared site style) is taken.
+        val internal = InternalEntry.isInternal(intent)
+        if (internal && handleInternalCommand(intent)) return
+        handleViewIntent(intent, internal)
+    }
+
+    /** A command from the browser's own widgets, notifications and screens. @return whether there was one. */
+    private fun handleInternalCommand(intent: Intent): Boolean {
+        // The media notification was tapped → the tab that plays
         if (intent.action == MediaControls.ACTION_OPEN_TAB) {
             intent.action = null   // consumed: a later onResume must not repeat it
             main.post { showMediaTab() }
-            return
+            return true
         }
-        // v1.7.54: tapping a reminder notification lands here — open Дела.
-        // Consumed immediately so a later onResume does not re-open the panel.
+        // Tapping a reminder notification lands here — open Tasks. Consumed
+        // immediately so a later onResume does not re-open the panel.
         intent.getStringExtra("open_panel")?.let { p ->
             intent.removeExtra("open_panel")
             openPanel(p)
-            return
+            return true
         }
         val action = intent.getStringExtra(EXTRA_ACTION)
         val engineId = intent.getStringExtra(EXTRA_ENGINE) ?: Prefs.engineId
         when (action) {
-            "voice" -> { startVoiceSearch(); return }
-            "image" -> { openImageSearch(engineId); return }
-            "ai" -> { openAiChat(engineId); return }
-            // v1.7.7: QR scanner «найти в интернете» for plain scanned text
+            "voice" -> { startVoiceSearch(); return true }
+            "image" -> { openImageSearch(engineId); return true }
+            "ai" -> { openAiChat(engineId); return true }
+            // scanned text: a web address opens, anything else is searched for
             "searchText" -> {
-                val q = intent.getStringExtra("q") ?: return
-                loadInCurrentTab(Urls.normalize(q) { s ->
-                    SearchEngines.searchUrl(engineId, s) })
-                return
+                val q = intent.getStringExtra("q") ?: return true
+                loadInCurrentTab(UrlPolicy.openOrSearch(q) { s -> SearchEngines.searchUrl(engineId, s) })
+                return true
             }
             "search" -> {
                 if (tabs.current?.isHome == true) omniboxRequestFocus()
-                return
+                return true
             }
-            // v1.7.91: the tasks widget. Tapping the card opens the list;
-            // tapping the + goes straight to a new task, because "add one" is
-            // what most people reach for the widget to do.
+            // The tasks widget. Tapping the card opens the list; tapping the
+            // + goes straight to a new task, because "add one" is what most
+            // people reach for the widget to do.
             "panel:tasks", "task:new" -> {
                 startActivity(
                     Intent(this, com.zephyr.browser.panels.PanelsActivity::class.java)
                         .putExtra("panel", "tasks")
                         .putExtra("new", action == "task:new")
                 )
-                return
+                return true
             }
-            // v1.7.6: offline pages — open the saved archive (path) or the live URL
+            // Offline pages — open the saved archive (path) or the live URL
             "offline" -> {
                 val path = intent.getStringExtra("path")
-                val target = if (!path.isNullOrEmpty() && File(path).exists()) "file://$path"
-                else intent.getStringExtra("url")?.takeIf { it.isNotEmpty() } ?: return
+                val file = path?.takeIf { it.isNotEmpty() }?.let { File(it) }
+                val target = if (file != null && file.exists() && UrlPolicy.isInside(this, file)) "file://$path"
+                else UrlPolicy.webOrNull(intent.getStringExtra("url")) ?: return true
                 tabs.newTab(target, Prefs.alwaysIncognito)
                 navigate(target)
-                return
+                return true
             }
         }
+        return false
+    }
+
+    /** ACTION_VIEW: a link to open. [internal]: from the browser's own screens (may be a local file). */
+    private fun handleViewIntent(intent: Intent, internal: Boolean) {
         if (intent.action == Intent.ACTION_VIEW) {
-            intent.dataString?.let { url ->
-                // v1.7.7: shared site-style import — zephyr-style://import?d=domain&c=b64
-                if (url.startsWith("zephyr-style://")) {
-                    handleStyleImportIntent(url)
+            intent.dataString?.let { raw ->
+                // Shared site-style import — zephyr-style://import?d=domain&c=b64
+                if (raw.startsWith("zephyr-style://")) {
+                    handleStyleImportIntent(raw)
                     return
                 }
-                // v1.7.21: armored — a navigate() hiccup must never escape
-                // onNewIntent (an uncaught exception here kills the process).
+                val url = (if (internal) UrlPolicy.internalOrNull(raw) else UrlPolicy.webOrNull(raw))
+                    ?: return
+                // Armored — a navigate() hiccup must never escape onNewIntent
+                // (an uncaught exception here kills the process).
                 try {
-                    // v1.5.1: bookmarks/history send zephyr.newtab=true — a tap opens a
+                    // Bookmarks/history send zephyr.newtab=true — a tap opens a
                     // dedicated tab instead of replacing whatever the current tab shows.
-                    val wantNewTab = intent.getBooleanExtra("zephyr.newtab", false)
-                    // v1.7.22 (user: «открывается, но экран белый»): navigate ONLY
-                    // from a VISIBLE state. Every earlier fix still called
-                    // newTab+navigate while MainActivity was STOPPED under the
-                    // panels activity — on some shells a WebView created+loaded in
-                    // a stopped activity never starts rendering → white tab. When
-                    // not resumed: keep the pending record; onResume() — which
-                    // ALWAYS follows onNewIntent/onCreate — performs the open
-                    // while the window is actually on screen.
-                    // v1.9.3 (user: «подтвердил email из почты — страница
-                    // открылась в той же вкладке, где я был»).
+                    val wantNewTab = internal && intent.getBooleanExtra("zephyr.newtab", false)
+                    // Navigate ONLY from a VISIBLE state. Every earlier fix still
+                    // called newTab+navigate while MainActivity was STOPPED under
+                    // the panels activity — on some shells a WebView
+                    // created+loaded in a stopped activity never starts rendering
+                    // → white tab. When not resumed: keep the pending record;
+                    // onResume() — which ALWAYS follows onNewIntent/onCreate —
+                    // performs the open while the window is actually on screen..
                     //
                     // `zephyr.newtab` is set only by our OWN panels, so a link
                     // arriving from another app had it false and replaced
@@ -394,20 +416,18 @@ class MainActivity : AppCompatActivity() {
                     // while the window was covered would still overwrite the
                     // page, which is the same bug one branch later.
                     //
-                    // v1.9.27 (user's screen recording: link from a messenger → the
-                    // home screen lingered, Back led to home, only a second Back
-                    // returned to the messenger): a home screen that COVERS a page is
-                    // not empty — the link replaced that page in the same tab, became
+                    // (user's screen recording: link from a messenger → the home
+                    // screen lingered, Back led to home, only a second Back returned
+                    // to the messenger): a home screen that COVERS a page is not
+                    // empty — the link replaced that page in the same tab, became
                     // «the page opened from home», and Back went home instead of back
                     // to the app. Only a home with nothing under it is reused now.
                     val onHome = tabs.current?.let { it.isHome && it.pageUnderHome == null } ?: true
                     val openInNewTab = wantNewTab || !onHome
-                    // v1.9.23 (user: «открыл ссылку из x.com, жму назад — хожу по
-                    // всем сайтам, а не возвращаюсь в x.com»): a link from another
-                    // app — not one of our own panels — marks its tab
-                    // «Открыть в Zephyr» from the in-app browser window is the
+                    // A link from another app — not one of our own panels — marks its
+                    // tab "Open in Zephyr" from the in-app browser window is the
                     // same link from the same app, only moved — it keeps the way back
-                    val fromApp = (!wantNewTab && referrer?.host != packageName) ||
+                    val fromApp = !internal ||
                         intent.getBooleanExtra(com.zephyr.browser.ctab.CustomTabActivity.EXTRA_FROM_APP, false)
                     // a panel's fallback intent: the panel left its name with the URL
                     val source = PendingOpen.source.takeIf { PendingOpen.url == url }
@@ -420,28 +440,27 @@ class MainActivity : AppCompatActivity() {
                         pendingFromApp = fromApp
                     }
                 } catch (_: Throwable) {}
-                // v1.7.20: the intent DID arrive — drop the PendingOpen backup so
+                // The intent DID arrive — drop the PendingOpen backup so
                 // onResume() does not open it a second time (only when consumed;
                 // the deferred path needs the record intact).
                 if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) PendingOpen.clear()
             }
         }
-        // v1.7.22: the old no-payload else branch (consumePendingOpen() right in
+        // The old no-payload else branch (consumePendingOpen() right in
         // onNewIntent) is GONE — onNewIntent fires while we are still covered by
         // the panel (Stopped), i.e. the exact state that produced white tabs.
         // onResume() → consumePendingOpen() owns ALL deferred opens now.
     }
 
-    /** v1.7.21→22: the channel for panel taps (bookmarks / history).
+    /** →22: the channel for panel taps (bookmarks / history).
      *  PendingOpen.deliver() calls this on the live instance, same process.
-     *  v1.7.22 (user: «закладки не открываются / белая вкладка»): the open is
-     *  performed ONLY from a RESUMED state. When the panel taps us we are
-     *  virtually always STOPPED under the panels activity — creating the tab
-     *  and loadUrl() right here was the common denominator of ALL previous
-     *  attempts (1.7.20 intent, 1.7.21 in-process) and the likely white-tab
-     *  source. Returns true ONLY when applied; false keeps the pending record
-     *  and the panel falls back to the ACTION_VIEW intent — onResume() then
-     *  opens the URL while the window is really on screen. */
+     *  The open is performed ONLY from a RESUMED state. When the panel taps
+     *  us we are virtually always STOPPED under the panels activity —
+     *  creating the tab and loadUrl() right here was the common denominator
+     *  of ALL previous attempts (1.7.20 intent, 1.7.21 in-process) and the
+     *  likely white-tab source. Returns true ONLY when applied; false keeps
+     *  the pending record and the panel falls back to the ACTION_VIEW intent
+     *  — onResume() then opens the URL while the window is really on screen. */
     private fun openFromPanelDirect(url: String, newTab: Boolean): Boolean = try {
         if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
             performPanelOpen(url, newTab, PendingOpen.source)
@@ -454,7 +473,7 @@ class MainActivity : AppCompatActivity() {
         false
     }
 
-    /** v1.7.22: the ONE open routine for panel taps — always runs while the
+    /** The ONE open routine for panel taps — always runs while the
      *  activity is resumed and visible (from openFromPanelDirect when already
      *  resumed, and from consumePendingOpen on the deferred path). */
     private fun performPanelOpen(url: String, newTab: Boolean, source: String? = null) {
@@ -473,10 +492,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.20: self-healing fallback for bookmark/history taps — see PendingOpen.
-     *  v1.7.22: THE single deferred-open point — runs from onResume() only
-     *  (activity resumed + visible). onNewIntent no longer consumes here, so
-     *  the «open while stopped» white-tab path is unreachable by construction. */
+    /** Self-healing fallback for bookmark/history taps — see PendingOpen.
+     *  THE single deferred-open point — runs from onResume() only (activity
+     *  resumed + visible). onNewIntent no longer consumes here, so the «open
+     *  while stopped» white-tab path is unreachable by construction. */
     private fun consumePendingOpen() {
         val source = PendingOpen.source
         val (url, newTab) = PendingOpen.take() ?: return
@@ -488,10 +507,10 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    /** v1.9.23: the deferred link came from another app (see Tab.fromApp). */
+    /** The deferred link came from another app (see Tab.fromApp). */
     private var pendingFromApp = false
 
-    /** v1.7.7: zephyr-style://import?d=domain&c=urlsafe-base64-css — a style shared
+    /** Zephyr-style://import?d=domain&c=urlsafe-base64-css — a style shared
      *  from another Zephyr opens the site-style editor pre-filled. */
     private fun handleStyleImportIntent(url: String) {
         try {
@@ -510,8 +529,8 @@ class MainActivity : AppCompatActivity() {
      * Load into the tab the user is already on, creating one only when there
      * is none at all.
      *
-     * v1.9.3: this was called `loadInNewOrCurrent`, which promised a behaviour
-     * it never had — it opens no new tab. The name is why an external link was
+     * This was called `loadInNewOrCurrent`, which promised a behaviour it
+     * never had — it opens no new tab. The name is why an external link was
      * routed through here in the first place, and why it quietly replaced the
      * page the user was on. External links now decide for themselves; this is
      * for navigations that genuinely belong in the current tab, such as a
@@ -524,33 +543,32 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        // v1.7.80: from here on, a finished answer is announced in the status
-        // bar instead of only inside a window nobody is looking at
+        // From here on, a finished answer is announced in the status bar
+        // instead of only inside a window nobody is looking at
         onScreen = false
-        main.removeCallbacks(nightTick)   // v1.7.6: stop the night-schedule minute ticker
+        main.removeCallbacks(nightTick)   // Stop the night-schedule minute ticker
         tabs.current?.let { tabs.captureThumbnail(it) }
-        // v1.7.4 (user: "жму домой — звук ютуба играет дальше"): WebView.onPause()
-        // suspends JS/layout but does NOT reliably stop HTML5 media — a YouTube
-        // video kept playing audio in the background. Every tab's media elements
-        // are paused from JS as well, and a fullscreen video is collapsed.
-        // v1.9.22: except the media that is meant to go on — the video in the
-        // picture-in-picture window, or with «background playback» on, the tab
-        // that plays.
+        // WebView.onPause() suspends JS/layout but does NOT reliably stop HTML5
+        // media — a YouTube video kept playing audio in the background. Every
+        // tab's media elements are paused from JS as well, and a fullscreen video
+        // is collapsed. Except the media that is meant to go on — the video in
+        // the picture-in-picture window, or with «background playback» on, the
+        // tab that plays.
         val keep = mediaKeepAliveTab()
-        // v1.9.26: from now on that tab is told it is still on screen (BackgroundPlay)
+        // From now on that tab is told it is still on screen (BackgroundPlay)
         keepPlayingTabId = keep?.id ?: -1L
         for (t in tabs.tabs) (t.webView as? com.zephyr.browser.ui.SelWebView)?.keepVisible = t === keep
         pauseAllMedia(except = keep)
         if (!isInPipMode() && pipTab == null) chromeClient.hideCustomViewIfShown()
         tabs.current?.let { if (it !== keep) it.webView?.onPause() }
-        // v1.9.18 (user: «через минуты превью пропадают, заглушки с Z»): previews
-        // lived only in memory until the switcher opened — Xiaomi unloads the app
-        // in the background and they were gone. Changed ones go to disk now.
+        // Previews lived only in memory until the switcher opened — Xiaomi
+        // unloads the app in the background and they were gone. Changed ones go
+        // to disk now.
         for (t in tabs.tabs.toList()) if (t.thumbDirty && !t.incognito) tabs.persistThumbnail(t)
         tabs.saveSession()
-        // v1.9.18 (user: «чтобы быстро не выходил из сессии»): WebView writes
-        // cookies to disk only every ~30 s — a login made right before the app was
-        // swiped away could be lost. Persist them the moment we leave the screen.
+        // WebView writes cookies to disk only every ~30 s — a login made right
+        // before the app was swiped away could be lost. Persist them the moment we
+        // leave the screen.
         try { android.webkit.CookieManager.getInstance().flush() } catch (_: Exception) {}
         AdBlockManager.flushBlocked()
     }
@@ -558,31 +576,30 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         onScreen = true
-        keepPlayingTabId = -1L   // v1.9.26: pages see their real visibility again
+        keepPlayingTabId = -1L   // Pages see their real visibility again
         for (t in tabs.tabs) (t.webView as? com.zephyr.browser.ui.SelWebView)?.keepVisible = false
         takeStepUnderPanel()   // the panel did not open: the step is still owed
-        runAfterLeave()        // v1.9.27: the browser came back before it was hidden
-        // v1.9.22: the «toolbar in the site's color» switch may have changed in Settings
+        runAfterLeave()        // The browser came back before it was hidden
+        // The «toolbar in the site's color» switch may have changed in Settings
         refreshSiteColor(animate = false)
         // the answer is in front of the user now; the status bar copy is stale
         com.zephyr.browser.ai.AiReplyNotice.clear(this)
-        // v1.7.31 FIX (user: «включил тумблер, а панель как была сверху, так и
-        // осталась»): the Settings switch called applyBottomSearchBarPosition on
-        // `activity as? MainActivity` — but that `activity` IS SettingsActivity,
-        // so the cast quietly returned null and nothing ever moved. The browser
+        // The Settings switch called applyBottomSearchBarPosition on `activity
+        // as? MainActivity` — but that `activity` IS SettingsActivity, so the
+        // cast quietly returned null and nothing ever moved. The browser
         // re-applies the choice itself every time it comes back to the front.
         applyBottomSearchBarPosition()
-        // v1.7.41: the assistant's browser tools act through this activity
+        // The assistant's browser tools act through this activity
         com.zephyr.browser.ai.AiTools.host = this
-        // v1.7.20: bookmark/history tap whose ACTION_VIEW intent was lost by the
-        // shell — the panel left a fresh PendingOpen record; open it now.
-        // (The normal onNewIntent path already cleared the record — no double open.)
+        // Bookmark/history tap whose ACTION_VIEW intent was lost by the shell — the
+        // panel left a fresh PendingOpen record; open it now. (The normal
+        // onNewIntent path already cleared the record — no double open.)
         consumePendingOpen()
-        // v1.9.27: a tab the «Недавно закрытые» panel asked back
+        // A tab the "Recently closed" panel asked back
         RecentlyClosed.pendingReopen?.let { RecentlyClosed.pendingReopen = null; reopenClosedTab(it) }
-        // v1.7.12: Files launch probe — Settings/Menu write files_launch_probe.txt
-        // right before starting FilesActivity; the activity deletes it in its first
-        // line. If the file is still here (and fresh), the launch DIED before any
+        // Files launch probe — Settings/Menu write files_launch_probe.txt right
+        // before starting FilesActivity; the activity deletes it in its first line.
+        // If the file is still here (and fresh), the launch DIED before any
         // FilesActivity code ran (class load / super.onCreate) — surface the saved
         // crash report so the user can send the exact trace in one tap.
         try {
@@ -611,38 +628,38 @@ class MainActivity : AppCompatActivity() {
             recreate()
             return
         }
-        // v1.7.10 FIX 1d: on the home screen every WebView stays suspended —
-        // resuming the one hidden behind the opaque home view would let the
-        // auto-resuming players sound again (home = everything paused).
+        // On the home screen every WebView stays suspended — resuming the
+        // one hidden behind the opaque home view would let the auto-resuming
+        // players sound again (home = everything paused).
         if (homeView.visibility != View.VISIBLE) tabs.current?.webView?.onResume()
-        // v1.9.22: onStop paused every WebView; the floating player is on screen too
+        // OnStop paused every WebView; the floating player is on screen too
         floatingTab?.webView?.let { try { it.onResume() } catch (_: Exception) {} }
-        // v1.4.1: toolbar buttons / background / home settings may have changed in Settings —
-        // apply them without a restart (user report: unchecked buttons stayed visible)
-        recreateUi()
-        // v1.7.6: night-mode schedule — checked right now, then every minute while
-        // the browser is on screen (app theme + page appearance flip automatically).
+        // Toolbar buttons / background / home settings may have changed in Settings —
+        // apply them without a restart (recreateUi reloads the home too). Right after
+        // onCreate they are already applied: re-applying them only delayed the first frame.
+        if (uiFreshFromCreate) uiFreshFromCreate = false else recreateUi()
+        // Night-mode schedule — checked right now, then every minute while the
+        // browser is on screen (app theme + page appearance flip automatically).
         applyNightSchedule()
         main.postDelayed(nightTick, 60_000)
-        if (homeView.visibility == View.VISIBLE) homeView.reload()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         main.removeCallbacks(sleepTick)
         main.removeCallbacks(sessionSaveTask)
-        // v1.7.21: this instance is going away — panels must fall back to the
-        // classic ACTION_VIEW intent until a new MainActivity registers.
+        // This instance is going away — panels must fall back to the classic
+        // ACTION_VIEW intent until a new MainActivity registers.
         if (PendingOpen.sink === panelSink) PendingOpen.sink = null
-        // v1.7.10 FIX 1b/3c: drop pending delayed runnables (the media second
-        // pass and the fullscreen bar re-asserts) — the activity is going away.
+        // /3c: drop pending delayed runnables (the media second pass and the
+        // fullscreen bar re-asserts) — the activity is going away.
         suspendMediaSecondPass?.let { main.removeCallbacks(it) }
         fullscreenReassert1?.let { main.removeCallbacks(it) }
         fullscreenReassert2?.let { main.removeCallbacks(it) }
-        // v1.7.15: selection read-aloud engine — stop and release
+        // Selection read-aloud engine — stop and release
         try { tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
         tts = null
-        // v1.7.17: drop the floating-player overlay (the window belongs to THIS
+        // Drop the floating-player overlay (the window belongs to THIS
         // activity's content view; the WebViews die with the process anyway —
         // do NOT destroy them here, closeTab/TabManager own that).
         detachFloatingUi()
@@ -652,8 +669,8 @@ class MainActivity : AppCompatActivity() {
     override fun onBackPressed() {
         when {
             fullscreenContainer.visibility == View.VISIBLE -> chromeClient.hideCustomViewIfShown()
-            // v1.7.8: the inline url bar closes first (like Chrome's suggestion drop);
-            // v1.7.9: it also leaves edit mode (omnibox focus + keyboard go away)
+            // The inline url bar closes first (like Chrome's suggestion drop); it also
+            // leaves edit mode (omnibox focus + keyboard go away)
             urlOverlayPanel?.visibility == View.VISIBLE -> {
                 hideUrlBarOverlay()
                 if (omniboxInput.hasFocus()) omniboxInput.clearFocus()
@@ -662,13 +679,11 @@ class MainActivity : AppCompatActivity() {
             errorOverlay.visibility == View.VISIBLE -> { errorOverlay.visibility = View.GONE }
             tabSwitcher.visibility == View.VISIBLE -> closeTabSwitcher()
             findBar.visibility == View.VISIBLE -> hideFindBar()
-            // v1.9.23 (user: «жму назад — главная, ещё назад — предыдущая
-            // вкладка, потом ещё предыдущая, и так бесконечно»): nothing is
-            // left to go back to in this tab. It used to be CLOSED and the next
-            // tab shown — so Back walked through every open tab, closing each.
-            // As in Chrome and Kiwi, Back here leaves the browser and the tabs
-            // stay; a tab that came from another app closes on its own path
-            // (see historyBack) and returns to that app.
+            // Nothing is left to go back to in this tab. It used to be CLOSED
+            // and the next tab shown — so Back walked through every open tab,
+            // closing each. As in Chrome and Kiwi, Back here leaves the browser
+            // and the tabs stay; a tab that came from another app closes on its
+            // own path (see historyBack) and returns to that app.
             else -> if (!historyBack()) moveTaskToBack(true)
         }
     }
@@ -706,14 +721,13 @@ class MainActivity : AppCompatActivity() {
         imgFavicon.isLongClickable = false
         btnSiteSecurity.isLongClickable = false
 
-        // v1.7.5: edge-swipe navigation — floating arrow indicator over the content
+        // Edge-swipe navigation — floating arrow indicator over the content
         setupEdgeGestureIndicator()
         try { requestEdgeGestureExclusion() } catch (_: Exception) {}
-        // v1.7.10 FIX 2d (user: «жесты назад/вперёд то работают то нет»): the
-        // exclusion rects were only re-claimed on window focus — a rotation or
-        // resize silently dropped them until the next focus change, so the
-        // system back gesture ate the strips again. Re-claim on every root
-        // layout pass (API 29+ only, guarded).
+        // The exclusion rects were only re-claimed on window focus — a
+        // rotation or resize silently dropped them until the next focus
+        // change, so the system back gesture ate the strips again. Re-claim on
+        // every root layout pass (API 29+ only, guarded).
         rootView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             if (android.os.Build.VERSION.SDK_INT >= 29) {
                 try { requestEdgeGestureExclusion() } catch (_: Exception) {}
@@ -740,11 +754,11 @@ class MainActivity : AppCompatActivity() {
         }
         suggestionsPanel.addView(suggestionsList)
         suggestionsPanel.visibility = View.GONE
-        // FIX for v1.3.0 startup ClassCastException: the panel was previously added into the
-        // vertical LinearLayout child of rootView, which rewrites LayoutParams to
+        // FIX for startup ClassCastException: the panel was previously added into the vertical
+        // LinearLayout child of rootView, which rewrites LayoutParams to
         // LinearLayout.LayoutParams — the subsequent cast to FrameLayout.LayoutParams crashed.
-        // Attach it to the contentStage FrameLayout instead: type matches AND the panel
-        // now correctly overlays page content right below the top bar.
+        // Attach it to the contentStage FrameLayout instead: type matches AND the panel now
+        // correctly overlays page content right below the top bar.
         findViewById<FrameLayout>(R.id.contentStage).addView(suggestionsPanel, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT
         ).apply {
@@ -758,7 +772,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun applyBottomSearchBarPosition() {
-        applyNavBarColor()   // v1.9.17: bottom omnibox → nav bar matches the toolbar
+        applyNavBarColor()   // Bottom omnibox → nav bar matches the toolbar
         try {
             val parent = topBar.parent as? LinearLayout ?: return
             val contentStage = findViewById<View>(R.id.contentStage) ?: return
@@ -774,9 +788,9 @@ class MainActivity : AppCompatActivity() {
                     parent.addView(topBar, 0)
                 }
             }
-            // v1.7.31: the suggestion list lives inside the content stage — it has
-            // to hang off the SAME edge as the bar, otherwise the omnibox sits at
-            // the bottom while its suggestions drop from the top of the page.
+            // The suggestion list lives inside the content stage — it has to hang
+            // off the SAME edge as the bar, otherwise the omnibox sits at the
+            // bottom while its suggestions drop from the top of the page.
             (suggestionsPanel.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
                 val g = if (wantBottom) Gravity.BOTTOM else Gravity.TOP
                 if (lp.gravity != g) {
@@ -786,7 +800,7 @@ class MainActivity : AppCompatActivity() {
                     suggestionsPanel.layoutParams = lp
                 }
             }
-            // v1.9.23: the load line overlays the page on the bar's edge
+            // The load line overlays the page on the bar's edge
             findViewById<View>(R.id.pageProgress)?.let { bar ->
                 (bar.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
                     val g = if (wantBottom) Gravity.BOTTOM else Gravity.TOP
@@ -797,28 +811,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun omniboxRequestFocus() {
-        // v1.7.7: the input is non-focusable while browsing (tap → URL sheet);
-        // editing requires flipping this on first
+        // The input is non-focusable while browsing (tap → URL sheet); editing
+        // requires flipping this on first
         omniboxInput.isFocusable = true
         omniboxInput.isFocusableInTouchMode = true
         omniboxInput.requestFocus()
-        // v1.7.9: a programmatic focus does not reliably raise the IME while the
-        // touch cycle is still settling — ask again from a post{} (SHOW_IMPLICIT)
+        // A programmatic focus does not reliably raise the IME while the touch
+        // cycle is still settling — ask again from a post{} (SHOW_IMPLICIT)
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         omniboxInput.post { imm.showSoftInput(omniboxInput, InputMethodManager.SHOW_IMPLICIT) }
     }
 
-    /** v1.7.7: public entry for the URL bottom sheet (edit button / URL row tap). */
+    /** Public entry for the URL bottom sheet (edit button / URL row tap). */
     fun omniboxRequestFocusPublic() = omniboxRequestFocus()
 
     /**
-     * v1.7.9 (user: «верни как было — ссылка выделяется и клавиатура доступна,
-     * где я смогу сразу удалить ссылку и писать что хочу в поле ссылки! а то ты
-     * только дал возможность выбирать снизу три кнопки»): a tap on the omnibox
-     * does BOTH at once — enters the classic edit mode (raw URL, select-all,
-     * keyboard) AND keeps the inline action row (share / copy / pencil)
-     * visible below the omnibox while editing. The row hides together with the
-     * suggestions when the input loses focus.
+     * A tap on the omnibox does BOTH at once — enters the classic edit mode
+     * (raw URL, select-all, keyboard) AND keeps the inline action row (share /
+     * copy / pencil) visible below the omnibox while editing. The row hides
+     * together with the suggestions when the input loses focus.
      */
     private fun enterOmniboxEdit() {
         omniboxRequestFocus()
@@ -826,17 +837,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.8: Chrome-style INLINE url bar — a compact row DIRECTLY BELOW the
-     * omnibox, in the same place where search suggestions appear (user: «не
-     * меню sheets — сверху строкой ниже ссылки, там же где подсказки появляются,
-     * в том окне, кнопки слева от самой ссылки»). v1.7.16 (user: «эти опции
-     * переставь вправо, а не влево»): the row now carries the URL text on
-     * the LEFT (weight=1) and the actions [share] [copy] [pencil]
-     * right-aligned; the ⋮ button is GONE (user: «эти три точки не нужны,
-     * они дублируют уже три опции» — its popup only repeated copy/share).
-     * v1.7.9: the row no longer REPLACES edit mode — it coexists with it (see
-     * enterOmniboxEdit): the omnibox is selected+editable at the same time and
-     * the suggestions dropdown is pushed BELOW the action row so both are usable.
+     * Chrome-style INLINE url bar — a compact row DIRECTLY BELOW the omnibox, in
+     * the same place where search suggestions appear. The row now carries the URL
+     * text on the LEFT (weight=1) and the actions [share] [copy] [pencil]
+     * right-aligned; the ⋮ button is GONE. The row no longer REPLACES edit mode —
+     * it coexists with it (see enterOmniboxEdit): the omnibox is
+     * selected+editable at the same time and the suggestions dropdown is pushed
+     * BELOW the action row so both are usable.
      */
     fun showUrlBarOverlay() {
         val tab = tabs.current ?: return
@@ -847,13 +854,13 @@ class MainActivity : AppCompatActivity() {
         val panel = urlOverlayPanel ?: return
         val scrim = urlOverlayScrim ?: return
         val row = panel.getChildAt(0) as? LinearLayout ?: return
-        // (re)bind the URL text — v1.7.16: index 0, the URL now leads the row
-        // and the three action buttons sit after it (right-aligned)
+        // (re)bind the URL text — index 0, the URL now leads the row and the
+        // three action buttons sit after it (right-aligned)
         (row.getChildAt(0) as? TextView)?.text = url
         panel.visibility = View.VISIBLE
         scrim.visibility = View.VISIBLE
         panel.bringToFront(); scrim.bringToFront(); panel.bringToFront()
-        // v1.7.9: the action row lives in the suggestions area — push the
+        // The action row lives in the suggestions area — push the
         // suggestions dropdown below it so nothing overlaps while editing
         try {
             val lp = suggestionsPanel.layoutParams as? FrameLayout.LayoutParams
@@ -886,8 +893,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildUrlOverlay() {
         val stage = findViewById<FrameLayout>(R.id.contentStage)
-        // transparent scrim: first tap anywhere on the page closes the overlay
-        // (v1.7.9: also leaves edit mode — the omnibox loses focus + keyboard)
+        // Transparent scrim: first tap anywhere on the page closes the overlay
+        // ( also leaves edit mode — the omnibox loses focus + keyboard)
         val scrim = View(this).apply {
             visibility = View.GONE
             isClickable = true
@@ -916,9 +923,9 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        // v1.7.9: dismiss=false keeps the row on screen (used by actions that do
-        // NOT leave edit mode — copy / pencil). Dismissing actions also drop
-        // the omnibox focus so the row does not linger without editing.
+        // Dismiss=false keeps the row on screen (used by actions that do NOT
+        // leave edit mode — copy / pencil). Dismissing actions also drop the
+        // omnibox focus so the row does not linger without editing.
         fun circleBtn(iconRes: Int, desc: String, dismiss: Boolean = true, onClick: (View) -> Unit): ImageButton =
             ImageButton(this).apply {
                 setImageResource(iconRes)
@@ -936,11 +943,9 @@ class MainActivity : AppCompatActivity() {
                     onClick(it)
                 }
             }
-        // v1.7.16 (user: «эти опции переставь вправо, а не влево»): the URL
-        // text leads the row (weight=1) and the three actions — share, copy,
-        // pencil — sit right-aligned after it; same circleBtn style and the
-        // same dismiss semantics as v1.7.15. The ⋮ button was REMOVED
-        // (user: «эти три точки не нужны, они дублируют уже три опции»).
+        // The URL text leads the row (weight=1) and the three actions —
+        // share, copy, pencil — sit right-aligned after it; same circleBtn
+        // style and the same dismiss semantics as. The ⋮ button was REMOVED.
         val urlText = TextView(this).apply {
             textSize = 15f
             maxLines = 2
@@ -952,21 +957,21 @@ class MainActivity : AppCompatActivity() {
                 marginEnd = dp(8)
             }
             isClickable = true
-            // v1.7.9: the omnibox above already holds focus while this row is
-            // visible — a tap on the URL text must not re-request focus or
-            // close anything (the user edits directly in the omnibox field)
+            // The omnibox above already holds focus while this row is visible
+            // — a tap on the URL text must not re-request focus or close
+            // anything (the user edits directly in the omnibox field)
             setOnClickListener { }
         }
         row.addView(urlText)
         row.addView(circleBtn(R.drawable.ic_share, getString(R.string.nav_share)) {
             tabs.current?.let { shareLink(it.webView?.url ?: it.pageUrlSnapshot, it.title) }
         })
-        // v1.7.9: copy does not interrupt editing — the row + keyboard stay
+        // Copy does not interrupt editing — the row + keyboard stay
         row.addView(circleBtn(R.drawable.ic_copy, getString(R.string.menu_copy_link), dismiss = false) {
             copyCurrentLink()
         })
-        // v1.7.9: redundant now (a tap on the omnibox already edits) but kept
-        // working as a harmless fallback for muscle memory
+        // Redundant now (a tap on the omnibox already edits) but kept working
+        // as a harmless fallback for muscle memory
         row.addView(circleBtn(R.drawable.ic_edit, getString(R.string.url_edit), dismiss = false) {
             enterOmniboxEdit()
         })
@@ -985,8 +990,8 @@ class MainActivity : AppCompatActivity() {
         val panel = urlOverlayPanel ?: return
         panel.visibility = View.GONE
         urlOverlayScrim?.visibility = View.GONE
-        // v1.7.9: restore the suggestions dropdown position (it was pushed
-        // below the action row while the row was on screen)
+        // Restore the suggestions dropdown position (it was pushed below
+        // the action row while the row was on screen)
         try {
             val lp = suggestionsPanel.layoutParams as? FrameLayout.LayoutParams
             if (lp != null && lp.topMargin != dp(6)) {
@@ -998,46 +1003,47 @@ class MainActivity : AppCompatActivity() {
 
     /** Omnibox: text + cursor ALWAYS visible; tap anywhere in the pill focuses input; click selects-all (Chrome). */
     private fun setupOmnibox() {
-        // v1.7.1 FIX 1: tap → FULL selection in one action (user report: tapping the URL
-        // did not visibly select it). Plain selectAll() inside the click/focus callbacks was
-        // undone by the framework: when an EditText gains focus BY TOUCH, Android's touch
-        // handling repositions the cursor AFTER those callbacks run, silently clearing the
-        // selection. setSelectAllOnFocus(true) covers the focus-gain path, and post{}
-        // re-asserts the selection after the touch sequence settles (Chrome-style).
+        // Tap → FULL selection in one action (user report: tapping the URL did not visibly
+        // select it). Plain selectAll() inside the click/focus callbacks was undone by the
+        // framework: when an EditText gains focus BY TOUCH, Android's touch handling
+        // repositions the cursor AFTER those callbacks run, silently clearing the selection.
+        // setSelectAllOnFocus(true) covers the focus-gain path, and post{} re-asserts the
+        // selection after the touch sequence settles (Chrome-style).
         omniboxInput.setSelectAllOnFocus(true)
-        // v1.7.7→v1.7.9: the omnibox input is NOT focusable by touch, so a tap
-        // is a CLICK — and that click now enters the classic edit mode (raw URL
-        // + select-all + keyboard, like before v1.7.7) WHILE ALSO dropping the
-        // inline action row below the omnibox (share / copy / ⋮ — see
-        // enterOmniboxEdit). The row hides again when the input loses focus.
+        // →: the omnibox input is NOT focusable by touch, so a tap is a CLICK —
+        // and that click now enters the classic edit mode (raw URL + select-all
+        // + keyboard, like) WHILE ALSO dropping the inline action row below the
+        // omnibox (share / copy / ⋮ — see enterOmniboxEdit). The row hides
+        // again when the input loses focus.
         omniboxInput.isFocusable = false
         omniboxInput.isFocusableInTouchMode = false
         omniboxInput.isClickable = true
-        // v1.7.9: tap → edit mode + action row AT ONCE (user: «верни как было —
-        // ссылка выделяется и клавиатура доступна… но кнопки снизу оставь»)
+        // Tap → edit mode + action row AT ONCE
         omniboxInput.setOnClickListener { enterOmniboxEdit() }
         omniboxPill.setOnClickListener { enterOmniboxEdit() }
         omniboxInput.setOnFocusChangeListener { _, hasFocus ->
             paintOmnibox(editing = hasFocus)
             if (hasFocus) {
-                // v1.4.2 FIX 1 (Chrome behavior): edit mode shows the RAW url (with %XX),
-                // display mode shows the decoded pretty form
+                // (Chrome behavior): edit mode shows the RAW url (with %XX), display mode
+                // shows the decoded pretty form
                 val t = tabs.current
                 if (t != null && !t.isHome && t.pageUrlSnapshot.isNotEmpty()) {
                     omniboxInput.setText(t.pageUrlSnapshot)
                 }
-                // v1.7.1 FIX 1: posted — setText() above resets the selection AND the
-                // touch-driven cursor placement lands after this callback; re-assert async.
+                // Posted — setText() above resets the selection AND the touch-driven cursor
+                // placement lands after this callback; re-assert async.
                 omniboxInput.post { if (omniboxInput.text.isNotEmpty()) omniboxInput.selectAll() }
                 omniboxFocusText = omniboxInput.text.toString()
                 omniboxLastTyped = omniboxFocusText
+                // most address-bar sessions end in a search: have its connection ready
+                SpeedEngine.preconnect(Prefs.currentEngine().urlTemplate, isPrivateNow())
                 showSuggestions()
             } else {
                 hideSuggestions()
-                // v1.7.9: leaving edit mode also drops the inline action row
+                // Leaving edit mode also drops the inline action row
                 hideUrlBarOverlay()
                 updateOmniboxForTab(tabs.current)
-                // v1.7.7: edit mode over → taps open the URL sheet again
+                // Edit mode over → taps open the URL sheet again
                 omniboxInput.isFocusable = false
                 omniboxInput.isFocusableInTouchMode = false
             }
@@ -1049,16 +1055,16 @@ class MainActivity : AppCompatActivity() {
             } else false
         }
         omniboxInput.doAfterTextChanged {
-            // v1.9.27: the field's own completion edits are not typing
+            // The field's own completion edits are not typing
             if (!omniboxInput.hasFocus() || omniboxInput.applying) return@doAfterTextChanged
             val typed = omniboxInput.typedText
             val deleting = typed.length < omniboxLastTyped.length
             omniboxLastTyped = typed
             querySuggestions(typed, allowInline = !deleting)
         }
-        // v1.7.6: SWIPE DOWN ON THE OMNIBOX → refresh (Chrome-style shortcut, toggle
-        // in Settings → Жесты). Works on the pill AND the input while browsing
-        // (input not focused); returning false keeps every normal touch behavior.
+        // SWIPE DOWN ON THE OMNIBOX → refresh (Chrome-style shortcut, toggle in
+        // Settings → Gestures). Works on the pill AND the input while browsing (input
+        // not focused); returning false keeps every normal touch behavior.
         val omniboxSwipe = View.OnTouchListener { _, ev ->
             if (!Prefs.omniboxSwipeRefresh) return@OnTouchListener false
             when (ev.actionMasked) {
@@ -1099,10 +1105,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.9.23: lays the top bar out from [com.zephyr.browser.ui.BarLayout] —
-     * the field, home, tabs, menu and the chosen actions, in the user's order.
-     * The fixed views keep their identity (listeners, tints, theming); only
-     * their place in the bar changes.
+     * Lays the top bar out from [com.zephyr.browser.ui.BarLayout] — the field,
+     * home, tabs, menu and the chosen actions, in the user's order. The fixed
+     * views keep their identity (listeners, tints, theming); only their place
+     * in the bar changes.
      */
     private fun applyBarLayout() {
         val fixed = mapOf(
@@ -1152,15 +1158,14 @@ class MainActivity : AppCompatActivity() {
         "ai" -> Triple(R.drawable.ic_ai, R.string.ai_chat) { openAiChat(Prefs.engineId) }
         "image" -> Triple(R.drawable.ic_camera, R.string.image_search) { openImageSearch(Prefs.engineId) }
         "addbookmark" -> Triple(R.drawable.ic_star_add, R.string.add_bookmark) { addBookmark() }
-        // v1.6.0: the "print" slot was a DEAD action (empty lambda) — now opens the
+        // The "print" slot was a DEAD action (empty lambda) — now opens the
         // page-source viewer; new slots: screenshot / pdf.
         "print" -> Triple(R.drawable.ic_script, R.string.page_source) { showPageSource() }
         "source" -> Triple(R.drawable.ic_script, R.string.page_source) { showPageSource() }
         "screenshot" -> Triple(R.drawable.ic_camera, R.string.menu_screenshot) { captureScreenshot() }
         "pdf" -> Triple(R.drawable.ic_download, R.string.menu_save_pdf) { saveAsPdf() }
-        // v1.7.31 (user: «добавь Файлы — из панели нажму кнопку и сразу смогу
-        // просматривать файлы на телефоне»): the toolbar slots were missing
-        // several capabilities the menu already had.
+        // The toolbar slots were missing several capabilities the menu
+        // already had.
         "burn" -> Triple(R.drawable.ic_fire, R.string.burn_title) { burnEverything() }
         "files" -> Triple(R.drawable.ic_folder, R.string.files_title) {
             startActivity(Intent(this, com.zephyr.browser.files.FilesActivity::class.java))
@@ -1188,7 +1193,7 @@ class MainActivity : AppCompatActivity() {
         tabs.listChanged = { onTabListChanged() }
     }
 
-    /** v1.9.22: a background tab opened/closed. The current page stays
+    /** A background tab opened/closed. The current page stays
      *  attached: only the counters and lists follow. */
     private fun onTabListChanged() {
         if (floatingTab != null && tabs.tabs.none { it === floatingTab }) detachFloatingUi()
@@ -1202,13 +1207,12 @@ class MainActivity : AppCompatActivity() {
     fun isCurrentView(view: WebView): Boolean = tabs.current?.webView === view
 
     /**
-     * v1.9.27 (user: «на утубе жму домой, домашняя открывается, но адрес утуба всё
-     * ещё висел в адресной»): the page the home screen covers keeps running, and
-     * YouTube's autoplay / SPA routes change its address by themselves. Such a page
-     * must not take the tab back from the home screen: while home covers it, it is
-     * only the page under home ([TabManager.Tab.pageUnderHome] reads the WebView).
-     * Leaving home is always an explicit step (returnToPageUnderHome, navigate —
-     * the page home waits for is [homeHeldFor] and drives the tab as usual).
+     * The page the home screen covers keeps running, and YouTube's autoplay / SPA
+     * routes change its address by themselves. Such a page must not take the tab
+     * back from the home screen: while home covers it, it is only the page under
+     * home ([TabManager.Tab.pageUnderHome] reads the WebView). Leaving home is
+     * always an explicit step (returnToPageUnderHome, navigate — the page home
+     * waits for is [homeHeldFor] and drives the tab as usual).
      */
     private fun homeCovers(tab: TabManager.Tab): Boolean =
         tab.isHome && homeHeldFor !== tab && homeView.visibility == View.VISIBLE
@@ -1222,11 +1226,11 @@ class MainActivity : AppCompatActivity() {
     private fun onTabSwitched(tab: TabManager.Tab?) {
         // every tab has its own translation state (and the home screen none)
         if (::translateBar.isInitialized) updateTranslateBar()
-        // v1.7.17 floating player, guard 1: the floating tab was CLOSED somewhere
+        // Floating player, guard 1: the floating tab was CLOSED somewhere
         // (switcher, close-all, group delete) — closeTab already destroyed its
         // WebView, so only the overlay window remains to clean up.
         if (floatingTab != null && tabs.tabs.none { it === floatingTab }) detachFloatingUi()
-        // v1.7.17 floating player, guard 2: the floating tab is being SELECTED
+        // Floating player, guard 2: the floating tab is being SELECTED
         // (switcher tap, expand button, session restore). Tear the overlay down
         // FIRST — the normal flow below then re-attaches the SAME live WebView
         // (attachPageView wraps it in a fresh SmartPull: its parent is the
@@ -1245,11 +1249,11 @@ class MainActivity : AppCompatActivity() {
             hideHome()
             val wv = tabs.ensureWebView(tab)
             wireWebView(wv, tab)
-            // v1.7.6: the WebView is wrapped in a SwipeRefreshLayout (pull-to-refresh)
+            // The WebView is wrapped in a SwipeRefreshLayout (pull-to-refresh)
             attachPageView(wv)
             // apply per-site settings when host known
             tabs.applySettingsFor(wv, tab)
-            // v1.5.0 FIX 7: quick cross-fade of the newly attached page
+            // Quick cross-fade of the newly attached page
             Anim.fadeIn(wv, 120)
         }
         applyIncognitoUi(tab.incognito)
@@ -1265,7 +1269,9 @@ class MainActivity : AppCompatActivity() {
             wv.webViewClient = browserClient
             wv.webChromeClient = chromeClient
             wv.addJavascriptInterface(ZephyrBridge(tab), "Zephyr")
-            // v1.9.27: what userscripts ask of the browser (storage, requests, menu…)
+            FormChannel.attach(wv) { onFormEvent(tab, it) }
+            PageChannel.attach(wv) { _, e -> onPageEvent(tab, e) }
+            // What userscripts ask of the browser (storage, requests, menu…)
             if (!tab.incognito) {
                 val gm = com.zephyr.browser.userscripts.GmBridge(this, tab, wv)
                 tab.gmBridge = gm
@@ -1274,13 +1280,11 @@ class MainActivity : AppCompatActivity() {
             wv.setDownloadListener { url, userAgent, contentDisposition, mime, size ->
                 onDownloadRequested(url, userAgent, contentDisposition, mime, size)
             }
-            // v1.7.5 (user: «при переводе страница на секунду становится белой»):
-            // the WebView paints ITS OWN background before any page content — a
+            // The WebView paints ITS OWN background before any page content — a
             // white base flashed through on every dark-page navigation and during
             // translation. The base now follows the effective page appearance.
             wv.setBackgroundColor(PageTheme.baseColor(tabs.effectiveAppearance(tab), tab.incognito))
-            // v1.7.14 (user: «долгий тап по слову в Гугле не выделяет текст»):
-            // on editable fields hitTestResult returns EDIT_TYPE (not UNKNOWN),
+            // On editable fields hitTestResult returns EDIT_TYPE (not UNKNOWN),
             // so the old "type != UNKNOWN → consume" branch returned true while
             // showContextMenu() bailed on its null extra — the native selection
             // flow never ran. Consume ONLY when we truly have a link/image.
@@ -1304,7 +1308,7 @@ class MainActivity : AppCompatActivity() {
 
     fun navigate(url: String) {
         hideUrlBarOverlay()
-        // v1.9.27: a typed / pasted userscript link opens the install window
+        // A typed / pasted userscript link opens the install window
         if (tabs.current?.incognito != true && com.zephyr.browser.userscripts.ScriptInstaller.isUserScriptUrl(url)) {
             offerUserscriptInstall(url); return
         }
@@ -1316,54 +1320,48 @@ class MainActivity : AppCompatActivity() {
             updateOmniboxForTab(tab)
             return
         }
-        // v1.9.24 (user: «с главной открыл закладку, жму назад — открывается
-        // википедия, которую смотрел до этого, а должна главная»): the page the
-        // home screen covered stays in the WebView's history, so Back skipped the
-        // home screen. It is now remembered as the step before the opened page.
+        // The page the home screen covered stays in the WebView's history, so
+        // Back skipped the home screen. It is now remembered as the step before
+        // the opened page.
         val covered = tab.webView?.takeIf { homeView.visibility == View.VISIBLE && it.url?.startsWith("http") == true }
         if (covered != null) {
             tab.homeSlot = covered.copyBackForwardList().currentIndex + 1
             tab.homeSlotUrl = url
             tab.homeSlotBack = tab.homeLink == TabManager.HOME_AFTER   // home BEFORE a first page: nothing behind it
         }
-        tab.homeLink = TabManager.HOME_NONE   // v1.9.22: a new page replaces the home entry
-        // v1.9.27 (user: «открыл гугл, нажал домой, на домашней жму Яндекс —
-        // открывается гугл, сверху загрузка, потом яндекс»): the home screen
-        // covers the tab's previous page, and hiding it at once uncovered that
-        // page for the whole load. As in Chrome, the home screen now stays until
-        // the new page has something to draw (onPageCommitVisible).
+        tab.homeLink = TabManager.HOME_NONE   // A new page replaces the home entry
+        // The home screen covers the tab's previous page, and hiding it at once
+        // uncovered that page for the whole load. As in Chrome, the home screen
+        // now stays until the new page has something to draw
+        // (onPageCommitVisible).
         if (covered != null) holdHomeFor(tab) else hideHome()
         val wv = tabs.ensureWebView(tab)
         wireWebView(wv, tab)
-        // v1.7.6: offline archives load via file:// — file access is granted ONLY
-        // for paths inside our own offline dir, never for arbitrary file URLs.
+        // Offline archives load via file:// — file access is granted ONLY for
+        // paths inside our own offline dir, never for arbitrary file URLs.
         //
-        // v1.7.70: the assistant's own workspace joins that short list, so an
-        // HTML mini-app it wrote can actually open. Still a whitelist of two
+        // The assistant's own workspace joins that short list, so an HTML
+        // mini-app it wrote can actually open. Still a whitelist of two
         // directories, not a switch: a page from the open web must never be
         // able to read the phone's files, which is why this is not simply
-        // enabled in TabManager.
-        if (url.startsWith("file://")) {
-            val offline = File(filesDir, "offline").absolutePath
-            val apps = File(com.zephyr.browser.ai.AiWorkspace.root(), "Apps").absolutePath
-            if (url.contains(offline) || url.contains(apps)) {
-                wv.settings.allowFileAccess = true
-            }
-        }
+        // enabled in TabManager. Set on every navigation, so a tab that once
+        // showed a saved page does not keep file access for whatever it loads
+        // next.
+        wv.settings.allowFileAccess = UrlPolicy.fileAccessAllowed(this, url)
         attachPageView(wv)
-        // v1.7.39: the offline case is reported by the error overlay itself
-        // (see onMainFrameError) — no second banner competing with it.
+        // The offline case is reported by the error overlay itself (see
+        // onMainFrameError) — no second banner competing with it.
         showOfflineNotice(false)
         wv.loadUrl(url)
         tab.pageUrlSnapshot = url
         updateOmniboxForTab(tab)
     }
 
-    // ---------------- v1.9.22: one history for Back / Forward / gestures ----------------
-    // The home screen is not a WebView page. It is kept as one virtual entry next
-    // to the page the tab's WebView still holds (Tab.homeLink), so the Back
-    // button, the edge swipes and the Forward button all walk the same history —
-    // and returning to the page is a re-attach of the live WebView, never a reload.
+    // One history for Back / Forward / gestures ---------------- The home screen is not a
+    // WebView page. It is kept as one virtual entry next to the page the tab's WebView
+    // still holds (Tab.homeLink), so the Back button, the edge swipes and the Forward
+    // button all walk the same history — and returning to the page is a re-attach of the
+    // live WebView, never a reload.
 
     /** Shows again the live page the home screen covers. */
     private fun returnToPageUnderHome(tab: TabManager.Tab): Boolean {
@@ -1373,39 +1371,36 @@ class MainActivity : AppCompatActivity() {
         tab.homeLink = TabManager.HOME_NONE
         tab.savedUnder = null
         tab.pageUrlSnapshot = url
-        // another tab (the «Продолжить» card): selecting it shows the page now
+        // Another tab: selecting it shows the page now
         if (tabs.current !== tab) tabs.select(tab) else onTabSwitched(tab)
         if (!live) navigate(url)
         return true
     }
 
     /** @return false when the current tab has no step back (home is its first). */
-    /** v1.9.23: the smart menu's navigation row — the very paths the toolbar uses. */
+    /** The smart menu's navigation row — the very paths the toolbar uses. */
     fun navBack() { historyBack() }
     fun navForward() { historyForward() }
     fun navReload() { reload() }
 
     private fun historyBack(): Boolean {
         val tab = tabs.current ?: return false
-        // v1.9.27: the home screen still waits for the page tapped on it — Back
-        // cancels that load and stays home. (The WebView still stands on the page
-        // home covers, so a plain WebView step went one page further back than that.)
+        // The home screen still waits for the page tapped on it — Back cancels that
+        // load and stays home. (The WebView still stands on the page home covers, so
+        // a plain WebView step went one page further back than that.)
         if (homeHeldFor === tab) { cancelHomeHold(tab); return true }
-        // v1.9.23 (user: «из истории открываю ссылку, жму назад — попадаю на
-        // главную, а не в историю»): as in Chrome, the panel is the step before
-        // the page opened from it. The usual step is taken underneath, and the
-        // panel slides up over it.
+        // As in Chrome, the panel is the step before the page opened from it.
+        // The usual step is taken underneath, and the panel slides up over it.
         val panel = panelBehind(tab) ?: return historyStep(tab)
-        // v1.9.24 (user: «жму назад — до того как попаду в историю, мелькает
-        // главный экран»): the step was taken first, so the home screen (the step
-        // before a tab's first page) showed while the panel was still opening.
-        // The panel opens now; the step is taken once this screen is hidden.
+        // The step was taken first, so the home screen (the step before a tab's
+        // first page) showed while the panel was still opening. The panel opens
+        // now; the step is taken once this screen is hidden.
         stepUnderPanel = tab
         openPanel(panel)
         return true
     }
 
-    /** v1.9.27: what Back to the other app leaves for when the window is hidden. */
+    /** What Back to the other app leaves for when the window is hidden. */
     private var afterLeave: (() -> Unit)? = null
 
     private fun runAfterLeave() {
@@ -1454,21 +1449,18 @@ class MainActivity : AppCompatActivity() {
             wv.goBack()
             return true
         }
-        // v1.9.23: the first page of a link from another app — back to that app,
-        // the tab closes as in Chrome (the home screen is not a step of it)
+        // The first page of a link from another app — back to that app, the tab
+        // closes as in Chrome (the home screen is not a step of it)
         if (tab.fromApp && Prefs.backToApp) {
             tab.fromApp = false
-            // v1.9.23 (user: «вернулся в x.com, открываю браузер — а там совсем
-            // другая, предыдущая страница»): closing the link's tab selected
-            // whatever tab was next, so the browser reopened on a page the user
-            // had not been on. It reopens on the home screen; an older page is
-            // kept under it (Back / «Продолжить»), not shown.
+            // Closing the link's tab selected whatever tab was next, so the
+            // browser reopened on a page the user had not been on. It reopens
+            // on the home screen; an older page is kept under it, not shown.
             //
-            // v1.9.27 (user's screen recording: «мерцает» — the home screen showed
-            // for a moment on the way back to the messenger): the tab was closed and
-            // the home screen drawn BEFORE leaving, so the leave animation carried
-            // the home screen. The browser leaves first; the tab is closed once the
-            // window is out of sight (onStop), with the page still on screen until then.
+            // The tab was closed and the home screen drawn BEFORE leaving, so the leave
+            // animation carried the home screen. The browser leaves first; the tab is
+            // closed once the window is out of sight (onStop), with the page still on
+            // screen until then.
             afterLeave = {
                 if (tab in tabs.tabs) {
                     if (tabs.tabs.size > 1) {
@@ -1512,7 +1504,7 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    /** v1.9.24: whether the tab's WebView stands at its home slot (+[offset]) and
+    /** Whether the tab's WebView stands at its home slot (+[offset]) and
      *  the slot still holds the page that was opened from home. */
     private fun atHomeSlot(tab: TabManager.Tab, offset: Int): Boolean {
         val slot = tab.homeSlot
@@ -1531,7 +1523,7 @@ class MainActivity : AppCompatActivity() {
         // the user went home: the tab is theirs now, no longer the other app's link
         tabs.current?.fromApp = false
         tabs.current?.let { it.homeLink = if (it.webView?.url?.startsWith("http") == true) link else TabManager.HOME_NONE }
-        // v1.9.23: the page as the user leaves it is the «Продолжить» card's preview
+        // The page as the user leaves it is the "Continue" card's preview
         tabs.current?.takeIf { !it.isHome && !it.incognito && !Prefs.alwaysIncognito && Prefs.homeSitePreviews &&
             homeView.visibility != View.VISIBLE && tabSwitcher.visibility != View.VISIBLE }
             ?.webView?.let { wv -> wv.url?.takeIf { it.startsWith("http") }?.let { SitePreviews.capture(wv, it, force = true) } }
@@ -1540,33 +1532,32 @@ class MainActivity : AppCompatActivity() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(omniboxInput.windowToken, 0)
         closeTabSwitcher()
         hideFindBar()
-        // v1.7.4: leaving a page for the home screen also stops its sound — the
-        // media of the page we are leaving is paused before the home shows.
-        // v1.7.17: the FLOATING tab keeps playing (that is the whole point of the
-        // mini window — surf + listen/watch at the same time).
+        // Leaving a page for the home screen also stops its sound — the media of
+        // the page we are leaving is paused before the home shows. The FLOATING
+        // tab keeps playing (that is the whole point of the mini window — surf +
+        // listen/watch at the same time).
         pauseAllMedia(except = floatingTab)
         chromeClient.hideCustomViewIfShown()
         navigate(Urls.DEFAULT_HOME)
         updateTranslateBar()   // the home screen has no translation; the page keeps it for Back
     }
 
-    /** v1.7.4: pauses every <video>/<audio> element in every live tab. Runs from
-     *  onPause() (leaving the app) and goHome() — WebView.onPause() alone does
+    /** Pauses every <video>/<audio> element in every live tab. Runs from
+     *  OnPause() (leaving the app) and goHome() — WebView.onPause() alone does
      *  not stop HTML5 media playback, so YouTube kept sounding in the background.
-     *  v1.7.10 FIX 1a (user: «смотрю киного фильм, жму на дом — играет видео и
-     *  звук, хотя я на домашней уже!»): the old script only touched the TOP
-     *  document — kinogo-style players live in SAME-ORIGIN IFRAMES and/or
-     *  auto-resume right after the pause event. [pauseMediaJs] now pauses media
-     *  in the top document AND inside every reachable iframe, disables autoplay
-     *  so a player cannot resurrect itself, and still pokes the YouTube
-     *  #movie_player API (top document and iframes). */
+     *  FIX 1a: the old script only touched the TOP document — kinogo-style
+     *  players live in SAME-ORIGIN IFRAMES and/or auto-resume right after the
+     *  pause event. [pauseMediaJs] now pauses media in the top document AND
+     *  inside every reachable iframe, disables autoplay so a player cannot
+     *  resurrect itself, and still pokes the YouTube #movie_player API (top
+     *  document and iframes). */
     private fun pauseAllMedia(except: TabManager.Tab? = null) {
         try {
             val js = pauseMediaJs()
             for (t in tabs.tabs) {
-                // v1.7.17: the floating player's media keeps playing when the
-                // browser itself pauses things (home screen / background pass) —
-                // only LEAVING THE APP (onPause default) pauses everything.
+                // The floating player's media keeps playing when the browser
+                // itself pauses things (home screen / background pass) — only
+                // LEAVING THE APP (onPause default) pauses everything.
                 if (except != null && t === except) continue
                 val wv = t.webView ?: continue
                 try { wv.evaluateJavascript(js, null) } catch (_: Exception) {}
@@ -1574,7 +1565,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.10 FIX 1a: the media-pause script (see [pauseAllMedia]). */
+    /** The media-pause script (see [pauseAllMedia]). */
     private fun pauseMediaJs(): String =
         "(function(){try{" +
             "function zp(d){try{var m=d.querySelectorAll('video,audio');" +
@@ -1591,10 +1582,10 @@ class MainActivity : AppCompatActivity() {
             "if(p&&p.pauseVideo)p.pauseVideo();}catch(e){}" +
             "}catch(e){}})();"
 
-    // v1.7.10 FIX 1b: pending delayed second media-pause pass (see suspendBackgroundMedia)
+    // Pending delayed second media-pause pass (see suspendBackgroundMedia)
     private var suspendMediaSecondPass: Runnable? = null
 
-    /** v1.7.10 FIX 1b: the home screen is OPAQUE and covers every tab, but the
+    /** The home screen is OPAQUE and covers every tab, but the
      *  WebViews behind it stay alive — after the first JS pass kinogo-style
      *  players either sat in iframes or auto-resumed on a timer and kept sounding.
      *  Called whenever the home screen becomes visible:
@@ -1605,12 +1596,12 @@ class MainActivity : AppCompatActivity() {
      *  [attachPageView]/onPageStarted/onBackPressed resume a WebView the moment
      *  its page becomes visible again; [onDestroy] drops the pending pass. */
     private fun suspendBackgroundMedia() {
-        // v1.7.17: the floating player is ON SCREEN (its overlay sits above the
-        // home view) — its media and its WebView stay live.
+        // The floating player is ON SCREEN (its overlay sits above the home
+        // view) — its media and its WebView stay live.
         pauseAllMedia(except = floatingTab)
         try {
             for (t in tabs.tabs) {
-                if (t === floatingTab) continue   // v1.7.17: keep the floated WebView running
+                if (t === floatingTab) continue   // Keep the floated WebView running
                 val wv = t.webView ?: continue
                 try { wv.onPause() } catch (_: Exception) {}
             }
@@ -1631,13 +1622,13 @@ class MainActivity : AppCompatActivity() {
         main.postDelayed(secondPass, 1200)
     }
 
-    /** v1.7.10 FIX 1b: is this tab's page actually on screen right now? Home and
+    /** Is this tab's page actually on screen right now? Home and
      *  the tab switcher cover all pages; a fullscreen video IS the current tab's
      *  page (its player must not be paused by the background pass). */
     private fun isTabPageVisibleNow(t: TabManager.Tab): Boolean {
-        if (t === floatingTab) return true   // v1.7.17: the floating overlay IS on screen
+        if (t === floatingTab) return true   // The floating overlay IS on screen
         if (t !== tabs.current) return false
-        if (t === homeHeldFor) return true   // v1.9.27: its page is about to show
+        if (t === homeHeldFor) return true   // Its page is about to show
         if (fullscreenContainer.visibility == View.VISIBLE) return true
         if (homeView.visibility == View.VISIBLE) return false
         if (tabSwitcher.visibility == View.VISIBLE) return false
@@ -1654,27 +1645,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHome() {
-        // v1.6.0 FLASH FIX: the home view sits ON TOP of webContainer, and the old
-        // Anim.fadeIn(homeView, 120) made it semi-transparent for 120 ms — the page
-        // behind (e.g. YouTube) showed through right after pressing the home button
-        // ("мелькает youtube"). The home view is now OPAQUE from the very first frame;
-        // the motion moved INSIDE it (HomePageView.animateContentIn animates the
-        // content column over an opaque background — nothing can bleed through).
-        homeHeldFor = null   // v1.9.27: home asked for again — no longer waiting on a page
+        // The home view sits ON TOP of webContainer, and the old Anim.fadeIn(homeView,
+        // 120) made it semi-transparent for 120 ms — the page behind (e.g. YouTube)
+        // showed through right after pressing the home button.
+        // The home view is now OPAQUE from the very first frame; the motion moved
+        // INSIDE it (HomePageView.animateContentIn animates the content column over an
+        // opaque background — nothing can bleed through).
+        homeHeldFor = null   // Home asked for again — no longer waiting on a page
         homeView.alpha = 1f
         homeView.animate().cancel()
         homeView.visibility = View.VISIBLE
         homeView.reload()
         homeView.animateContentIn()
-        // v1.7.10 FIX 1b: the home screen covers EVERY tab — suspend all the
-        // WebViews behind it (JS pause + onPause + delayed second pass for
-        // auto-resuming kinogo-style players; see suspendBackgroundMedia).
+        // The home screen covers EVERY tab — suspend all the WebViews behind
+        // it (JS pause + onPause + delayed second pass for auto-resuming
+        // kinogo-style players; see suspendBackgroundMedia).
         suspendBackgroundMedia()
         applyNavBarColor()
         refreshSiteColor(animate = false)
     }
 
-    /** v1.9.27: the tab whose new page the home screen waits for (see navigate). */
+    /** The tab whose new page the home screen waits for (see navigate). */
     private var homeHeldFor: TabManager.Tab? = null
 
     private fun holdHomeFor(tab: TabManager.Tab) {
@@ -1684,7 +1675,7 @@ class MainActivity : AppCompatActivity() {
         suspendMediaSecondPass = null
     }
 
-    /** v1.9.27: the held page drew its first frame (or ended / failed) — show it. */
+    /** The held page drew its first frame (or ended / failed) — show it. */
     private fun releaseHome() {
         if (homeHeldFor != null && homeHeldFor === tabs.current) hideHome()
         homeHeldFor = null
@@ -1692,7 +1683,7 @@ class MainActivity : AppCompatActivity() {
 
     fun onPageCommitVisible() = releaseHome()
 
-    /** v1.9.27: the page tapped on home will not show (Back, a download): the tab is
+    /** The page tapped on home will not show (Back, a download): the tab is
      *  home again, over the page it covered before. */
     private fun cancelHomeHold(tab: TabManager.Tab) {
         val wv = tab.webView
@@ -1708,27 +1699,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.8 FIX (user: «жест свайпом вниз для обновления срабатывает даже если
-     * снизу тяну вверх — срабатывает по всей траектории сверху вниз»). The plain
-     * SwipeRefreshLayout only checks "can the child scroll up" — pages that
-     * scroll inside inner containers (body fixed, div scrolls) always report
-     * "at top", so ANY touch could start a refresh, even an upward one.
+     * . The plain SwipeRefreshLayout only checks "can the child scroll up" —
+     * pages that scroll inside inner containers (body fixed, div scrolls) always
+     * report "at top", so ANY touch could start a refresh, even an upward one.
      * [SmartPullRefresh] additionally requires:
      *  - the page must be at top AT THE MOMENT THE TOUCH STARTS, and
      *  - the FIRST significant vertical movement of the gesture must be DOWNWARD.
      * Scrolling up first disarms the gesture for the whole touch, so a
      * bottom-of-page pull-up can never trigger a refresh.
      *
-     * v1.7.15 (user: «на сайте чата потянуть вверх уже срабатывает обновление
-     * страницы вместо прокрутки»): inner-container scroll pages now report
-     * their state via Scripts.SCROLL_GATE (ZephyrBridge.reportScroll →
+     * Inner-container scroll pages now report their state via
+     * Scripts.SCROLL_GATE (ZephyrBridge.reportScroll →
      * [MainActivity.pageInnerScroll]); the gesture is disarmed when any
      * ancestor of the touched element or the page itself is scrolled — a
      * mid-chat pull-up scrolls the chat instead of refreshing the page.
      *
-     * v1.7.16 (user: «чуть приподнять вверх и вниз, потом опять вверх, очень
-     * деликатно не отпуская тач — иначе обновление. На Гугл норм»): the
-     * SCROLL_GATE report is ASYNC — the touchstart report lands a few ms
+     * The SCROLL_GATE report is ASYNC — the touchstart report lands a few ms
      * AFTER ACTION_DOWN already latched `armed`, so the value read at DOWN
      * was from the PREVIOUS touch (e.g. a tap on the chat input that sits
      * OUTSIDE the scroller → stale false → refresh armed on a scrolled
@@ -1737,9 +1723,9 @@ class MainActivity : AppCompatActivity() {
      * inner scroll, the whole remaining gesture belongs to the page. The
      * direction decision also stopped being hair-trigger: a deliberate
      * DOWNWARD pull needs 24dp of travel AND 1.5× vertical dominance (an
-     * accidental diagonal dip while starting an upward scroll can no
-     * longer arm the refresh), while UP still decides at 12dp so real
-     * scrolling is never delayed.
+     * accidental diagonal dip while starting an upward scroll can no longer
+     * arm the refresh), while UP still decides at 12dp so real scrolling is
+     * never delayed.
      */
     private class SmartPull(private val act: MainActivity, val web: WebView) :
         androidx.swiperefreshlayout.widget.SwipeRefreshLayout(act) {
@@ -1751,7 +1737,7 @@ class MainActivity : AppCompatActivity() {
         override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
-                    // v1.7.15: !pageInnerScroll — the SCROLL_GATE JS says the
+                    // !pageInnerScroll — the SCROLL_GATE JS says the
                     // page/element chain is scrolled inside → never arm here
                     armed = !web.canScrollVertically(-1) && !act.pageInnerScroll
                     firstDir = 0
@@ -1759,23 +1745,22 @@ class MainActivity : AppCompatActivity() {
                     return super.onInterceptTouchEvent(ev)   // let SRL record its own down
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
-                    // v1.7.16 (user: «чуть приподнять вверх и вниз — очень
-                    // деликатно, иначе обновление»): the SCROLL_GATE report
-                    // is ASYNC — it can land a few ms AFTER ACTION_DOWN
-                    // latched `armed` (the value read at DOWN was from the
-                    // PREVIOUS touch, e.g. on the chat input outside the
-                    // scroller). Re-check on every MOVE and disarm ONE-WAY
-                    // (never re-arm mid-gesture): if the page now reports
-                    // inner scroll, this whole gesture belongs to the page.
+                    // The SCROLL_GATE report is ASYNC — it can land a few
+                    // ms AFTER ACTION_DOWN latched `armed` (the value read
+                    // at DOWN was from the PREVIOUS touch, e.g. on the chat
+                    // input outside the scroller). Re-check on every MOVE
+                    // and disarm ONE-WAY (never re-arm mid-gesture): if the
+                    // page now reports inner scroll, this whole gesture
+                    // belongs to the page.
                     if (act.pageInnerScroll) { armed = false; firstDir = -1 }
                     if (firstDir == 0) {
                         val dy = ev.rawY - downY
                         val dx = kotlin.math.abs(ev.rawX - downX)
-                        // v1.7.16: a deliberate DOWNWARD pull now needs 24dp
-                        // of travel AND 1.5× vertical dominance (an accidental
-                        // diagonal dip while starting an upward scroll can no
-                        // longer arm the refresh); UP still decides at 12dp so
-                        // real scrolling is never delayed.
+                        // A deliberate DOWNWARD pull now needs 24dp of travel
+                        // AND 1.5× vertical dominance (an accidental diagonal
+                        // dip while starting an upward scroll can no longer
+                        // arm the refresh); UP still decides at 12dp so real
+                        // scrolling is never delayed.
                         if (dy > dp(24) || dy < -dp(12)) firstDir = if (dy > 0 && dy > dx * 1.5f) 1 else -1
                     }
                 }
@@ -1784,7 +1769,7 @@ class MainActivity : AppCompatActivity() {
             return super.onInterceptTouchEvent(ev)
         }
 
-        /** v1.9.23: the page's inner-scroll report is async — if it says «scrolled»
+        /** The page's inner-scroll report is async — if it says «scrolled»
          *  after the pull was already taken over, lifting the finger cancels the
          *  pull instead of reloading the page. */
         override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -1801,17 +1786,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun attachPageView(wv: WebView) {
-        // v1.7.15: fresh-page assumption until SCROLL_GATE reports the real
+        // Fresh-page assumption until SCROLL_GATE reports the real
         // inner-container scroll state (a tab switch to an already-loaded,
         // scrolled-inside page must not keep the previous page's state).
         pageInnerScroll = false
         val curParent = wv.parent as? ViewGroup
         val srl: SwipeRefreshLayout = if (curParent is SwipeRefreshLayout) curParent else {
-            // v1.7.18 FIX (user: «жму раскрыть… выдает ошибку
-            // illegalstateexception и вкладка пустая»): a WebView floated in the
-            // mini window still hangs in the (orphaned) floating window — adding
-            // it to a SmartPull then threw "child already has a parent". Release
-            // ANY non-SRL parent before wrapping.
+            // A WebView floated in the mini window still hangs in the (orphaned)
+            // floating window — adding it to a SmartPull then threw "child
+            // already has a parent". Release ANY non-SRL parent before wrapping.
             curParent?.removeView(wv)
             SmartPull(this, wv).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -1828,19 +1811,17 @@ class MainActivity : AppCompatActivity() {
         }
         srl.isEnabled = Prefs.pullToRefresh
         if (srl.parent == null) webContainer.addView(srl)
-        // v1.7.10 FIX 1c: the home screen leaves every WebView suspended
+        // The home screen leaves every WebView suspended
         // (suspendBackgroundMedia) — the page being attached is on screen again
         // and MUST resume, or it would stay frozen (no JS timers, no media, no
         // rendering). Covers navigate() and onTabSwitched's page branch; the
         // popups too (they select a tab → attachPageView).
         try { wv.onResume() } catch (_: Exception) {}
-        // v1.7.15: tab switch to an already-loaded page — the gate script did
-        // not run again on its own (no fresh onPageFinished), so re-arm it;
-        // the initial rep(document.body) reports the current scroll state.
+        // Tab switch to an already-loaded page — the gate script did not run
+        // again on its own (no fresh onPageFinished), so re-arm it; the
+        // initial rep(document.body) reports the current scroll state.
         try { wv.evaluateJavascript(Scripts.SCROLL_GATE, null) } catch (_: Exception) {}
     }
-
-    fun currentTabForThreads(): TabManager.Tab? = tabs.current
 
     fun lastKnownPageUrl(): String = tabs.current?.pageUrlSnapshot ?: ""
 
@@ -1850,7 +1831,7 @@ class MainActivity : AppCompatActivity() {
         val url = uri.toString()
         val scheme = uri.scheme?.lowercase() ?: return false
         if (scheme == "http" || scheme == "https") {
-            // v1.9.27: Greasy Fork's «Install» — a userscript, offered for installing
+            // Greasy Fork's «Install» — a userscript, offered for installing
             if (com.zephyr.browser.userscripts.ScriptInstaller.isUserScriptUrl(url)) {
                 offerUserscriptInstall(url); return true
             }
@@ -1863,9 +1844,8 @@ class MainActivity : AppCompatActivity() {
         return false
     }
 
-    /** v1.7.5 (user: «выбираю открыть в браузере — окно спрашивает ещё раз»):
-     *  hosts the user opened IN THE BROWSER this session. Picking "Открыть в
-     *  браузере" memorizes the host until the app restarts, so the redirect chain
+    /**  hosts the user opened IN THE BROWSER this session. Picking "Open in
+     *  browser" memorizes the host until the app restarts, so the redirect chain
      * right after the choice (youtube.com → consent.youtube.com / m.youtube.com)
      * can no longer re-trigger the ask-dialog a second time. */
     private val appLinkSessionBrowser = HashSet<String>()
@@ -1874,7 +1854,7 @@ class MainActivity : AppCompatActivity() {
         if (Prefs.openInApps == 1) return false
         val host = Urls.domainOf(url)
         if (host.isEmpty()) return false
-        // v1.7.5: browser chosen for this host (or a parent) this session → straight to the WebView
+        // Browser chosen for this host (or a parent) this session → straight to the WebView
         if (appLinkSessionBrowser.any { host == it || host.endsWith(".$it") }) return false
         // always hosts
         for (h in Prefs.appLinkAlways) {
@@ -1936,7 +1916,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton(R.string.open_once) { _, _ -> launchExternalFor(url) }
             .setNeutralButton(R.string.open_in_browser) { _, _ ->
                 if (box.isChecked) Prefs.toggleAppLinkNever(host, true)
-                else appLinkSessionBrowser.add(host)   // v1.7.5: session memory — no re-ask
+                else appLinkSessionBrowser.add(host)   // Session memory — no re-ask
                 navigate(url)
             }
             .show()
@@ -1962,8 +1942,9 @@ class MainActivity : AppCompatActivity() {
                     return
                 } catch (_: Exception) {}
             }
-            if (pair.second != null) {
-                navigate(pair.second!!)
+            val fallback = UrlPolicy.webOrNull(pair.second)
+            if (fallback != null) {
+                navigate(fallback)
             } else {
                 // try market for package of intent://
                 val pkg = pair.first.`package`
@@ -1980,34 +1961,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun onPageStarted(url: String) {
-        // v1.7.15: new page = fresh scroll state until SCROLL_GATE reports
-        // (see pageInnerScroll / SmartPull)
+        // New page = fresh scroll state until SCROLL_GATE reports (see
+        // pageInnerScroll / SmartPull)
         pageInnerScroll = false
         hideUrlBarOverlay()
         hideError()
-        // v1.9.23 (user: «вышел из аккаунта, вернулся на логин — отпечаток не
-        // выходит»): the «one autofill prompt per page» key lasts one page load
+        // The «one autofill prompt per page» key lasts one page load
         autofillPromptKey = null
         val tab = tabs.current ?: return
         val underHome = homeCovers(tab)
         if (!underHome) tab.pageUrlSnapshot = url
-        // v1.9.23: a new page has no translation — the flag used to outlive the
-        // page, and «Перевести» on the next page tried to restore instead
+        // A new page has no translation — the flag used to outlive the page,
+        // and "Translate" on the next page tried to restore instead
         tab.translated = false
         tab.translating = false
         tab.translationTarget = ""
         tab.translateBarClosed = false
         updateTranslateBar()
         if (url != Urls.DEFAULT_HOME && !underHome) {
-            tab.homeLink = TabManager.HOME_NONE   // v1.9.22: a page replaced the home entry
-            // v1.7.10 FIX 1c: back/forward from the home screen drives the current
-            // WebView DIRECTLY (goBack/goForward — attachPageView never runs on
-            // that path), so a WebView the home screen left suspended must be
-            // resumed right here or the returning page would be frozen.
+            tab.homeLink = TabManager.HOME_NONE   // A page replaced the home entry
+            // Back/forward from the home screen drives the current WebView
+            // DIRECTLY (goBack/goForward — attachPageView never runs on that
+            // path), so a WebView the home screen left suspended must be resumed
+            // right here or the returning page would be frozen.
             if (homeView.visibility == View.VISIBLE) {
                 tab.webView?.let { wv -> try { wv.onResume() } catch (_: Exception) {} }
             }
-            if (homeHeldFor !== tab) hideHome()   // v1.9.27: held until the page draws
+            if (homeHeldFor !== tab) hideHome()   // Held until the page draws
         }
         if (!underHome) {
             updateOmniboxForTab(tab)
@@ -2015,43 +1995,40 @@ class MainActivity : AppCompatActivity() {
             loadFaviconFor(url)
         }
         val wv = tab.webView ?: return
-        // v1.7.5: per-site appearance + per-site JS/images/popups are re-evaluated
-        // on EVERY page start — navigating wikipedia→youtube now swaps the look.
+        // Per-site appearance + per-site JS/images/popups are re-evaluated on
+        // EVERY page start — navigating wikipedia→youtube now swaps the look.
         tabs.applySettingsFor(wv, tab)
         wv.evaluateJavascript(Scripts.BRIDGE, null)
-        // v1.7.7: the inline translator must exist before the user taps «Перевести»
-        // (it defines window.__zephyrTranslate / TrRestore / TrCb page-side).
+        // The inline translator must exist before the user taps "Translate" (it
+        // defines window.__zephyrTranslate / TrRestore / TrCb page-side).
         wv.evaluateJavascript(Scripts.PAGE_TRANSLATOR, null)
         if (Prefs.blockWebRTC) wv.evaluateJavascript(Scripts.BLOCK_WEBRTC, null)
         if (Prefs.doNotTrack) wv.evaluateJavascript(Scripts.DO_NOT_TRACK, null)
-        // v1.7.2: userscript engine (Tampermonkey-style) — kick off the async script
-        // cache on the first navigation, then inject scripts whose run-at is
-        // document-start. Fully-qualified name: this file's import block is not
-        // part of the allowed edit surface. Incognito tabs are skipped.
+        // userscripts: WebViews without document-start scripts get them here (ScriptInjector)
         com.zephyr.browser.userscripts.ScriptInjector.ensureLoaded(applicationContext)
-        if (!tab.incognito) {
+        if (!tab.incognito && !com.zephyr.browser.userscripts.ScriptInjector.usesDocumentStart) {
             com.zephyr.browser.userscripts.ScriptInjector.injectFor(url, "document-start")
                 .takeIf { it.isNotEmpty() }?.let { wv.evaluateJavascript(it, null) }
         }
-        // v1.7.3: YT adblock hooks MUST run before page scripts. v1.9.26: they are a
-        // document-start script (TabManager); this late copy only serves WebViews
-        // without document-start scripts. The script asks itself whether to run.
+        // YT adblock hooks MUST run before page scripts. They are a document-start
+        // script (TabManager); this late copy only serves WebViews without
+        // document-start scripts. The script asks itself whether to run.
         if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
             wv.evaluateJavascript(Scripts.YT_ADBLOCK, null)
         }
     }
 
     fun onPageFinished(view: WebView, url: String) {
-        releaseHome()   // v1.9.27: a page that never reported a visible commit
+        releaseHome()   // A page that never reported a visible commit
         val tab = tabs.current ?: return
         val underHome = homeCovers(tab)
         if (!underHome) tab.pageUrlSnapshot = url
-        scheduleSessionSave()   // v1.9.22: crash recovery has a fresh session
+        scheduleSessionSave()   // Crash recovery has a fresh session
         if (url != Urls.DEFAULT_HOME && url != "about:blank") {
             recordHistory(url, tab.title.ifEmpty { url })
         }
-        // v1.4.2 FIX 5: after a saveState restore the scroll offset is NOT part of the
-        // bundle — put the tab back exactly where the user left it (once per restore).
+        // After a saveState restore the scroll offset is NOT part of the bundle — put
+        // the tab back exactly where the user left it (once per restore).
         if (tab.pendingScrollRestore) {
             tab.pendingScrollRestore = false
             if (tab.scrollY > 0) {
@@ -2067,15 +2044,14 @@ class MainActivity : AppCompatActivity() {
             loadFaviconFor(url)
         }
         AdBlockManager.flushBlocked()
-        // v1.9.24: the page reports its bottom color itself (NavColor.HOOK, at
-        // document start); this only covers WebViews without document-start scripts
+        // The page reports its bottom color itself (NavColor.HOOK, at document
+        // start); this only covers WebViews without document-start scripts
         if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
             view.evaluateJavascript(NavColor.HOOK, null)
             view.evaluateJavascript(PageTheme.HOOK, null)
         }
-        // v1.9.21: snapshot for the home cards — only while the page is really on
-        // screen (not under home / the switcher / fullscreen), never private
-        // v1.9.23 (user: «на google … в превю нету, стоит буква G»): SPA sites
+        // Snapshot for the home cards — only while the page is really on screen
+        // (not under home / the switcher / fullscreen), never private: SPA sites
         // (Google search/images) change the address without a new load, so the
         // old `view.url == url` check skipped them — the snapshot now goes under
         // the address the page has at that moment
@@ -2088,69 +2064,62 @@ class MainActivity : AppCompatActivity() {
         // inject page appearance + element hiding + favicon sniff
         val appearance = tabs.effectiveAppearance(tab)
         Scripts.appearanceCss(appearance).takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) }
-        if (Prefs.adBlockMode > 0) {
-            val css = AdBlockManager.elementHideCss(url)
-            if (css.isNotEmpty()) {
-                view.evaluateJavascript("(function(){try{var s=document.createElement('style');s.textContent=" +
-                    JSONObject.quote(css) + ";(document.head||document.documentElement).appendChild(s);}catch(e){}})();", null)
-            }
-        }
-        // v1.5.1: YouTube ad blocker — video ads share googlevideo.com hosts with real
-        // content (network filters would break playback), so YT gets a dedicated JS
-        // layer: CSS hiding + skip-clicking + fast-forward, behind its own toggle.
-        // v1.7.3: Scripts.YT_ADBLOCK (v3) moved to onPageStarted — its fetch/XHR
-        // empty-VAST hooks + JSON.parse surgery must precede every page script;
-        // only the SponsorBlock injection below remains at document-idle.
+        // YouTube ad blocker — video ads share googlevideo.com hosts with real content
+        // (network filters would break playback), so YT gets a dedicated JS layer: CSS
+        // hiding + skip-clicking + fast-forward, behind its own toggle.
+        // Scripts.YT_ADBLOCK (v3) moved to onPageStarted — its fetch/XHR empty-VAST
+        // hooks + JSON.parse surgery must precede every page script; only the
+        // SponsorBlock injection below remains at document-idle.
         if (Prefs.adBlockMode > 0 && Prefs.youtubeAdBlock) {
             val host = Urls.domainOf(url).removePrefix("www.")
             val whitelisted = Prefs.adBlockWhitelist.any { host == it || host.endsWith(".$it") }
             if (!whitelisted && (host == "youtube.com" || host.endsWith(".youtube.com") ||
                 host == "youtu.be" || host == "music.youtube.com")) {
-                // v1.7.2: SponsorBlock — skip sponsored segments inside the video
+                // SponsorBlock — skip sponsored segments inside the video
                 // (sponsor.ajay.app community database; acts only on watch pages).
                 // Categories come from the user's Settings → AdBlock → SponsorBlock
                 // toggles; all-off → no injection at all.
-                Scripts.sponsorBlockJs(Prefs.sbSponsor, Prefs.sbSelfpromo, Prefs.sbInteraction, Prefs.sbIntro)
+                Scripts.sponsorBlockJs(this, Prefs.sbSponsor, Prefs.sbSelfpromo, Prefs.sbInteraction, Prefs.sbIntro)
                     .takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) }
             }
         }
-        // v1.7.2: userscript engine — run-at document-end and document-idle (the
-        // default phase). onPageFinished ≈ idle; end runs right before it so
-        // both timings stay Tampermonkey-compatible. Incognito tabs are skipped.
-        if (!tab.incognito) {
+        // Userscript engine — run-at document-end and document-idle (the default
+        // phase). onPageFinished ≈ idle; end runs right before it so both
+        // timings stay Tampermonkey-compatible. Incognito tabs are skipped.
+        if (!tab.incognito && !com.zephyr.browser.userscripts.ScriptInjector.usesDocumentStart) {
             com.zephyr.browser.userscripts.ScriptInjector.injectFor(url, "document-end")
                 .takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) }
             com.zephyr.browser.userscripts.ScriptInjector.injectFor(url, "document-idle")
                 .takeIf { it.isNotEmpty() }?.let { view.evaluateJavascript(it, null) }
         }
         view.evaluateJavascript(Scripts.FAVICON_SNIFF, null)
-        // v1.7.6: a finished page clears the pull-to-refresh spinner
+        // A finished page clears the pull-to-refresh spinner
         (view.parent as? SwipeRefreshLayout)?.isRefreshing = false
         if (!tab.incognito && !Prefs.alwaysIncognito) {
             view.evaluateJavascript(Scripts.FORM_WATCHER, null)
             view.evaluateJavascript(Scripts.PAYMENT_WATCHER, null)
-            // v1.7.0: card SAVE watcher — Luhn-valid PAN submitted → "Сохранить карту?" offer
+            // Card SAVE watcher — Luhn-valid PAN submitted → "Save card?" offer
             view.evaluateJavascript(Scripts.CARD_SAVE, null)
-            // v1.5.1: identity-form watcher → autofill PROFILE offer (name/email/phone/…)
+            // Identity-form watcher → autofill PROFILE offer (name/email/phone/…)
             view.evaluateJavascript(Scripts.IDENTITY_WATCHER, null)
-            // v1.4.2 FIX 7: the old SILENT maybeAutofill() call was removed — filling saved
-            // credentials now goes exclusively through the gated flow:
-            // password-field focus → chip dialog → biometric/PIN → inject.
+            // The old SILENT maybeAutofill() call was removed — filling saved credentials
+            // now goes exclusively through the gated flow: password-field focus → chip
+            // dialog → biometric/PIN → inject.
         }
         if (tab.desktop) view.evaluateJavascript(Scripts.DESKTOP_VIEWPORT, null)
-        // v1.7.7: Stylus-like user CSS for this domain + the video sniffer hook.
-        // The style is cached per-host (same pattern as domain settings); the sniffer
-        // hooks src setters + fetch/XHR for m3u8/mp4/webm and reports via the bridge.
+        // Stylus-like user CSS for this domain + the video sniffer hook. The style is
+        // cached per-host (same pattern as domain settings); the sniffer hooks src
+        // setters + fetch/XHR for m3u8/mp4/webm and reports via the bridge.
         injectSiteStyle(view, url)
         if (Prefs.videoSniffer) view.evaluateJavascript(Scripts.MEDIA_SNIFFER, null)
-        // v1.7.15: scroll-state gate for pull-to-refresh — UNCONDITIONAL (not
+        // Scroll-state gate for pull-to-refresh — UNCONDITIONAL (not
         // pref-gated): SmartPull needs the inner-container scroll state on
         // every page, chat SPAs first of all (see pageInnerScroll).
         try { view.evaluateJavascript(Scripts.SCROLL_GATE, null) } catch (_: Exception) {}
         updateTabCounter()
     }
 
-    // ---------------- v1.7.7: site styles (Stylus-like) ----------------
+    // Site styles (Stylus-like) ----------------
 
     /** host → user CSS (enabled only); refreshed async like the domain-settings cache. */
     @Volatile private var styleCache = mapOf<String, String>()
@@ -2180,7 +2149,7 @@ class MainActivity : AppCompatActivity() {
             "}catch(e){}})();", null)
     }
 
-    /** Menu → «Стили сайта»: editor sheet for the current domain. */
+    /** Menu → "Site styles": editor sheet for the current domain. */
     fun openSiteStyles() {
         val tab = tabs.current ?: return
         val url = tab.webView?.url ?: tab.pageUrlSnapshot
@@ -2216,25 +2185,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------- v1.7.7→v1.7.9: video sniffer ----------------
+    // →: video sniffer ----------------
 
     /** Parsed media candidates found on the current page (deduped; the sheet
-     *  re-sorts them for display). v1.7.9: adaptive (video-only / audio-only)
-     *  YouTube streams are kept too — the sheet muxes video+audio on download. */
+     *  Re-sorts them for display). Adaptive (video-only / audio-only) YouTube
+     *  streams are kept too — the sheet muxes video+audio on download. */
     private val foundMedia = ArrayDeque<SniffedMedia>()
 
-    /** v1.7.15 (user: «на сайте чата потянуть вверх уже срабатывает обновление
-     *  страницы вместо прокрутки — всё зависит от сайта»): SPA pages (z.ai chat
-     *  etc.) scroll INSIDE inner containers, so the WebView itself always
-     *  reports "at top" and SmartPull's canScrollVertically(-1) check armed the
-     *  refresh while the chat history was scrolled mid-way. Scripts.SCROLL_GATE
-     *  (injected on every page finish + attach) reports via
-     *  ZephyrBridge.reportScroll whether the page itself or any ancestor of the
-     *  touched element is scrolled — SmartPull then refuses to arm. Fresh-page
-     *  assumption (false) until the JS reports otherwise. */
+    /** SPA pages (z.ai chat etc.) scroll INSIDE inner containers, so the
+     *  WebView itself always reports "at top" and SmartPull's
+     *  canScrollVertically(-1) check armed the refresh while the chat history
+     *  was scrolled mid-way. Scripts.SCROLL_GATE (injected on every page finish
+     *  + attach) reports via ZephyrBridge.reportScroll whether the page itself
+     *  or any ancestor of the touched element is scrolled — SmartPull then
+     *  refuses to arm. Fresh-page assumption (false) until the JS reports
+     *  otherwise. */
     @Volatile private var pageInnerScroll = false
 
-    /** v1.7.14: belt-and-braces reopen cap for the self-refreshing video sheet
+    /** Belt-and-braces reopen cap for the self-refreshing video sheet
      *  (native dedupe already makes reopen loops impossible — the probe adds
      *  nothing new the second time, so foundMedia stops growing). */
     private var videoSheetReopens = 0
@@ -2243,7 +2211,7 @@ class MainActivity : AppCompatActivity() {
     private val YT_MUXED = mapOf(
         18 to "360p", 22 to "720p", 37 to "1080p", 35 to "480p", 34 to "360p", 36 to "240p")
 
-    /** v1.7.9: adaptive VIDEO-only itags → quality label (kind=1; the audio
+    /** Adaptive VIDEO-only itags → quality label (kind=1; the audio
      *  track is muxed in on download). Modern YouTube serves everything above
      *  360p ONLY like this — rejecting these itags is exactly why the sheet
      *  used to find "nothing" on current watch pages. */
@@ -2254,15 +2222,15 @@ class MainActivity : AppCompatActivity() {
         298 to "720p60", 299 to "1080p60", 302 to "720p60", 303 to "1080p60",
         308 to "1440p60", 315 to "2160p60")
 
-    /** v1.7.9: adaptive AUDIO-only itags → bitrate label (kind=2). */
+    /** Adaptive AUDIO-only itags → bitrate label (kind=2). */
     private val YT_AUDIO = mapOf(
         139 to "48 kbps", 140 to "128 kbps", 258 to "160 kbps", 256 to "192 kbps")
 
-    /** v1.7.9: the shared audio track that adaptive (video-only) rows download
+    /** The shared audio track that adaptive (video-only) rows download
      *  together with their video stream — itag 140 preferred, then 139/258. */
     @Volatile private var bestAudioUrl: String? = null
 
-    /** v1.7.9: YouTube itag of a googlevideo URL (null for everything else). */
+    /** YouTube itag of a googlevideo URL (null for everything else). */
     private fun ytItagOf(url: String): Int? = try {
         val u = Uri.parse(url)
         if (u.host?.lowercase()?.endsWith("googlevideo.com") == true)
@@ -2275,10 +2243,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.9: MSE players fetch googlevideo files in RANGE CHUNKS — the same
-     * itag shows up as many different URLs (...&range=0-9999&...). Dropping the
-     * range param turns a chunk URL back into the FULL-file URL (everything
-     * else stays byte-for-byte identical, so signatures keep working).
+     * MSE players fetch googlevideo files in RANGE CHUNKS — the same itag shows
+     * up as many different URLs (...&range=0-9999&...). Dropping the range
+     * param turns a chunk URL back into the FULL-file URL (everything else
+     * stays byte-for-byte identical, so signatures keep working).
      */
     private fun stripRangeParam(url: String): String {
         try {
@@ -2295,11 +2263,11 @@ class MainActivity : AppCompatActivity() {
     /** Bridge entry — the page reported a playable/streamable media URL. */
     private fun onMediaFoundInternal(rawUrl: String) {
         if (rawUrl.length < 8 || !rawUrl.startsWith("http")) return
-        // v1.7.9: chunked MSE requests become their full-file URL before parsing
+        // Chunked MSE requests become their full-file URL before parsing
         val url = if (rawUrl.contains("googlevideo.com")) stripRangeParam(rawUrl) else rawUrl
         val candidate = parseSniffed(url) ?: return
         main.post {
-            // v1.7.9: remember the best audio-only track…
+            // Remember the best audio-only track…
             if (candidate.kind == 2) {
                 val cur = bestAudioUrl
                 if (cur == null || audioRank(candidate.url) >= audioRank(cur)) {
@@ -2310,9 +2278,9 @@ class MainActivity : AppCompatActivity() {
             } else if (candidate.kind == 1 && candidate.audioUrl == null) {
                 candidate.audioUrl = bestAudioUrl
             }
-            // v1.7.9: dedup — by exact URL always, googlevideo streams
-            // additionally by ITAG (the same itag legitimately arrives with
-            // different query params from different page paths)
+            // Dedup — by exact URL always, googlevideo streams additionally
+            // by ITAG (the same itag legitimately arrives with different
+            // query params from different page paths)
             val itag = ytItagOf(candidate.url)
             foundMedia.removeAll { m ->
                 m.url == candidate.url || (itag != null && ytItagOf(m.url) == itag)
@@ -2322,7 +2290,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.15: bridge entry — the page reported a cross-origin iframe PLAYER
+    /** Bridge entry — the page reported a cross-origin iframe PLAYER
      *  source (see Scripts.MEDIA_PROBE / MEDIA_SNIFFER embeds()). Movie sites
      *  embed players from other origins; the DOM walk cannot enter them, so
      *  the sheet offers opening the player page in a new tab instead, where
@@ -2342,8 +2310,8 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.8: raw URL → labeled candidate; null = junk to ignore.
-     *  v1.7.9: googlevideo URLs now map through the FULL itag table — muxed,
+    /** Raw URL → labeled candidate; null = junk to ignore.
+     *  Googlevideo URLs now map through the FULL itag table — muxed,
      *  adaptive video (kind=1) and audio-only (kind=2) streams all survive. */
     private fun parseSniffed(url: String): SniffedMedia? {
         return try {
@@ -2369,45 +2337,43 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 lower.contains(".mpd") -> null   // DASH manifest — can't stitch without muxing
-                lower.contains(".m3u8") -> SniffedMedia(url, "HLS поток", isHls = true, size = 0)
+                lower.contains(".m3u8") -> SniffedMedia(url, getString(R.string.sniff_hls), isHls = true, size = 0)
                 lower.contains(".mp4") || lower.contains("videoplayback") && !host.endsWith("googlevideo.com") ->
-                    SniffedMedia(url, "MP4 видео · " + host.removePrefix("www."), isHls = false, size = 0)
-                lower.contains(".webm") -> SniffedMedia(url, "WebM видео · " + host.removePrefix("www."), isHls = false, size = 0)
-                lower.contains(".m4v") -> SniffedMedia(url, "M4V видео · " + host.removePrefix("www."), isHls = false, size = 0)
-                // v1.7.14: movie sites hand out these direct-link extensions too
-                lower.contains(".mov") -> SniffedMedia(url, "MOV видео · " + host.removePrefix("www."), isHls = false, size = 0)
-                lower.contains(".mkv") -> SniffedMedia(url, "MKV видео · " + host.removePrefix("www."), isHls = false, size = 0)
-                lower.contains(".flv") -> SniffedMedia(url, "FLV видео · " + host.removePrefix("www."), isHls = false, size = 0)
+                    SniffedMedia(url, getString(R.string.sniff_video_kind, "MP4", host.removePrefix("www.")), isHls = false, size = 0)
+                lower.contains(".webm") -> SniffedMedia(url, getString(R.string.sniff_video_kind, "WebM", host.removePrefix("www.")), isHls = false, size = 0)
+                lower.contains(".m4v") -> SniffedMedia(url, getString(R.string.sniff_video_kind, "M4V", host.removePrefix("www.")), isHls = false, size = 0)
+                // Movie sites hand out these direct-link extensions too
+                lower.contains(".mov") -> SniffedMedia(url, getString(R.string.sniff_video_kind, "MOV", host.removePrefix("www.")), isHls = false, size = 0)
+                lower.contains(".mkv") -> SniffedMedia(url, getString(R.string.sniff_video_kind, "MKV", host.removePrefix("www.")), isHls = false, size = 0)
+                lower.contains(".flv") -> SniffedMedia(url, getString(R.string.sniff_video_kind, "FLV", host.removePrefix("www.")), isHls = false, size = 0)
                 else -> null
             }
         } catch (_: Exception) { null }
     }
 
-    /** v1.7.9: sheet ordering helpers — resolution from the label ("720p60"→720). */
+    /** Sheet ordering helpers — resolution from the label ("720p60"→720). */
     private fun sniffRes(m: SniffedMedia): Int =
         Regex("""(\d{3,4})p""").find(m.label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
-    /** v1.7.9: bitrate from an audio-only label ("M4A · 128 kbps"→128). */
+    /** Bitrate from an audio-only label ("M4A · 128 kbps"→128). */
     private fun sniffKbps(m: SniffedMedia): Int =
         Regex("""(\d+)\s*kbps""").find(m.label)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
     /**
-     * v1.7.8 (user: «кнопка выскакивает везде — что за чушь? поставь в попап с
-     * возможностью убрать сниффер»): the floating pill is GONE. The sniffer now
-     * lives in the main menu (row «Видео со страницы») and opens a premium sheet:
-     * quality-labeled rows + download / external-player actions + the sniffer
-     * toggle right inside. v1.7.14: every open fires a one-shot MEDIA_PROBE and
-     * the sheet self-reopens once if the probe lands new finds. v1.7.15:
-     * cross-origin iframe players appear as «Плеер · host» rows (kind 3 — the
-     * pill opens the player in a new tab), the refresh row is rendered ALWAYS
-     * (even on an empty sheet — "start playback, then retry"), and the empty
-     * state explains that flow under the scanning line.
+     * The floating pill is GONE. The sniffer now lives in the main menu and opens
+     * a premium sheet: quality-labeled rows + download / external-player actions
+     * + the sniffer toggle right inside. Every open fires a one-shot MEDIA_PROBE
+     * and the sheet self-reopens once if the probe lands new finds. Cross-origin
+     * iframe players appear as "Player · host" rows (kind 3 — the pill opens the
+     * player in a new tab), the refresh row is rendered ALWAYS (even on an empty
+     * sheet — "start playback, then retry"), and the empty state explains that
+     * flow under the scanning line.
      */
     fun showVideoSheet(fromMenu: Boolean = true) {
-        // v1.7.14 (user: «⋮ → Видео — пусто на киносайтах»): opening the sheet
-        // fires a ONE-SHOT on-demand probe (Scripts.MEDIA_PROBE). The passive
-        // sniffer pref governs only the always-on hooks — the sheet itself
-        // always scans the current page on demand.
+        // Opening the sheet fires a ONE-SHOT on-demand probe
+        // (Scripts.MEDIA_PROBE). The passive sniffer pref governs only the
+        // always-on hooks — the sheet itself always scans the current page on
+        // demand.
         if (fromMenu) videoSheetReopens = 0
         val wvProbe = tabs.current?.webView
         try { wvProbe?.evaluateJavascript(Scripts.MEDIA_PROBE, null) } catch (_: Exception) {}
@@ -2608,7 +2574,7 @@ class MainActivity : AppCompatActivity() {
                 })
             }
 
-            // v1.7.9 ordering: playable rows first by resolution, audio next,
+            // Ordering: playable rows first by resolution, audio next,
             // unresolved players last.
             val ordered = foundMedia.toList().sortedWith(
                 compareBy<SniffedMedia> { it.kind }
@@ -2755,7 +2721,7 @@ class MainActivity : AppCompatActivity() {
         foundMedia.toList().filter { it.kind == 3 && it.resolveState == 0 }
             .take(3).forEach { resolveEmbed(it) }
 
-        // sniffer toggle INSIDE the sheet (user: «с возможностью убрать этот сниффер»)
+        // Sniffer toggle INSIDE the sheet
         val toggleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2805,18 +2771,17 @@ class MainActivity : AppCompatActivity() {
 
         sheet.setContentView(root)
         sheet.show()
-        // v1.7.25b: results from the probe land through the bridge a moment
-        // later — refresh the rows IN PLACE instead of reopening the sheet.
+        // Results from the probe land through the bridge a moment later —
+        // refresh the rows IN PLACE instead of reopening the sheet.
         main.postDelayed({ try { if (sheet.isShowing) rebuild() } catch (_: Exception) {} }, 900)
         main.postDelayed({ try { if (sheet.isShowing) rebuild() } catch (_: Exception) {} }, 2200)
     }
 
     /**
-     * v1.7.26 (user: «нажал открыть — он открывает в новой вкладке и белый
-     * экран»): an embedded player refuses to render as a TOP-LEVEL page — it
-     * checks the Referer and serves a blank body to direct hits. Opening it in
-     * a tab now replays the page it was embedded on as the Referer, which is
-     * exactly what the player expects.
+     * An embedded player refuses to render as a TOP-LEVEL page — it checks the
+     * Referer and serves a blank body to direct hits. Opening it in a tab now
+     * replays the page it was embedded on as the Referer, which is exactly
+     * what the player expects.
      */
     fun openEmbedInTab(embedUrl: String) {
         val referer = tabs.current?.pageUrlSnapshot
@@ -2848,10 +2813,10 @@ class MainActivity : AppCompatActivity() {
             DownloadEngine.enqueueHls(url, "video_$stamp.ts", ua, cookies, referer)
             Toast.makeText(this, R.string.dl_started, Toast.LENGTH_SHORT).show()
         } else {
-            // v1.7.8: youtube CDN hits get a meaningful name (the old chain saved
-            // them as the useless "videoplayback" without extension).
-            // v1.7.9: audio itags get an .m4a name; adaptive video names resolve
-            // through the video table (used when no audio track was sniffed).
+            // Youtube CDN hits get a meaningful name (the old chain saved them as
+            // the useless "videoplayback" without extension). Audio itags get an
+            // .m4a name; adaptive video names resolve through the video table
+            // (used when no audio track was sniffed).
             val name = if (url.contains("googlevideo.com")) {
                 val itag = Regex("""\bitag=(\d+)""").find(url)?.groupValues?.get(1)?.toIntOrNull()
                 when {
@@ -2871,8 +2836,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.9 (user: «Найденные видео — опция хорошая, но ничего не парсится»):
-     * an ADAPTIVE (video-only) YouTube stream is downloaded together with the
+     * An ADAPTIVE (video-only) YouTube stream is downloaded together with the
      * best sniffed audio track — DownloadEngine.enqueueMuxDownload fetches both
      * and merges them into a single .mp4 (MediaMuxer).
      */
@@ -2906,8 +2870,8 @@ class MainActivity : AppCompatActivity() {
         val tab = tabs.current ?: return
         if (homeCovers(tab)) return   // the page under home changed its own address
         if (url.isNotEmpty() && url != Urls.DEFAULT_HOME) {
-            // v1.9.23: an SPA route change (logout → /login) is a new page for the
-            // autofill prompt as well
+            // An SPA route change (logout → /login) is a new page for the autofill
+            // prompt as well
             if (url != tab.pageUrlSnapshot) autofillPromptKey = null
             tab.pageUrlSnapshot = url
             updateOmniboxForTab(tab)
@@ -2917,8 +2881,8 @@ class MainActivity : AppCompatActivity() {
 
     fun onReceivedTitle(title: String) {
         tabs.current?.let { it.title = title }
-        // v1.7.5: the letter-avatar fallback uses the tab title's initial — refresh
-        // the omnibox icon when the title lands (Google SERP → "G" instead of the
+        // The letter-avatar fallback uses the tab title's initial — refresh the
+        // omnibox icon when the title lands (Google SERP → "G" instead of the
         // previous page's leftover).
         tabs.current?.pageUrlSnapshot?.takeIf { it.isNotEmpty() && it != Urls.DEFAULT_HOME }?.let { loadFaviconFor(it) }
     }
@@ -2926,7 +2890,7 @@ class MainActivity : AppCompatActivity() {
     private fun recordHistory(url: String, title: String) {
         val tab = tabs.current ?: return
         if (tab.incognito || Prefs.alwaysIncognito) return
-        // v1.7.6: offline archives (file://) never land in history
+        // Offline archives (file://) never land in history
         if (url.startsWith("file:") || url.startsWith("content:")) return
         if (pageHistoryUrls.isNotEmpty() && pageHistoryUrls.last() == url) return
         pageHistoryUrls.addLast(url)
@@ -2938,11 +2902,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.5: displayed-favicon key — the omnibox icon is re-set on EVERY call and
-     *  the async network refresh can only land while its key is still current.
-     *  (user: «на странице результатов Google иконка оставалась ютубовской до входа
-     *  на сайт» — whatever path missed the refresh, the icon can no longer survive
-     *  a navigation now: the synchronous letter-avatar/cache image is set first.) */
+    /** Displayed-favicon key — the omnibox icon is re-set on EVERY call and
+     *  The async network refresh can only land while its key is still current. */
     private var displayedFaviconKey: String? = null
 
     private fun loadFaviconFor(url: String) {
@@ -2957,16 +2918,16 @@ class MainActivity : AppCompatActivity() {
         val bmp = FaviconLoader.load(this, url, tabs.current?.title ?: Urls.domainOf(url))
         imgFavicon.setImageBitmap(bmp)   // COLORED original favicon — no tint even in private mode
         imgFavicon.visibility = View.VISIBLE
-        // v1.7.84: the network refresh asks a third party for this site's icon,
-        // which tells that third party the domain is being visited. Two rules
-        // follow, and neither existed before:
+        // The network refresh asks a third party for this site's icon, which
+        // tells that third party the domain is being visited. Two rules follow,
+        // and neither existed before:
         //   · never in a private tab — a browsing mode that quietly announced
         //     every domain to an outside service would be lying to the user;
         //   · never when the user has turned it off.
         // The letter avatar and whatever WebView itself reports still work, so
-        // switching this off costs appearance, not function.
-        // v1.9.24: the letter drawn above is cached too — it used to count as "an
-        // icon is there", so the real one was never fetched for that site again
+        // switching this off costs appearance, not function. The letter drawn
+        // above is cached too — it used to count as "an icon is there", so the
+        // real one was never fetched for that site again
         val privateTab = tabs.current?.incognito == true || Prefs.alwaysIncognito
         if (FaviconLoader.isLetter(url) && !privateTab) {
             ioScope.launch {
@@ -2982,7 +2943,7 @@ class MainActivity : AppCompatActivity() {
         imgFavicon.setImageBitmap(FaviconLoader.load(this, url, tabs.current?.title ?: ""))
     }
 
-    /** v1.9.24: WebView reported the icon of [view]'s page (ChromeClient). */
+    /** WebView reported the icon of [view]'s page (ChromeClient). */
     fun onFaviconChanged(view: WebView) {
         main.post {
             if (tabs.current?.webView === view) tabs.current?.pageUrlSnapshot?.let { refreshFavicon(it) }
@@ -2991,12 +2952,10 @@ class MainActivity : AppCompatActivity() {
 
     fun onMainFrameError(url: String, description: String, code: Int) {
         if (url == "about:blank") return
-        releaseHome()   // v1.9.27: the error page replaces the held home screen
-        // v1.7.39 (user: «появилось окно „Не удалось загрузить страницу", а
-        // уведомления нет; жму Повторить — сзади мелькает белый фон и красный
-        // баннер»): there were TWO error UIs fighting each other — this overlay
-        // and a separate offline banner. One is enough, so the overlay itself
-        // now states the real reason when the device is simply offline.
+        releaseHome()   // The error page replaces the held home screen
+        // There were TWO error UIs fighting each other — this overlay and a
+        // separate offline banner. One is enough, so the overlay itself now
+        // states the real reason when the device is simply offline.
         if (!isOnline()) {
             showOfflineNotice(false)
             showError(getString(R.string.net_offline), getString(R.string.net_offline_hint))
@@ -3012,7 +2971,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.50: the certificate warning, now with working buttons.
+     * The certificate warning, now with working buttons.
      *
      * The dialog is not cancellable: a tap beside it used to "close" the
      * warning while the page silently stayed blocked, which read as the
@@ -3076,30 +3035,29 @@ class MainActivity : AppCompatActivity() {
         errorOverlay.visibility = View.GONE
     }
 
-    // ---------------- v1.7.5: EDGE-SWIPE NAVIGATION GESTURES ----------------
-    // (the promised feature from the 1.7.x roadmap — swipe from the left edge to
-    // go BACK, from the right edge to go FORWARD, with a live arrow indicator).
-    // Implemented in dispatchTouchEvent: events flow to the page UNCHANGED until
-    // the gesture is confirmed (horizontal displacement beats vertical 2:1 and
-    // passes the engage threshold) — only then the rest of the stream is consumed
-    // so the page stops scrolling and the release performs the navigation.
+    // EDGE-SWIPE NAVIGATION GESTURES ---------------- (the promised feature from
+    // the 1.7.x roadmap — swipe from the left edge to go BACK, from the right
+    // edge to go FORWARD, with a live arrow indicator). Implemented in
+    // dispatchTouchEvent: events flow to the page UNCHANGED until the gesture is
+    // confirmed (horizontal displacement beats vertical 2:1 and passes the engage
+    // threshold) — only then the rest of the stream is consumed so the page stops
+    // scrolling and the release performs the navigation.
 
     private var edgeDownX = -1f
     private var edgeDownY = -1f
     private var edgeSide = 0            // 0 none, 1 left(back), 2 right(forward)
     private var edgeTracking = false
     private var edgeConsumed = false
-    /** v1.9.22: the swipe is past the point where letting go navigates (haptic tick once) */
+    /** The swipe is past the point where letting go navigates (haptic tick once) */
     private var edgeArmed = false
     private var edgeIndicator: LinearLayout? = null
 
     /** Floating accent pill with a back/forward arrow, shown mid-edge while dragging.
-     *  v1.7.6 (user: «убери тень у кнопок!»): elevation removed — the pill is now a
-     *  FLAT rounded chip without the drop shadow. */
+     *  Elevation removed — the pill is now a FLAT rounded chip without the drop
+     *  shadow. */
     private fun setupEdgeGestureIndicator() {
         val ind = LinearLayout(this).apply {
             gravity = android.view.Gravity.CENTER
-            // v1.7.38 (user: «кнопки назад-вперёд крупные, сделай аккуратнее»):
             // 40dp chip with a 20dp glyph read as a button rather than a hint.
             // 28dp chip / 15dp glyph, and a softer fill.
             setPadding(dp(7), dp(7), dp(7), dp(7))
@@ -3124,8 +3082,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** API 29+: claim the two edge strips from the system gesture zone.
-     *  v1.7.10 FIX 2a: 38dp (was 28dp) — the system back gesture was still eating
-     *  most of the detection strip; the detection strip itself is 34dp now. */
+     *  38dp (was 28dp) — the system back gesture was still eating most of the
+     *  detection strip; the detection strip itself is 34dp now. */
     private fun requestEdgeGestureExclusion() {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val w = dp(38)
@@ -3144,10 +3102,10 @@ class MainActivity : AppCompatActivity() {
         if (hasFocus && android.os.Build.VERSION.SDK_INT >= 29) {
             try { requestEdgeGestureExclusion() } catch (_: Exception) {}
         }
-        // v1.7.11: canonical immersive defense — dialogs, the WebView's own media
+        // Canonical immersive defense — dialogs, the WebView's own media
         // controls, keyboard and video overlay transitions all churn window focus
         // and used to resurrect the status bar DURING fullscreen video with
-        // nothing left to re-hide it («строка состояния не исчезает»).
+        // nothing left to re-hide it.
         if (hasFocus) keepSystemBarsHiddenIfFullscreen()
     }
 
@@ -3156,12 +3114,12 @@ class MainActivity : AppCompatActivity() {
             if (handleEdgeGesture(ev)) return true
         } catch (_: Exception) {}
         try {
-            trackDoubleTap(ev)   // v1.7.6: double-tap → top/bottom of page
+            trackDoubleTap(ev)   // Double-tap → top/bottom of page
         } catch (_: Exception) {}
         return super.dispatchTouchEvent(ev)
     }
 
-    /** v1.7.6 (user: «двойной тап — топ/низ страницы»): two clean taps within 320 ms
+    /** Two clean taps within 320 ms
      *  toggle the page between top and bottom. Skipped while the toolbar/sheets are
      *  hit, on the home screen, and on VIDEO sites — their players own double-tap
      *  gestures (YouTube seek ±10 s) which must keep working. */
@@ -3219,14 +3177,14 @@ class MainActivity : AppCompatActivity() {
             tabSwitcher.visibility == View.VISIBLE) { resetEdgeGesture(); return false }
         when (ev.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
-                // v1.7.10 FIX 2a: 26dp was too thin — on Android 10+ the system
-                // back gesture ate most of the strip before this handler could
-                // engage. Widened to 34dp (exclusion rect follows at 38dp).
+                // 26dp was too thin — on Android 10+ the system back gesture
+                // ate most of the strip before this handler could engage.
+                // Widened to 34dp (exclusion rect follows at 38dp).
                 val edge = dp(34)
                 val w = rootView.width
-                // v1.7.10 FIX 2e: a touch that starts over the toolbar never
-                // becomes an edge gesture — toolbar drags (omnibox, slot row)
-                // belong to the toolbar, not to page back/forward.
+                // A touch that starts over the toolbar never becomes an edge
+                // gesture — toolbar drags (omnibox, slot row) belong to the
+                // toolbar, not to page back/forward.
                 val overToolbar = ev.y < topBar.bottom
                 edgeSide = when {
                     overToolbar -> 0
@@ -3247,12 +3205,11 @@ class MainActivity : AppCompatActivity() {
                 val dirOk = if (edgeSide == 1) dx > 0 else dx < 0
                 val adx = kotlin.math.abs(dx)
                 val ady = kotlin.math.abs(dy)
-                // v1.7.93 (user: «в ПК режиме не всегда могу двигать страницу
-                // влево-вправо»). In desktop mode the page is wider than the
-                // screen and has to be panned sideways — and you grab near an
-                // edge to do it, which is exactly where this gesture lives. The
-                // drag was going to back/forward instead of the page, which is
-                // why it worked from the middle and not from the sides.
+                // . In desktop mode the page is wider than the screen and has
+                // to be panned sideways — and you grab near an edge to do it,
+                // which is exactly where this gesture lives. The drag was going
+                // to back/forward instead of the page, which is why it worked
+                // from the middle and not from the sides.
                 //
                 // The page wins while it still has somewhere to scroll. Once it
                 // reaches its edge the gesture engages as before, so nothing is
@@ -3268,17 +3225,17 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 if (!edgeConsumed) {
-                    // v1.7.10 FIX 2c: engage at 40dp with a slightly relaxed 1.8:1
-                    // horizontal dominance (was 46dp / 2:1 — page scroll often won).
+                    // Engage at 40dp with a slightly relaxed 1.8:1 horizontal
+                    // dominance (was 46dp / 2:1 — page scroll often won).
                     if (dirOk && adx > dp(40) && adx > ady * 1.8f) {
                         edgeConsumed = true
                         showEdgeIndicator()
                     } else if (ady > dp(30) && ady > adx * 1.4f) {
-                        // v1.7.10 FIX 2b: only a CLEARLY VERTICAL drag cancels
-                        // tracking (the page is scrolling). The old rule bailed on
-                        // any 18dp wrong-direction jitter — that is exactly why the
-                        // gestures "то работают, то нет". Wrong-way horizontal moves
-                        // simply don't engage anymore.
+                        // Only a CLEARLY VERTICAL drag cancels tracking (the page is
+                        // scrolling). The old rule bailed on any 18dp
+                        // wrong-direction jitter — that is exactly why the gestures
+                        // "sometimes they work, sometimes not". Wrong-way horizontal moves simply
+                        // don't engage anymore.
                         edgeTracking = false
                     }
                 }
@@ -3295,7 +3252,7 @@ class MainActivity : AppCompatActivity() {
                     val fired = kotlin.math.abs(dx) > dp(84)
                     hideEdgeIndicator()
                     if (ev.actionMasked != android.view.MotionEvent.ACTION_CANCEL && fired) {
-                        // v1.9.22: the same history as the Back button (home included)
+                        // The same history as the Back button (home included)
                         if (edgeSide == 1) historyBack() else historyForward()
                     }
                     val consumed = edgeConsumed
@@ -3348,9 +3305,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupErrorOverlay() {
         errorOverlay.findViewById<Button>(R.id.btnErrorRetry).setOnClickListener {
-            // v1.7.39: retrying while still offline used to reload anyway, which
-            // flashed the WebView's own white error page behind this overlay on
-            // every single tap. Check first, and just say so.
+            // Retrying while still offline used to reload anyway, which flashed
+            // the WebView's own white error page behind this overlay on every
+            // single tap. Check first, and just say so.
             if (!isOnline()) {
                 errorOverlay.findViewById<TextView>(R.id.errorTitle).text =
                     getString(R.string.net_offline)
@@ -3368,17 +3325,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateOmniboxForTab(tab: TabManager.Tab?) {
         if (tab == null || tab.isHome) {
-            // v1.5.0 FIX 6: clear UNCONDITIONALLY. The old `!omniboxInput.hasFocus()`
-            // guard left the PREVIOUS page's URL in the field when a new (incognito) home
-            // tab opened while the omnibox was focused — github.com leaked into the
-            // fresh incognito tab. Focus is never stolen here, only the text is cleared.
+            // Clear UNCONDITIONALLY. The old `!omniboxInput.hasFocus()` guard left the
+            // PREVIOUS page's URL in the field when a new (incognito) home tab opened
+            // while the omnibox was focused — github.com leaked into the fresh incognito
+            // tab. Focus is never stolen here, only the text is cleared.
             val engine = Prefs.currentEngine()
             omniboxInput.hint = getString(R.string.omnibox_engine_hint, getString(engine.nameRes))
             omniboxInput.setText("")
             imgFavicon.visibility = View.GONE
         } else {
             val url = tab.pageUrlSnapshot
-            // v1.4.2 FIX 1: percent-DECODED display URL (yandex.ru/search/?text=котики, not %D0%BA…)
+            // Percent-DECODED display URL (yandex.ru/search/?text=котики (Cyrillic), not %D0%BA…)
             if (!omniboxInput.hasFocus()) omniboxInput.setText(Urls.prettyUrl(url))
             loadFaviconFor(url)
         }
@@ -3394,8 +3351,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTabCounter() {
-        // v1.9.22: the counter counts only the tabs of the current mode — an incognito
-        // window must not reveal (or be confused by) the number of normal tabs.
+        // The counter counts only the tabs of the current mode — an incognito window
+        // must not reveal (or be confused by) the number of normal tabs.
         val incognito = tabs.current?.incognito == true
         tabCounter.text = tabs.tabs.count { it.incognito == incognito }.toString()
     }
@@ -3405,25 +3362,25 @@ class MainActivity : AppCompatActivity() {
     private fun applyIncognitoUi(incognito: Boolean) {
         if (incognito) {
             rootView.setBackgroundResource(R.drawable.bg_incognito_root)
-            // v1.5.0 FIX 4: the toolbar is the TOP of the gradient (status bar tint
-            // 0xFF2E1E4F continues seamlessly into it); was a flat #241A3D.
+            // The toolbar is the TOP of the gradient (status bar tint 0xFF2E1E4F
+            // continues seamlessly into it); was a flat #241A3D.
             topBar.setBackgroundResource(R.drawable.bg_incognito_bar)
             paintOmnibox(editing = omniboxInput.hasFocus())
             omniboxInput.setTextColor(0xFFEDE7FB.toInt())
             omniboxInput.setHintTextColor(0xFFB7A7DA.toInt())
             tabCounter.setTextColor(0xFFEDE7FB.toInt())
-            // v1.6.0 PURPLE-LEAK FIX: setBackgroundResource(same resid) early-returns in
-            // View (the existing drawable is kept) — so the purple tint set here SURVIVED
-            // the switch back to a regular tab ("иконка вкладок фиолетовая"). The tint is
-            // now applied EXPLICITLY (mutate!) in BOTH branches.
+            // SetBackgroundResource(same resid) early-returns in View (the existing
+            // drawable is kept) — so the purple tint set here SURVIVED the switch back to
+            // a regular tab. The tint is now applied
+            // EXPLICITLY (mutate!) in BOTH branches.
             tabCounter.setBackgroundResource(R.drawable.bg_tab_counter)
             tabCounter.background?.mutate()?.setTint(0xFF3B2B5E.toInt())
-            // v1.5.0 FIX 4: system bars are part of the gradient now — clearly purple,
-            // not the old flat grey-ish #1B1230.
-            window.statusBarColor = 0xFF2E1E4F.toInt()
-            window.navigationBarColor = 0xFF1F1740.toInt()
+            // System bars are part of the gradient now — clearly purple, not the old
+            // flat grey-ish #1B1230.
+            systemBars.setStatus(0xFF2E1E4F.toInt())
+            systemBars.setNav(0xFF1F1740.toInt())
             setLightStatusIcons(false)   // dark purple bg → white icons
-            setLightNavIcons(false)      // v1.6.0: nav bar icons too (was white-on-dark by luck)
+            setLightNavIcons(false)      // Nav bar icons too (was white-on-dark by luck)
             homeView.setIncognito(true)
             tabSwitcher.setIncognito(true)
         } else {
@@ -3432,8 +3389,8 @@ class MainActivity : AppCompatActivity() {
             rootView.setBackgroundColor(bg)
             topBar.setBackgroundColor(resolveThemeColor(R.attr.zToolbar))
             paintOmnibox(editing = omniboxInput.hasFocus())
-            // v1.9.22: the views whose XML takes these colors from the theme follow
-            // the user theme too (the address field, find bar, error page)
+            // The views whose XML takes these colors from the theme follow the user
+            // theme too (the address field, find bar, error page)
             omniboxInput.setTextColor(resolveThemeColor(R.attr.colorOnSurface))
             omniboxInput.setHintTextColor(resolveThemeColor(R.attr.colorOnSurfaceVariant))
             tabCounter.setTextColor(resolveThemeColor(R.attr.colorOnSurfaceVariant))
@@ -3446,85 +3403,54 @@ class MainActivity : AppCompatActivity() {
                 findBar.setBackgroundColor(t.toolbar)
                 errorOverlay.setBackgroundColor(t.background)
             }
-            // v1.6.0 PURPLE-LEAK FIX (see the incognito branch): clear the tint explicitly.
+            // (see the incognito branch): clear the tint explicitly.
             tabCounter.setBackgroundResource(R.drawable.bg_tab_counter)
             tabCounter.background?.mutate()?.setTintList(null)
-            window.statusBarColor = statusBarColorFor(bg)
-            window.navigationBarColor = bg
-            // v1.5.0 FIX 4: restore the THEME's status bar icon appearance
-            // (light theme → dark icons, dark theme → white icons).
+            systemBars.setStatus(statusBarColorFor(bg))
+            systemBars.setNav(bg)
+            // Restore the THEME's status bar icon appearance (light theme
+            // → dark icons, dark theme → white icons).
             setLightStatusIcons(themeUsesLightStatusIcons())
-            // v1.6.0 NAV-BAR FIX: light themes got a LIGHT navigation bar with the
-            // DEFAULT (white) nav icons — invisible buttons ("внизу кнопки белые и их
-            // не видно"). Icon appearance now follows the theme, same as the status bar.
+            // Light themes got a LIGHT navigation bar with the DEFAULT (white) nav icons
+            // — invisible buttons. Icon appearance
+            // now follows the theme, same as the status bar.
             setLightNavIcons(themeUsesLightStatusIcons())
             homeView.setIncognito(false)
             tabSwitcher.setIncognito(false)
             applyNavBarColor()
         }
         applyIconTints()
-        // v1.9.22: the theme is painted — a site color goes on top of it
+        // The theme is painted — a site color goes on top of it
         chromeColor = 0
         siteColorFor(tabs.current).takeIf { it != 0 }?.let { paintSiteChrome(it); chromeColor = it }
-        // v1.7.10 FIX 3b: incognito/theme repaints write statusBarColor /
+        // Incognito/theme repaints write statusBarColor /
         // systemUiVisibility and RESURRECTED the hidden status bar while a
         // fullscreen video was playing — re-assert the immersive hide then.
         keepSystemBarsHiddenIfFullscreen()
     }
 
-    /** v1.5.0 FIX 4: status bar icon appearance. `light` = "light status bar" = DARK icons
+    /** Status bar icon appearance. `light` = "light status bar" = DARK icons
      *  (light backgrounds); false → white icons (dark backgrounds). API 30+ uses
      *  WindowInsetsControllerCompat, older devices fall back to systemUiVisibility. */
-    private fun setLightStatusIcons(light: Boolean) {
-        if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = light
-        } else {
-            @Suppress("DEPRECATION")
-            val flags = window.decorView.systemUiVisibility
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = if (light)
-                flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-            else
-                flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-        }
-        // v1.7.10 FIX 3b: this write can resurrect the hidden status bar during
-        // fullscreen video — re-hide the bars if that is on screen.
-        keepSystemBarsHiddenIfFullscreen()
-    }
+    private fun setLightStatusIcons(light: Boolean) = systemBars.setStatusIcons(light)
 
-    /** v1.6.0: navigation bar icon appearance — the mirror of [setLightStatusIcons]
+    /** Navigation bar icon appearance — the mirror of [setLightStatusIcons]
      *  for the BOTTOM system bar (API 26+; below that Android never light-styled nav). */
-    private fun setLightNavIcons(light: Boolean) {
-        if (Build.VERSION.SDK_INT >= 26) {
-            if (Build.VERSION.SDK_INT >= 30) {
-                WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = light
-            } else {
-                @Suppress("DEPRECATION")
-                val flags = window.decorView.systemUiVisibility
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = if (light)
-                    flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-                else
-                    flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
-            }
-        }
-        // v1.7.10 FIX 3b: see keepSystemBarsHiddenIfFullscreen
-        keepSystemBarsHiddenIfFullscreen()
-    }
+    private fun setLightNavIcons(light: Boolean) = systemBars.setNavIcons(light)
 
-    /** v1.7.10 FIX 3: painting statusBarColor / systemUiVisibility from theme or incognito
+    /** Painting statusBarColor / systemUiVisibility from theme or incognito
      *  code paths resurrected the hidden status bar during fullscreen video. */
     private fun keepSystemBarsHiddenIfFullscreen() {
-        if (fullscreenContainer.visibility != View.VISIBLE) return
+        if (!::fullscreenContainer.isInitialized || fullscreenContainer.visibility != View.VISIBLE) return
         try {
-            // v1.7.11: a theme/incognito repaint may also have re-tinted the bars
-            // back to the theme color — repaint BLACK so a peeked bar always
-            // matches the navigation bar (user: «не чёрная как панель навигации»).
-            window.statusBarColor = android.graphics.Color.BLACK
-            window.navigationBarColor = android.graphics.Color.BLACK
-            // v1.7.12 nuclear-option re-asserts (idempotent + cheap): the window-
-            // level status-bar hide and the black window background survive any
-            // insets churn even when the hide above is defeated by the OEM ROM.
+            // A theme/incognito repaint may also have re-tinted the bars back to
+            // the theme color — repaint BLACK so a peeked bar always matches the
+            // navigation bar.
+            systemBars.setStatus(android.graphics.Color.BLACK)
+            systemBars.setNav(android.graphics.Color.BLACK)
+            // Nuclear-option re-asserts (idempotent + cheap): the window- level
+            // status-bar hide and the black window background survive any insets
+            // churn even when the hide above is defeated by the OEM ROM.
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
             val c = WindowInsetsControllerCompat(window, window.decorView)
@@ -3547,7 +3473,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyIconTints() {
         val tab = tabs.current
         val incognito = tab?.incognito == true
-        // v1.9.22: on a user theme the icons follow its bar color (any color stays readable)
+        // On a user theme the icons follow its bar color (any color stays readable)
         val custom = ThemePalette.active(this)
         val tint = if (incognito) 0xFFB7A7DA.toInt() else custom?.let { ThemePalette.onColor(it.toolbar, 0.75f) } ?: resolveThemeColor(R.attr.colorOnSurfaceVariant)
         val lockTint = if (incognito) 0xFFEDE7FB.toInt() else custom?.let { ThemePalette.onColor(it.field, 0.75f) } ?: resolveThemeColor(R.attr.colorOnSurfaceVariant)
@@ -3558,7 +3484,7 @@ class MainActivity : AppCompatActivity() {
         // favicon stays UNTINTED (colored original) — deliberate
     }
 
-    /** v1.9.22 (user: «в инкогнито при тапе на поле цвет меняется на серый»): the
+    /** The
      *  address field's background for the mode in force — incognito, a user theme
      *  or the built-in theme — in display and in edit state. The focus change used
      *  to put the built-in edit drawable back whatever the mode was. */
@@ -3572,7 +3498,7 @@ class MainActivity : AppCompatActivity() {
         if (chromeColor != 0) omniboxPill.background?.mutate()?.setTint(siteFieldColor(chromeColor))
     }
 
-    // ---------------- v1.9.22: toolbar in the site's color ----------------
+    // Toolbar in the site's color ----------------
 
     /** The site color painted on the chrome now (0 = the theme's own colors). */
     private var chromeColor = 0
@@ -3582,7 +3508,7 @@ class MainActivity : AppCompatActivity() {
      *  setting is on and a normal page is on screen (never home, private, fullscreen). */
     private fun siteColorFor(tab: TabManager.Tab?): Int {
         if (!Prefs.siteColor || tab == null || tab.incognito || tab.isHome) return 0
-        // v1.9.24: under a page palette the site's declared color is not what shows
+        // Under a page palette the site's declared color is not what shows
         if (PageTheme.palette(tabs.effectiveAppearance(tab)) != null) return 0
         if (homeView.visibility == View.VISIBLE || fullscreenContainer.visibility == View.VISIBLE) return 0
         return tab.themeColor
@@ -3595,7 +3521,7 @@ class MainActivity : AppCompatActivity() {
     /** Paints the toolbar, status bar, address field and icons in [bar]. */
     private fun paintSiteChrome(bar: Int) {
         topBar.setBackgroundColor(bar)
-        window.statusBarColor = bar
+        systemBars.setStatus(bar)
         val field = siteFieldColor(bar)
         omniboxPill.background?.mutate()?.setTint(field)
         omniboxInput.setTextColor(ThemePalette.onColor(field))
@@ -3632,16 +3558,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.9.22: through ThemePalette — a user theme paints the same chrome. */
+    /** Through ThemePalette — a user theme paints the same chrome. */
     private fun resolveThemeColor(attr: Int): Int = ThemePalette.color(this, attr)
 
     /**
-     * v1.9.23 (user: «в теме строка состояния не в цвет панели с поиском»): with
-     * the address bar on top, the status bar continues it — the toolbar color
-     * (the built-in themes have toolbar == background, a user theme may not).
-     * With the bar at the bottom the page meets the status bar: [bg].
-     * The tab switcher covers the toolbar with a page-colored surface
-     * (user: «во вкладках строка состояния светлее фона») — [bg] while it is open.
+     * With the address bar on top, the status bar continues it — the toolbar color
+     * (the built-in themes have toolbar == background, a user theme may not). With
+     * the bar at the bottom the page meets the status bar: [bg]. The tab switcher
+     * covers the toolbar with a page-colored surface — [bg] while it is open.
      */
     private fun statusBarColorFor(bg: Int): Int =
         if (Prefs.bottomSearchBar || switcherVisible) bg else resolveThemeColor(R.attr.zToolbar)
@@ -3658,8 +3582,8 @@ class MainActivity : AppCompatActivity() {
         homeView.onAiChat = { openAiChat(Prefs.engineId) }
         homeView.onEngineClick = { showEnginePicker() }
         homeView.onTool = { id -> HomeTools.run(this, id) }
-        // v1.9.22: «Continue» first offers the page this very tab left for the home
-        // screen — it comes back live (same WebView, the film at the same minute).
+        // «Continue» first offers the page this very tab left for the home screen —
+        // it comes back live (same WebView, the film at the same minute).
         homeView.onContinue = { id ->
             tabs.tabs.firstOrNull { it.id == id }?.let { t ->
                 if (t.isHome) returnToPageUnderHome(t) else tabs.select(t)
@@ -3678,12 +3602,11 @@ class MainActivity : AppCompatActivity() {
             else tabs.loadPersistedThumbnail(t) { b -> cb(b) }   // previews are never recycled now — sharing is safe
         }
         homeView.continueProvider = {
-            // v1.9.23 (user: «жму на сайт в Продолжить, потом назад — а там другой
-            // сайт, и так по кругу»): Back from a tab's first page covers it with
-            // the home screen (HOME_BEFORE) — that page was skipped here, so the
-            // card jumped to yet another tab each round. The page the home screen
-            // of THIS tab covers comes first, whatever the link; then the most
-            // recent other tab, a home-covered one included.
+            // Back from a tab's first page covers it with the home screen
+            // (HOME_BEFORE) — that page was skipped here, so the card jumped to
+            // yet another tab each round. The page the home screen of THIS tab
+            // covers comes first, whatever the link; then the most recent other
+            // tab, a home-covered one included.
             val cur = tabs.current
             fun pageOf(t: TabManager.Tab): String? =
                 if (t.isHome) t.pageUnderHome else t.pageUrlSnapshot.takeIf { it.startsWith("http") }
@@ -3699,7 +3622,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupTabSwitcher() {
         tabSwitcher.onSelect = { tab, card ->
-            // v1.9.22: the preview is taken BEFORE select() — leaving a tab refreshes
+            // The preview is taken BEFORE select() — leaving a tab refreshes
             // previews, and the card shows exactly this picture
             val shot = if (tab.isHome) tabs.homePreviewFor(tab.incognito) else tab.thumbnail
             val from = card?.takeIf { Prefs.tabAnimations }?.let { com.zephyr.browser.ui.TabZoom.boundsOf(it) }
@@ -3716,12 +3639,11 @@ class MainActivity : AppCompatActivity() {
         }
         tabSwitcher.onClose = { tab -> tabs.closeTab(tab)?.let { offerReopen(listOf(it)) } }
         tabSwitcher.onNewTab = { incognito -> tabs.newTab(Urls.DEFAULT_HOME, incognito); closeTabSwitcher() }
-        // v1.7.4: header back arrow — a VISIBLE way out of the tabs screen
+        // Header back arrow — a VISIBLE way out of the tabs screen
         tabSwitcher.onBack = { closeTabSwitcher() }
-        // v1.7.7 (user: «при очистке главной можно было выбирать какие группы вкладок
-        // очистить, какие нет»): «Закрыть все» is now a SELECTIVE checkbox dialog —
-        // ungrouped tabs, every named group, and pinned tabs each get a row; pick
-        // what dies and what survives. Pinned rows are unchecked by default.
+        // "Close all" is now a SELECTIVE checkbox dialog — ungrouped tabs, every
+        // named group, and pinned tabs each get a row; pick what dies and what
+        // survives. Pinned rows are unchecked by default.
         tabSwitcher.onCloseAll = fun(incognito: Boolean) {
             val section = if (incognito) tabs.privateTabs() else tabs.regularTabs()
             if (section.isEmpty()) {
@@ -3774,15 +3696,15 @@ class MainActivity : AppCompatActivity() {
                     if (tabs.current == null) tabs.newTab(Urls.DEFAULT_HOME, Prefs.alwaysIncognito)
                     tabs.saveSession()
                     closeTabSwitcher()
-                    // v1.9.27: «Вернуть» brings the whole batch back
+                    // "Undo" brings the whole batch back
                     if (closed > 0) offerReopen(kept, getString(R.string.ts_closed_n, closed))
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
-        // v1.5.0 FIX 4: browsing the PRIVATE section inside the switcher re-tints the
-        // system bars + toolbar purple while the switcher is open (home content is
-        // hidden behind it, so a full applyIncognitoUi is safe here).
+        // Browsing the PRIVATE section inside the switcher re-tints the system bars +
+        // toolbar purple while the switcher is open (home content is hidden behind
+        // it, so a full applyIncognitoUi is safe here).
         tabSwitcher.onSectionChange = { inc -> applyIncognitoUi(inc) }
     }
 
@@ -3792,27 +3714,26 @@ class MainActivity : AppCompatActivity() {
     fun openTabSwitcher() {
         hideUrlBarOverlay()
         switcherVisible = true
-        tabs.switcherOpen = true   // v1.7.7: persisted — survives process death
+        tabs.switcherOpen = true   // Persisted — survives process death
         tabSwitcher.setSection(tabs.current?.incognito == true)
         // the status bar now meets the switcher, not the toolbar (statusBarColorFor)
         applyIncognitoUi(tabs.current?.incognito == true)
-        // v1.4.1: freshen page previews right before showing — the current tab's WebView
-        // is attached & sized, so its card gets a live screenshot (user report: "только домик")
-        // v1.9.22 (user: «вкладки открываются с паузой»): only the page ON SCREEN can
-        // be drawn — the other WebViews are detached (a blank capture, thrown away),
-        // yet each one was rendered in software here, up to 8 of them. They were
-        // captured when they were left (TabManager.select / onPause).
+        // Freshen page previews right before showing — the current tab's WebView is attached &
+        // sized, so its card gets a live screenshot: only the page ON SCREEN can be drawn —
+        // the other WebViews are detached (a blank capture, thrown away), yet each one was
+        // rendered in software here, up to 8 of them. They were captured when they were left
+        // (TabManager.select / onPause).
         tabs.current?.takeIf { !it.isHome }?.let { tabs.captureThumbnail(it) }
-        // v1.5.0 FIX 3: the CURRENT home tab has no WebView — capture the home screen
-        // itself so its card shows a real screenshot. MUST run before refresh() below;
-        // other (non-current) home tabs fall back to the branded home mock in cards.
+        // The CURRENT home tab has no WebView — capture the home screen itself so its
+        // card shows a real screenshot. MUST run before refresh() below; other
+        // (non-current) home tabs fall back to the branded home mock in cards.
         if (tabs.current?.isHome == true && homeView.visibility == View.VISIBLE) {
             tabs.captureHomePreview(homeView, tabs.current?.incognito == true)
         }
-        // v1.4.2 FIX 4: previews also go to disk → cards have images after an app restart
+        // Previews also go to disk → cards have images after an app restart
         for (t in tabs.tabs.toList()) if (t.thumbDirty) tabs.persistThumbnail(t)
-        // v1.5.0 FIX 7: pop-in (fade + scale). Initial state is set BEFORE the view
-        // becomes visible so the first frame is already faded/scaled.
+        // Pop-in (fade + scale). Initial state is set BEFORE the view becomes
+        // visible so the first frame is already faded/scaled.
         tabSwitcher.alpha = 0f
         tabSwitcher.scaleX = 0.96f
         tabSwitcher.scaleY = 0.96f
@@ -3825,11 +3746,11 @@ class MainActivity : AppCompatActivity() {
 
     fun closeTabSwitcher() {
         switcherVisible = false
-        tabs.switcherOpen = false   // v1.7.7: persisted — survives process death
-        // v1.9.20: written after the fade — the tap must show the tab at once
+        tabs.switcherOpen = false   // Persisted — survives process death
+        // Written after the fade — the tap must show the tab at once
         main.postDelayed({ tabs.saveSession() }, 250)
         if (tabSwitcher.visibility == View.VISIBLE) {
-            // v1.5.0 FIX 7: fade out, then hide (withEndAction)
+            // Fade out, then hide (withEndAction)
             Anim.fadeOut(tabSwitcher, 140) {
                 if (!switcherVisible) tabSwitcher.visibility = View.GONE
             }
@@ -3861,11 +3782,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.55 (user on microG: «Голосовой поиск недоступен, у меня нет гугл-хлама»).
-     *
      * Voice input on Android is a RecognitionService, and a de-Googled phone has
      * none — the intent simply has nobody to answer it, which is why the button
-     * only ever produced "недоступен". So the system recogniser is now the
+     * only ever produced "unavailable". So the system recogniser is now the
      * FIRST choice, not the only one: without it, the microphone is recorded
      * here and transcribed by the user's own AI provider (see [AiVoice]).
      */
@@ -3887,7 +3806,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.79: is the Google/system recogniser the one to use?
+     * Is the Google/system recogniser the one to use?
      *
      * It is the default wherever it exists — it is the best recogniser on the
      * phone and costs nothing — but a user who does not want to talk to Google
@@ -3943,25 +3862,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.25b FIX (user: «закрыл приложение, открыл вновь, жму ИИ — вообще не
-     * открывается… открыл страницу — открылся»): the sheet used to be shown
-     * ONLY from the evaluateJavascript callback. On a cold start the home page
-     * has no WebView yet, so `webView?.evaluateJavascript` short-circuited on
-     * the null-safe call — no exception, no callback, nothing happened. The
-     * window now ALWAYS opens; the page text, when there is a page, is folded
-     * in as soon as the callback answers (guarded against a double open).
+     * The sheet used to be shown ONLY from the evaluateJavascript callback. On
+     * a cold start the home page has no WebView yet, so
+     * `webView?.evaluateJavascript` short-circuited on the null-safe call — no
+     * exception, no callback, nothing happened. The window now ALWAYS opens;
+     * the page text, when there is a page, is folded in as soon as the
+     * callback answers (guarded against a double open).
      */
     /**
-     * v1.9.23: «Применить» on a theme / home background card in the assistant.
-     * A new app theme needs the window rebuilt (styles are fixed at creation);
-     * the chat, closed by that, opens again on the same conversation. A
-     * background alone repaints the home screen in place.
+     * "Apply" on a theme / home background card in the assistant. A new
+     * app theme needs the window rebuilt (styles are fixed at creation); the
+     * chat, closed by that, opens again on the same conversation. A background
+     * alone repaints the home screen in place.
      */
     fun applyStyleFromAi(themeChanged: Boolean) {
         if (themeChanged) {
-            // the chat's keyboard must be down first: a window rebuilt while the
+            // The chat's keyboard must be down first: a window rebuilt while the
             // IME is up is laid out short, and the home background stopped
-            // halfway down the screen (user: «фон на два цвета разделён»)
+            // halfway down the screen
             try {
                 (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
                     .hideSoftInputFromWindow(window.decorView.windowToken, 0)
@@ -3985,8 +3903,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
-        // v1.9.23: after a theme from an AI card — the chat comes back first,
-        // then the activity, the owner of the picture, fades it out too
+        // After a theme from an AI card — the chat comes back first, then the
+        // activity, the owner of the picture, fades it out too
         if (reopenAiAfterRecreate) {
             reopenAiAfterRecreate = false
             main.post { if (!isFinishing) openAiChat("") }
@@ -4029,12 +3947,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------- v1.7.38: page-load progress + offline notice ----------------
+    // Page-load progress + offline notice ----------------
 
     private var pageProgress: android.widget.ProgressBar? = null
 
     /**
-     * v1.9.23 (user: «листаю mistral ai — сверху под панелью процесс загрузки»):
      * WebViews whose document is really loading, between onPageStarted and
      * onPageFinished. WebView also reports progress for same-document navigations
      * (history.replaceState / #hash changes a page makes while scrolling); those
@@ -4070,8 +3987,8 @@ class MainActivity : AppCompatActivity() {
             } ?: return
         if (percent in 1..99) {
             if (bar.visibility != View.VISIBLE) {
-                // v1.9.22: the look is chosen per load — the setting and the accent
-                // may have changed since the last one
+                // The look is chosen per load — the setting and the accent may have
+                // changed since the last one
                 val accent = com.zephyr.browser.settings.SettingsUi.accent(this)
                 if (Prefs.progressGlow) {
                     bar.progressDrawable = com.zephyr.browser.ui.GlowProgressDrawable(accent)
@@ -4104,16 +4021,16 @@ class MainActivity : AppCompatActivity() {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
             val net = cm.activeNetwork ?: return false
             val caps = cm.getNetworkCapabilities(net) ?: return false
-            // v1.7.39: INTERNET alone only means "this network is supposed to
-            // have internet" — a Wi-Fi with no uplink still reports it.
-            // VALIDATED is the one that means traffic actually gets through.
+            // INTERNET alone only means "this network is supposed to have
+            // internet" — a Wi-Fi with no uplink still reports it. VALIDATED
+            // is the one that means traffic actually gets through.
             caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         } catch (_: Throwable) { true }
     }
 
     /**
-     * Slim banner under the omnibox: «Нет подключения к интернету».
+     * Slim banner under the omnibox: "No internet connection".
      * Shown when a navigation is attempted offline, and auto-hidden the moment
      * connectivity is back.
      */
@@ -4182,10 +4099,10 @@ class MainActivity : AppCompatActivity() {
         shareLink(url, tabs.current?.title ?: url)
     }
 
-    // ---------------- v1.6.0 new actions: screenshot / PDF / page source ----------------
+    // New actions: screenshot / PDF / page source ----------------
 
     /**
-     * v1.6.0: capture the VISIBLE page as a PNG, save it into the system
+     * Capture the VISIBLE page as a PNG, save it into the system
      * Pictures/Zephyr collection (MediaStore on API 29+, legacy path below) and
      * offer a share sheet right away.
      */
@@ -4238,7 +4155,7 @@ class MainActivity : AppCompatActivity() {
         return uri
     }
 
-    /** v1.6.0: save the current page as PDF through the system print pipeline. */
+    /** Save the current page as PDF through the system print pipeline. */
     fun saveAsPdf() {
         val wv = tabs.current?.webView
         if (wv == null || tabs.current?.isHome == true) {
@@ -4254,7 +4171,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.6.0: page-source viewer — the old "print" menu action was a dead empty lambda. */
+    /** Page-source viewer — the old "print" menu action was a dead empty lambda. */
     fun showPageSource() {
         val wv = tabs.current?.webView
         if (wv == null || tabs.current?.isHome == true) {
@@ -4335,11 +4252,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = tab.title.ifEmpty { url }
-        // v1.7.96 (user: «у ярлыка иконка моего браузера, можно чтобы была
-        // иконка сайта»). Quite right: a row of shortcuts that all wear the
-        // browser's own mark is a row you cannot read. The site's icon is
-        // fetched first — off the main thread, because it may need the network
-        // — and only then is the pin requested.
+        // . Quite right: a row of shortcuts that all wear the browser's own
+        // mark is a row you cannot read. The site's icon is fetched first —
+        // off the main thread, because it may need the network — and only then
+        // is the pin requested.
         ioScope.launch {
             val site = try { siteIconFor(url, title) } catch (_: Throwable) { null }
             val icon = try { shortcutIcon(site) } catch (_: Throwable) { null }
@@ -4428,7 +4344,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.12: shares the raw crash-report text (Files launch probe dialog). */
+    /** Shares the raw crash-report text (Files launch probe dialog). */
     private fun shareCrashText(text: String) {
         try {
             startActivity(android.content.Intent(android.content.Intent.ACTION_SEND).apply {
@@ -4446,11 +4362,10 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.translate_home_blocked, Toast.LENGTH_SHORT).show()
             return
         }
-        // v1.7.7 (user: «автоперевод всей страницы инъекционно, как Chrome, без
-        // обёртки»): the Google-wrapper navigation is GONE. The page now translates
-        // IN PLACE — a script collects visible text nodes, native batches them
-        // through TranslationApi and swaps the text back. No navigation, no flash,
-        // the original is one tap away (restore kept on the tab).
+        // The Google-wrapper navigation is GONE. The page now translates IN PLACE —
+        // a script collects visible text nodes, native batches them through
+        // TranslationApi and swaps the text back. No navigation, no flash, the
+        // original is one tap away (restore kept on the tab).
         if (tab.translated) {
             restoreOriginalText()
             return
@@ -4458,8 +4373,8 @@ class MainActivity : AppCompatActivity() {
         pickTranslateLanguage()
     }
 
-    /** v1.7.14: tapping a language only SELECTS it; «Перевести» starts the work.
-     *  v1.9.23: the last language is preselected (else the app's own). */
+    /** Tapping a language only SELECTS it; "Translate" starts the work.
+     *  The last language is preselected (else the app's own). */
     private fun pickTranslateLanguage() {
         val tab = tabs.current ?: return
         val langs = resources.getStringArray(R.array.translate_langs)
@@ -4480,7 +4395,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** v1.9.23: the bar's button — original ↔ translation, in one tap. */
+    /** The bar's button — original ↔ translation, in one tap. */
     private fun toggleTranslation() {
         val tab = tabs.current ?: return
         when {
@@ -4511,7 +4426,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.7: injects the collector; chunks arrive via the bridge. */
+    /** Injects the collector; chunks arrive via the bridge. */
     private fun startInlineTranslation(target: String) {
         val tab = tabs.current ?: return
         val wv = tab.webView ?: return
@@ -4525,16 +4440,14 @@ class MainActivity : AppCompatActivity() {
         else Toast.makeText(this, R.string.translating, Toast.LENGTH_SHORT).show()
     }
 
-    /** v1.7.10 REWORK (user: «Перевод плохо работает и вообще переводит пару
-     *  слов и все!»): the bridge now receives whole GROUPS of text (the injected
-     *  collector batches ~1400 chars per call) and translates the ENTIRE batch
-     *  with ONE HTTP round-trip via TranslationApi.translateBatch — a normal
-     *  page used to fire 100-500 sequential requests (8s timeout each) and the
-     *  user saw only the first few words change. Batches may still arrive in
-     *  any order: each reply carries its own cbId, and the JS callback only
-     *  touches its own groups. */
-    private fun translateChunkInternal(jsonArray: String, cbId: Int) {
-        val tab = tabs.current ?: return
+    /** The bridge now receives whole GROUPS of text (the injected collector
+     *  batches ~1400 chars per call) and translates the ENTIRE batch with ONE
+     *  HTTP round-trip via TranslationApi.translateBatch — a normal page used to
+     *  fire 100-500 sequential requests (8s timeout each) and the user saw only
+     *  the first few words change. Batches may still arrive in any order: each
+     *  reply carries its own cbId, and the JS callback only touches its own
+     *  groups. */
+    private fun translateChunkInternal(tab: TabManager.Tab, jsonArray: String, cbId: Int) {
         val target = tab.translationTarget.ifEmpty { "ru" }
         ioScope.launch {
             val srcs = mutableListOf<String>()
@@ -4557,8 +4470,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.10: live progress — the page script reports every finished batch;
-     *  a single reused Toast shows «Перевод… N%» so the user sees it moving. */
+    /** Live progress — the page script reports every finished batch;
+     *  a single reused Toast shows "Translating… N%" so the user sees it moving. */
     private var trProgressToast: Toast? = null
     private fun translationProgressInternal(done: Int, total: Int) {
         if (total <= 0) return
@@ -4575,7 +4488,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.7: the last chunk reported done → mark the tab translated. */
+    /** The last chunk reported done → mark the tab translated. */
     fun translationFinished() {
         tabs.current?.let { it.translated = true; it.translating = false }
         trProgressToast?.cancel(); trProgressToast = null
@@ -4583,7 +4496,7 @@ class MainActivity : AppCompatActivity() {
         else Toast.makeText(this, R.string.translated_done, Toast.LENGTH_SHORT).show()
     }
 
-    /** v1.7.7: restores the original page text (originals kept by the injected script). */
+    /** Restores the original page text (originals kept by the injected script). */
     fun restoreOriginalText() {
         val wv = tabs.current?.webView ?: return
         wv.evaluateJavascript("(function(){try{window.__zephyrTrRestore&&window.__zephyrTrRestore();}catch(e){}})();", null)
@@ -4591,11 +4504,9 @@ class MainActivity : AppCompatActivity() {
         updateTranslateBar()
     }
 
-    // ---------------- v1.7.15: text-selection actions (SelWebView) ----------------
+    // Text-selection actions (SelWebView) ----------------
 
-    /** v1.7.15 (user: «можно ещё добавить в браузере при выделении куска текста
-     *  дополнительные функции: перевод выбранного итд, разные функции»):
-     *  SelWebView appends Перевести / Найти / Поделиться / Вслух to the system
+    /** SelWebView appends Translate / Find / Share / Read aloud to the system
      *  text-selection ActionMode and routes the extracted selection here.
      *  action 0 = the JS could not capture the selection → toast, don't act. */
     fun onSelectionAction(action: Int, text: String) {
@@ -4617,12 +4528,12 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: Exception) {}
             }
             com.zephyr.browser.ui.SelWebView.ACT_TTS -> speakSelection(text)
-            // v1.7.48: the selection goes straight into the assistant, with the
-            // question already written — no copy-paste dance
+            // The selection goes straight into the assistant, with the question
+            // already written — no copy-paste dance
             com.zephyr.browser.ui.SelWebView.ACT_AI_EXPLAIN ->
                 com.zephyr.browser.ai.AiAssistantSheet.askAbout(
                     this,
-                    "Объясни простыми словами:\n\n«" + text.take(3000) + "»"
+                    getString(R.string.ai_explain_prompt, text.take(3000))
                 )
             com.zephyr.browser.ui.SelWebView.ACT_AI ->
                 com.zephyr.browser.ai.AiAssistantSheet.askAbout(this, text.take(3000), ask = true)
@@ -4630,7 +4541,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.15: «Перевести» on a selection — one TranslationApi call on the IO
+    /** "Translate" on a selection — one TranslationApi call on the IO
      *  scope (the same dispatch pattern translateChunkInternal uses); the result
      *  lands in a Material dialog with a one-tap copy. Capped at 2000 chars —
      *  the free endpoint's comfortable single-request size. */
@@ -4640,8 +4551,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         Toast.makeText(this, R.string.sel_translating, Toast.LENGTH_SHORT).show()
-        // v1.9.26: the language the page translation uses — the last one chosen,
-        // else the app's own (it was always Russian)
+        // The language the page translation uses — the last one chosen, else the
+        // app's own (it was always Russian)
         val target = Prefs.translateLang.ifEmpty { java.util.Locale.getDefault().language }
         val src = text.take(2000)
         ioScope.launch {
@@ -4664,10 +4575,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.15: lazy TTS engine for «Вслух» on a selection. */
+    /** Lazy TTS engine for "Read aloud" on a selection. */
     private var tts: android.speech.tts.TextToSpeech? = null
 
-    /** v1.7.15: reads the selection aloud (system TextToSpeech, default locale).
+    /** Reads the selection aloud (system TextToSpeech, default locale).
      *  First use initializes the engine asynchronously — the utterance starts
      *  from the init callback once it reports SUCCESS. */
     private fun speakSelection(text: String) {
@@ -4709,13 +4620,12 @@ class MainActivity : AppCompatActivity() {
 
     /** Menu: clear current-site data (cookies, storage, cache) with confirmation. */
     /**
-     * v1.7.38: the fire button (user: «добавить кнопку быстрое сгорание как у
-     * duckduckgo»). One tap closes every tab and wipes the browsing trail —
-     * history, cookies, cache, site storage, form data — then drops you on a
-     * fresh home page.
+     * The fire button. One tap closes every tab and wipes the browsing trail
+     * — history, cookies, cache, site storage, form data — then drops you on
+     * a fresh home page.
      *
-     * v1.7.55: WHAT it wipes is now the user's list (Настройки → Приватность →
-     * Настроить кнопку) and the confirmation is a switch, so the button can be
+     * WHAT it wipes is now the user's list (Settings → Privacy →
+     * Customize button) and the confirmation is a switch, so the button can be
      * either "ask me, then clear the trail" or a silent panic button. The
      * defaults are unchanged: the trail goes, bookmarks and passwords stay,
      * and anything heavier has to be switched on deliberately.
@@ -4764,11 +4674,9 @@ class MainActivity : AppCompatActivity() {
         val isLink = hit.type == android.webkit.WebView.HitTestResult.SRC_ANCHOR_TYPE ||
             hit.type == android.webkit.WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
         if (!isImage && !isLink) return
-        // v1.9.23: a link's own address (for an image-link) and its text come from
+        // A link's own address (for an image-link) and its text come from
         // requestFocusNodeHref, asynchronously — the sheet opens once they are in,
-        // or after a short wait without them. (The request used to be sent to the
-        // plain `main` handler, so the link never arrived and «Открыть» on an
-        // image-link opened the image.)
+        // or after a short wait without them.
         if (isLink) {
             var opened = false
             val open: (String?, String?) -> Unit = { href, text ->
@@ -4815,7 +4723,7 @@ class MainActivity : AppCompatActivity() {
             "copy" -> copyToClipboard(url)
             "copy_link" -> copyToClipboard(linkUrl ?: url)
             "share" -> shareLink(url, url)
-            // v1.9.23: the search runs on THIS image (Lens / Yandex / Bing by address)
+            // The search runs on THIS image (Lens / Yandex / Bing by address)
             "search_image" -> tabs.newTab(SearchEngines.imageSearchByUrl(Prefs.engineId, url), tabs.current?.incognito ?: false)
             "copy_text" -> copyToClipboard(url)
             "open_external" -> try {
@@ -4839,7 +4747,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.9.23: the page image at [url] as a local file (cookies, referer and UA of the tab). */
+    /** The page image at [url] as a local file (cookies, referer and UA of the tab). */
     private fun withPageImage(url: String, use: (java.io.File) -> Unit) {
         WebImages.fetch(this, url, tabs.current?.pageUrlSnapshot,
             tabs.current?.webView?.settings?.userAgentString) { f ->
@@ -4867,23 +4775,34 @@ class MainActivity : AppCompatActivity() {
     // ---------------- downloads ----------------
 
     fun onDownloadRequested(url: String, userAgent: String?, contentDisposition: String?, mime: String?, size: Long) {
-        // v1.9.27: a tile on home that turned out to be a file — no page is coming
+        // A tile on home that turned out to be a file — no page is coming
         tabs.current?.takeIf { it === homeHeldFor }?.let { cancelHomeHold(it) }
+        val pageUrl = tabs.current?.webView?.url.orEmpty()
+        val policy = PagePolicy.downloads(pageUrl)
+        if (policy == SiteState.BLOCK) {
+            Toast.makeText(this, getString(R.string.ss_download_blocked, Urls.domainOf(pageUrl)), Toast.LENGTH_SHORT).show()
+            return
+        }
         val fromHeader = Urls.parseContentDisposition(contentDisposition)
         val wv = tabs.current?.webView
         if (fromHeader != null || wv == null) {
-            showDownloadDialog(url, userAgent, mime, size, fromHeader ?: Urls.guessName(url))
+            offerDownload(policy, url, userAgent, mime, size, fromHeader ?: Urls.guessName(url))
             return
         }
-        // v1.9.27 (user: «качает без расширения, имя — зашифрованные символы»): the
-        // name the page put on its download link (Scripts.BLOB_KEEP) — a blob:
+        // The name the page put on its download link (Scripts.BLOB_KEEP) — a blob:
         // address carries none, and WebView does not pass the download attribute
         wv.evaluateJavascript("(function(){try{return (window.__zDlNames||{})[" +
             org.json.JSONObject.quote(url) + "]||'';}catch(e){return '';}})()") { raw ->
             val given = try { org.json.JSONArray("[$raw]").optString(0) } catch (_: Exception) { "" }
                 .substringAfterLast('/').substringAfterLast('\\').trim()
-            showDownloadDialog(url, userAgent, mime, size, given.ifEmpty { Urls.guessName(url) })
+            offerDownload(policy, url, userAgent, mime, size, given.ifEmpty { Urls.guessName(url) })
         }
+    }
+
+    /** A site allowed to download (Settings → Site settings) skips the question. */
+    private fun offerDownload(policy: Int, url: String, userAgent: String?, mime: String?, size: Long, name: String) {
+        if (policy == SiteState.ALLOW) startDownload(url, userAgent, mime, name.ifEmpty { "file" })
+        else showDownloadDialog(url, userAgent, mime, size, name)
     }
 
     private fun showDownloadDialog(url: String, userAgent: String?, mime: String?, size: Long, suggested: String) {
@@ -4899,15 +4818,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun startDownload(url: String, userAgent: String? = null, mime: String? = null, name: String = Urls.guessName(url)) {
-        // v1.7.6 (user: «ссылки типа …/images?q=tbn:…»): query-only CDN URLs produce
-        // useless names ("images"); extension-less generic names get a timestamped
-        // image_ name — the engine's mime sniffing appends the real extension.
+        // Query-only CDN URLs produce useless names ("images"); extension-less
+        // generic names get a timestamped image_ name — the engine's mime sniffing
+        // appends the real extension.
         val dlName = if (name.isBlank() || name == "file" || name == "images" || name == "image" || name == "get")
             "image_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
         else name
-        // v1.7.4: data: URIs (inline base64 images — what many modern sites hand to a
+        // Data: URIs (inline base64 images — what many modern sites hand to a
         // long-press "save image") never touch the network; they are decoded and
-        // stored directly. The old engine died on them with «Загрузка не удалась».
+        // stored directly. The old engine died on them with "Download failed".
         if (url.startsWith("data:", ignoreCase = true)) {
             val parsed = DownloadEngine.parseDataUri(url)
             if (parsed == null) {
@@ -4922,8 +4841,8 @@ class MainActivity : AppCompatActivity() {
             })
             return
         }
-        // v1.7.4: blob: URLs only exist inside the page's JS context — the WebView
-        // fetches the bytes and hands them to the native bridge as base64.
+        // Blob: URLs only exist inside the page's JS context — the WebView fetches
+        // the bytes and hands them to the native bridge as base64.
         if (DownloadEngine.isBlobUrl(url)) {
             downloadBlobViaPage(url, name, mime)
             return
@@ -4932,11 +4851,10 @@ class MainActivity : AppCompatActivity() {
         val referer = tabs.current?.pageUrlSnapshot
         val ua = userAgent ?: tabs.current?.webView?.settings?.userAgentString
         val m = mime ?: DownloadEngine.guessMime(dlName)
-        // v1.7.7 (user: «уведомление загрузка началась → загрузка не удалась → фото
-        // скачал системный загрузчик»): the chain is now QUIET — the native attempt
-        // no longer posts a failure notification while fallbacks are still running.
-        // One progress notification stays alive; the single FINAL verdict is posted
-        // by whichever stage actually finishes the job.
+        // The chain is now QUIET — the native attempt no longer posts a failure
+        // notification while fallbacks are still running. One progress notification
+        // stays alive; the single FINAL verdict is posted by whichever stage
+        // actually finishes the job.
         DownloadEngine.enqueue(
             DownloadEngine.Request(url, dlName, m, ua, cookies, referer),
             quiet = true,
@@ -4946,12 +4864,12 @@ class MainActivity : AppCompatActivity() {
                     chainEntryIds.remove(url)
                     Toast.makeText(this, R.string.dl_complete, Toast.LENGTH_SHORT).show()
                 } else if (url.startsWith("http")) {
-                    // v1.7.5: retry the SAME URL INSIDE the page — the fetch runs on
-                    // the real browser network stack (cookies, TLS fingerprint, HTTP/2),
-                    // which is exactly what CDNs 403-ing our HttpURLConnection accept.
-                    // v1.7.7: final resort — the SYSTEM downloader with its own network
-                    // stack; its native notification is HIDDEN and our receiver posts
-                    // the completion from Zephyr (feels like a Zephyr download).
+                    // Retry the SAME URL INSIDE the page — the fetch runs on the real
+                    // browser network stack (cookies, TLS fingerprint, HTTP/2), which is
+                    // exactly what CDNs 403-ing our HttpURLConnection accept. Final
+                    // resort — the SYSTEM downloader with its own network stack; its
+                    // native notification is HIDDEN and our receiver posts the
+                    // completion from Zephyr (feels like a Zephyr download).
                     downloadViaPageFetch(url, dlName, m)
                 } else {
                     val quietId = chainEntryIds.remove(url)
@@ -4964,53 +4882,57 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    /** v1.7.7: download-chain journal rows per URL (quiet notifications resolved later). */
+    /** Download-chain journal rows per URL (quiet notifications resolved later). */
     private val chainEntryIds = HashMap<String, Long>()
 
-    /** v1.7.5: page-side fetch fallback — runs fetch(url) INSIDE the current page and
-     *  delivers the payload via [ZephyrBridge.onFetchData]. Fires the system
-     *  download manager if the fetch never reports back (CSP / dead page).
-     *  v1.7.6 CORS FIX (gstatic photo downloads): the old fetch used
-     *  credentials:'include' — public image CDNs answer Access-Control-Allow-Origin:*
-     *  which is REJECTED together with credentials, so every thumbnail fetch died
-     *  and fell through to the SYSTEM downloader («фотки скачались моим мобильным
-     *  загрузчиком»!). The fetch now goes WITHOUT credentials first (works for
-     *  ACAO:* hosts) and retries WITH credentials only if that fails. */
+    /** Page-side fetch fallback — runs fetch(url) INSIDE the current page and
+     *  Delivers the payload via [ZephyrBridge.onFetchData]. Fires the system download
+     *  manager if the fetch never reports back (CSP / dead page). CORS FIX (gstatic
+     *  photo downloads): the old fetch used credentials:'include' — public image CDNs
+     *  answer Access-Control-Allow-Origin:* which is REJECTED together with
+     *  credentials, so every thumbnail fetch died and fell through to the SYSTEM
+     *  downloader. The fetch now goes WITHOUT credentials first (works for ACAO:*
+     *  hosts) and retries WITH credentials only if that fails. */
     private fun downloadViaPageFetch(url: String, name: String, mime: String?) {
         val wv = tabs.current?.webView
         if (wv == null) { downloadViaSystem(url, name, tabs.current?.pageUrlSnapshot); return }
         pendingFetchUrl = url
+        val token = newPageDownloadToken()
+        val tokQ = org.json.JSONObject.quote(token)
         val urlQ = org.json.JSONObject.quote(url)
         val nameQ = org.json.JSONObject.quote(name.ifBlank { "file" })
         val mimeQ = org.json.JSONObject.quote(mime ?: "")
+        val report = "window.Zephyr.onFetchData(" + tokQ + "," + urlQ + ","
+        val fail = "try{" + report + nameQ + "," + mimeQ + ",'');}catch(e){}"
         val js = "(function(){try{" +
             "function go(inc){return fetch(" + urlQ + ",inc?{credentials:'include'}:undefined)" +
             ".then(function(r){if(!r.ok)throw 0;return r.blob();});}" +
             "go(false).catch(function(){return go(true);})" +
             ".then(function(b){" +
-            "if(b.size>14*1024*1024){try{window.Zephyr.onFetchData(" + urlQ + ",'','');}catch(e){}return;}" +
+            "if(b.size>14*1024*1024){" + fail + "return;}" +
             "var fr=new FileReader();" +
-            "fr.onload=function(){try{window.Zephyr.onFetchData(" + urlQ + "," + nameQ + "," + mimeQ + "," +
+            "fr.onload=function(){try{" + report + nameQ + "," + mimeQ + "," +
             "String(fr.result).split(',')[1]||'');}catch(e){}};" +
-            "fr.onerror=function(){try{window.Zephyr.onFetchData(" + urlQ + ",'','');}catch(e){}};" +
+            "fr.onerror=function(){" + fail + "};" +
             "fr.readAsDataURL(b);})" +
-            ".catch(function(){try{window.Zephyr.onFetchData(" + urlQ + ",'','');}catch(e){}});}catch(e){}})();"
+            ".catch(function(){" + fail + "});}catch(e){}})();"
         wv.evaluateJavascript(js, null)
         Toast.makeText(this, R.string.dl_started, Toast.LENGTH_SHORT).show()
         // watchdog: 20 s without a report → hand the URL to the system downloader
         main.postDelayed({
             if (pendingFetchUrl == url) {
                 pendingFetchUrl = null
+                pageDownloads.remove(token)   // a late answer from the page must not save it twice
                 downloadViaSystem(url, name, tabs.current?.pageUrlSnapshot)
             }
         }, 20000)
     }
 
-    /** v1.7.5 entry from the JS bridge — the page-side fetch reported back. */
+    /** Entry from the JS bridge — the page-side fetch reported back. */
     fun acceptFetchData(url: String, name: String, mime: String, b64: String) {
         if (pendingFetchUrl == url) pendingFetchUrl = null
-        if (b64.isBlank() || name.isBlank()) {
-            // v1.7.12: keep the REAL page-provided name (query-style photo URLs make
+        if (b64.isBlank()) {
+            // Keep the REAL page-provided name (query-style photo URLs make
             // Urls.guessName produce junk like "images" with no extension) and tell
             // the system downloader which page asked for the file — anti-hotlink
             // CDNs 403 requests without a Referer.
@@ -5023,8 +4945,8 @@ class MainActivity : AppCompatActivity() {
             downloadViaSystem(url, name); return
         }
         if (bytes.isEmpty()) { downloadViaSystem(url, name); return }
-        // v1.7.7: the page-fetch stage succeeded — resolve the chain's quiet row
-        // with the success (a fresh row is created by enqueueBytes for the record).
+        // The page-fetch stage succeeded — resolve the chain's quiet row with the
+        // success (a fresh row is created by enqueueBytes for the record).
         val quietId = chainEntryIds.remove(url)
         if (quietId != null) DownloadEngine.clearNotification(quietId)
         DownloadEngine.enqueueBytes("fetch:", name, mime, bytes, onFinish = { ok ->
@@ -5032,8 +4954,8 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    /** v1.7.5 LAST RESORT: the system DownloadManager (its own network stack, own
-     *  notification). v1.7.6: the file now lands in the PUBLIC Downloads folder
+    /** The system DownloadManager (its own network stack, own
+     *  Notification). The file now lands in the PUBLIC Downloads folder
      * (the old app-external target was undiscoverable for the user) and the row is
      * journaled in our Downloads panel — App.kt's ACTION_DOWNLOAD_COMPLETE receiver
      * finalizes it when the system finishes. */
@@ -5060,8 +4982,8 @@ class MainActivity : AppCompatActivity() {
                     if (it.isNotBlank()) rq.addRequestHeader("Cookie", it)
                 }
             } catch (_: Exception) {}
-            // v1.7.12: anti-hotlink CDNs 403 the system downloader without a
-            // Referer — pass the page URL along like the native engine does.
+            // Anti-hotlink CDNs 403 the system downloader without a Referer
+            // — pass the page URL along like the native engine does.
             if (!referer.isNullOrBlank()) {
                 try { rq.addRequestHeader("Referer", referer) } catch (_: Exception) {}
             }
@@ -5074,9 +4996,9 @@ class MainActivity : AppCompatActivity() {
                         path = "dm:$id", size = 0, status = 0))
                 } catch (_: Exception) {}
             }
-            // v1.7.7: resolve the QUIET chain row — the system stage took over; the
-            // App.kt ACTION_DOWNLOAD_COMPLETE receiver finishes the journal entry and
-            // posts the completion as a ZEPHYR notification (system one is hidden).
+            // Resolve the QUIET chain row — the system stage took over; the App.kt
+            // ACTION_DOWNLOAD_COMPLETE receiver finishes the journal entry and posts
+            // the completion as a ZEPHYR notification (system one is hidden).
             val quietId = chainEntryIds.remove(url)
             if (quietId != null) DownloadEngine.clearNotification(quietId)
             Toast.makeText(this, R.string.dl_system_queued, Toast.LENGTH_SHORT).show()
@@ -5093,7 +5015,7 @@ class MainActivity : AppCompatActivity() {
     /** URL of the download currently being retried inside the page (watchdog slot). */
     private var pendingFetchUrl: String? = null
 
-    /** v1.7.4: fetches a blob: URL inside the page (the ONLY place it exists) and
+    /** Fetches a blob: URL inside the page (the ONLY place it exists) and
      *  delivers the bytes to [com.zephyr.browser.MainActivity.ZephyrBridge.onBlobData]. */
     private fun downloadBlobViaPage(url: String, name: String, mime: String?) {
         val wv = tabs.current?.webView
@@ -5101,17 +5023,18 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.dl_failed, Toast.LENGTH_SHORT).show()
             return
         }
+        val tokQ = org.json.JSONObject.quote(newPageDownloadToken())
         val urlQ = org.json.JSONObject.quote(url)
         val nameQ = org.json.JSONObject.quote(name.ifBlank { "file" })
         val mimeQ = org.json.JSONObject.quote(mime ?: "")
-        // v1.9.27: the Blob the page kept (Scripts.BLOB_KEEP) first — the page may
-        // have revoked the address already; a failure is REPORTED (empty payload →
+        // The Blob the page kept (Scripts.BLOB_KEEP) first — the page may have
+        // revoked the address already; a failure is REPORTED (empty payload →
         // «download failed») instead of the silent «started» and nothing after it
-        val js = "(function(){function fail(){try{window.Zephyr.onBlobData(" + nameQ + "," + mimeQ + ",'');}catch(e){}}" +
+        val js = "(function(){function fail(){try{window.Zephyr.onBlobData(" + tokQ + "," + nameQ + "," + mimeQ + ",'');}catch(e){}}" +
             "try{var k=window.__zBlobs&&window.__zBlobs[" + urlQ + "];" +
             "(k?Promise.resolve(k):fetch(" + urlQ + ").then(function(r){return r.blob();}))" +
             ".then(function(b){var fr=new FileReader();" +
-            "fr.onload=function(){try{window.Zephyr.onBlobData(" + nameQ + "," + mimeQ + "," +
+            "fr.onload=function(){try{window.Zephyr.onBlobData(" + tokQ + "," + nameQ + "," + mimeQ + "," +
             "String(fr.result).split(',')[1]||'');}catch(e){}};" +
             "fr.onerror=fail;fr.readAsDataURL(b);})" +
             ".catch(fail);}catch(e){fail();}})();"
@@ -5119,7 +5042,7 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, R.string.dl_started, Toast.LENGTH_SHORT).show()
     }
 
-    /** v1.7.4: entry point from the JS bridge — a blob: payload fetched by the page. */
+    /** Entry point from the JS bridge — a blob: payload fetched by the page. */
     fun acceptBlobDownload(name: String, mime: String, b64: String) {
         if (b64.isBlank()) {
             Toast.makeText(this, R.string.dl_failed, Toast.LENGTH_SHORT).show()
@@ -5185,122 +5108,16 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- permissions & geo ----------------
 
-    fun requestGeolocation(origin: String, callback: GeolocationPermissions.Callback) {
-        lastGeoOrigin = origin
-        lastGeoCallback = callback
-        val originHost = Urls.domainOf(origin)
-        ioScope.launch {
-            var decision: Int? = null
-            try { decision = db.sitePermissionDao().byOrigin(origin)?.location } catch (_: Exception) {}
-            main.post {
-                when (decision) {
-                    1 -> geoRespond(true)
-                    0 -> geoRespond(false)
-                    else -> {
-                        ZDialogBuilder(this@MainActivity)
-                            .setTitle(R.string.geo_title)
-                            .setMessage(getString(R.string.geo_msg, originHost))
-                            .setPositiveButton(R.string.allow) { _, _ ->
-                                rememberPermission(origin, "location", 1)
-                                geoRespond(true)
-                            }
-                            .setNegativeButton(R.string.block) { _, _ ->
-                                rememberPermission(origin, "location", 0)
-                                geoRespond(false)
-                            }
-                            .show()
-                    }
-                }
-            }
-        }
-    }
-
-    private fun geoRespond(allow: Boolean) {
-        val cb = lastGeoCallback ?: return
-        val origin = lastGeoOrigin ?: return
-        cb.invoke(origin, allow, false)
-        if (allow) {
-            // also needs app-level permission
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), GEO_PERM_RC)
-            }
-        }
-    }
-
-    fun requestWebPermission(request: PermissionRequest) {
-        pendingPermissionRequest = request
-        val perms = request.resources
-        val needsCamera = perms.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-        val needsMic = perms.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-        val origin = (request.origin?.toString() ?: "").removeSuffix("/")
-        if (!needsCamera && !needsMic) {
-            request.deny()
-            return
-        }
-        val what = when {
-            needsCamera && needsMic -> getString(R.string.perm_camera_mic)
-            needsCamera -> getString(R.string.perm_camera)
-            else -> getString(R.string.perm_mic)
-        }
-        ZDialogBuilder(this)
-            .setTitle(R.string.perm_title)
-            .setMessage(getString(R.string.perm_msg, what, Urls.domainOf(origin)))
-            .setPositiveButton(R.string.allow) { _, _ ->
-                val appPerms = buildList {
-                    if (needsCamera) add(Manifest.permission.CAMERA)
-                    if (needsMic) add(Manifest.permission.RECORD_AUDIO)
-                }
-                val missing = appPerms.filter {
-                    ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-                }
-                if (missing.isEmpty()) {
-                    pendingPermissionRequest?.grant(request.resources)
-                } else {
-                    requestPermissions(missing.toTypedArray(), if (needsCamera) CAMERA_PERM_RC else MIC_PERM_RC)
-                }
-            }
-            .setNegativeButton(R.string.block) { _, _ -> pendingPermissionRequest?.deny() }
-            .show()
-    }
-
-    fun cancelPermissionRequest(request: PermissionRequest?) {
-        request?.deny()
-        if (pendingPermissionRequest === request) pendingPermissionRequest = null
-    }
-
-    private fun rememberPermission(origin: String, field: String, value: Int) {
-        ioScope.launch {
-            try {
-                val dao = db.sitePermissionDao()
-                val existing = dao.byOrigin(origin)
-                val updated = when (field) {
-                    "location" -> (existing ?: SitePermissionEntity(origin)).copy(location = value)
-                    "camera" -> (existing ?: SitePermissionEntity(origin)).copy(camera = value)
-                    else -> (existing ?: SitePermissionEntity(origin)).copy(mic = value)
-                }
-                dao.insert(updated)
-            } catch (_: Exception) {}
-        }
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val granted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
         when (requestCode) {
-            CAMERA_PERM_RC -> pendingPermissionRequest?.let {
-                if (granted) it.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-                else it.deny()
-            }
-            MIC_PERM_RC -> pendingPermissionRequest?.let {
-                if (granted) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-                else it.deny()
-            }
-            // v1.7.55: the provider-side voice route asks for the microphone on
-            // first use — carry on into it instead of making the user tap again
+            SITE_PERM_RC -> webPermissions.onAppPermissionResult(granted)
+            // The provider-side voice route asks for the microphone on first
+            // use — carry on into it instead of making the user tap again
             VOICE_RC -> if (granted) startVoiceSearch()
             CAMERA_AI_RC -> if (granted) openAiCamera()
-            // v1.7.69: the same resume for the AI composer microphone
+            // The same resume for the AI composer microphone
             AI_VOICE_RC -> {
                 val cb = pendingAiVoice
                 pendingAiVoice = null
@@ -5310,12 +5127,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.1 FIX 3: one-time polite ask for the permissions a browser actually needs —
-     * media/storage access for downloads and (on Android 13+) notifications. The
-     * "asked_v171" flag is written BEFORE the ask, so this fires exactly once ever and
-     * denial is final (and silent). Already-granted entries are filtered out; when the
-     * platform auto-satisfies everything, no dialog is shown at all. No rationale UI —
-     * the system dialog names the permissions itself.
+     * One-time polite ask for the permissions a browser actually needs — media/storage
+     * access for downloads and (on Android 13+) notifications. The "asked_v171" flag
+     * is written BEFORE the ask, so this fires exactly once ever and denial is final
+     * (and silent). Already-granted entries are filtered out; when the platform
+     * auto-satisfies everything, no dialog is shown at all. No rationale UI — the
+     * system dialog names the permissions itself.
      */
     private fun maybeAskStartupPermissions() {
         val sp = getSharedPreferences("zephyr_perms", Context.MODE_PRIVATE)
@@ -5370,14 +5187,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------- v1.7.25: AI chat attachments ----------------
+    // AI chat attachments ----------------
 
     /** Set by the AI chat sheet right before it opens the system picker. */
     var aiAttachCallback: ((List<Uri>) -> Unit)? = null
 
     /** Open the system picker for the AI chat: images only, or any document. */
     /**
-     * v1.7.76: the camera as an input to the assistant.
+     * The camera as an input to the assistant.
      *
      * Asks for the permission first when it is missing, because CameraX simply
      * shows a black preview otherwise and the user is left guessing.
@@ -5399,9 +5216,6 @@ class MainActivity : AppCompatActivity() {
     fun pickAiAttachment(imagesOnly: Boolean, onPicked: (List<Uri>) -> Unit) {
         aiAttachCallback = onPicked
 
-        // v1.7.78 (user: «в пункте изображения открывается внутренняя память,
-        // а приложения галереи нет — так удобнее найти фото быстрее»).
-        //
         // ACTION_OPEN_DOCUMENT speaks only to document providers, which is why
         // it showed a file tree and no gallery. For pictures the right verb is
         // GET_CONTENT through a chooser: the gallery, the photo apps and the
@@ -5429,10 +5243,9 @@ class MainActivity : AppCompatActivity() {
             type = if (imagesOnly) "image/*" else "*/*"
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            // v1.7.69 FIX (user: «выбираешь Документы — а там и фото тоже»).
-            // "image/*" was in this list, so the document picker offered the
-            // whole gallery. Documents are documents; photos have their own
-            // entry in the menu.
+            // . "image/*" was in this list, so the document picker offered
+            // the whole gallery. Documents are documents; photos have their
+            // own entry in the menu.
             if (!imagesOnly) putExtra(
                 Intent.EXTRA_MIME_TYPES,
                 arrayOf(
@@ -5455,14 +5268,11 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    /** v1.7.26: dictate straight into the AI chat composer. */
+    /** Dictate straight into the AI chat composer. */
     var aiVoiceCallback: ((String) -> Unit)? = null
 
     /**
-     * v1.7.69 FIX (user: «на главном экране голос работает, а в диалоге ИИ
-     * пишет „недоступен" — там две разные реализации?»).
-     *
-     * There were. v1.7.55 gave [startVoiceSearch] a fallback for phones without
+     * There were. Gave [startVoiceSearch] a fallback for phones without
      * Google's recogniser — record here, transcribe through the user's own AI
      * provider — and this one, written earlier and living a few lines away,
      * never got it. Fixing one button and not looking for the other was my
@@ -5497,7 +5307,7 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
             AUTH_RC -> {
-                // v1.4.2 FIX 7: device credential confirmed → inject the saved login
+                // Device credential confirmed → inject the saved login
                 if (resultCode == Activity.RESULT_OK) performPendingAutofill()
                 else { pendingAutofillTab = null; pendingAutofillCreds = null }
             }
@@ -5550,7 +5360,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------- v1.9.22: media outside the page, tab memory, recovery ----------------
+    // Media outside the page, tab memory, recovery ----------------
 
     /** Asks the page (every frame) to show its video over the whole viewport,
      *  or to put it back. Used where the WebView is shown smaller than the page
@@ -5566,17 +5376,16 @@ class MainActivity : AppCompatActivity() {
     private fun isInPipMode(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
 
-    /** v1.9.26: the tab whose page keeps «seeing» itself visible while the browser
+    /** The tab whose page keeps «seeing» itself visible while the browser
      *  is away (read by the bridge from page threads; -1 = none). */
     @Volatile private var keepPlayingTabId = -1L
 
     /** The tab whose media goes on while the browser is not in front: the
      *  video in the PiP window, or with «background playback» the tab that plays. */
     private fun mediaKeepAliveTab(): TabManager.Tab? {
-        // v1.9.26 (user: «при сворачивании появляется мини-плеер и ставится на
-        // паузу»): the PiP window is only REQUESTED in onUserLeaveHint — onPause
-        // comes before the system reports the mode, so the playing tab was paused
-        // on its way into the window. The tab the window was asked for counts now.
+        // The PiP window is only REQUESTED in onUserLeaveHint — onPause comes
+        // before the system reports the mode, so the playing tab was paused on its
+        // way into the window. The tab the window was asked for counts now.
         pipTab?.let { return it }
         if (isInPipMode()) return tabs.current
         if (!Prefs.bgPlayback) return null
@@ -5605,13 +5414,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.9.26 (user: «видео играет, иду в настройки — мерцает, видео уходит в
-     * плавающий, потом открываются настройки»): Android reports a user leave
-     * also when the app opens a screen of its own, and the video was floated
-     * and sent to PiP on the way to Settings. The browser's own screens are not
-     * a leave — they are started as such (FLAG_ACTIVITY_NO_USER_ACTION), so
-     * only Home / another app brings the PiP window. Every start path
-     * (startActivity, result launchers) ends here.
+     * Android reports a user leave also when the app opens a screen of its own,
+     * and the video was floated and sent to PiP on the way to Settings. The
+     * browser's own screens are not a leave — they are started as such
+     * (FLAG_ACTIVITY_NO_USER_ACTION), so only Home / another app brings the PiP
+     * window. Every start path (startActivity, result launchers) ends here.
      */
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
         if (intent.component?.packageName == packageName || intent.`package` == packageName) {
@@ -5621,10 +5428,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Home pressed while a video plays → the video goes on in the system PiP window.
-     *  v1.9.26 (user: «два плеера — оставь только плавающий»): there is ONE player.
-     *  A video playing on the page (or in fullscreen) is floated first, exactly as
-     *  the menu does, and the PiP window shows the floating player — the old
-     *  separate path, which moved the whole page into the window, is gone. */
+     *  There is ONE player. A video playing on the page (or in fullscreen) is
+     *  floated first, exactly as the menu does, and the PiP window shows the
+     *  floating player — the old separate path, which moved the whole page into the
+     *  window, is gone. */
     private fun enterPipIfPlaying() {
         if (!Prefs.autoPip || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
@@ -5652,13 +5459,11 @@ class MainActivity : AppCompatActivity() {
         super.onPictureInPictureModeChanged(inPip, newConfig)
         if (inPip) { showPipSurface(); return }
         hidePipSurface()
-        // v1.9.27 (user: «развернуть из окна — открывается браузер с плавающим,
-        // жму ещё раз — только тогда сайт; крестик на окне — видео играет
-        // дальше»): leaving the system window is one of two things, told apart
-        // by the lifecycle as Android documents it. ✕ closed it: the activity
-        // stays stopped — the player is closed for good (media paused, the
-        // floating player and the media card gone). Expand: the user wants the
-        // video — straight back to its page, not to the floating player.
+        // Leaving the system window is one of two things, told apart by the
+        // lifecycle as Android documents it. ✕ closed it: the activity stays
+        // stopped — the player is closed for good (media paused, the floating
+        // player and the media card gone). Expand: the user wants the video —
+        // straight back to its page, not to the floating player.
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
             closeFloatingPlayer()
         } else {
@@ -5671,10 +5476,9 @@ class MainActivity : AppCompatActivity() {
     private var pipFloatPlace: PipFloatPlace? = null
 
     /** The floating window becomes the whole PiP window: only the video shows
-     *  (its stage keeps the page laid out at full size — see FloatStage).
-     *  v1.9.26 (user: «двигаю картинку в картинке — чёрный фон поверх видео»):
-     *  set up once per PiP session — a second call saved the window it had
-     *  itself made full-size as the place to return to. */
+     *  (its stage keeps the page laid out at full size — see FloatStage). Set
+     *  up once per PiP session — a second call saved the window it had itself
+     *  made full-size as the place to return to. */
     private fun showPipSurface() {
         if (pipFloatPlace != null) return
         val fw = floatingWindow ?: return
@@ -5786,8 +5590,8 @@ class MainActivity : AppCompatActivity() {
     fun createPopupWebView(parent: WebView?): WebView {
         val incognito = tabs.current?.incognito ?: false
         val opener = tabs.current
-        // v1.9.22: born in the background; PopupGuard shows it once its first
-        // URL is known not to be an ad (no opener: nothing to judge against)
+        // Born in the background; PopupGuard shows it once its first URL is
+        // known not to be an ad (no opener: nothing to judge against)
         val tab = tabs.newTab("about:blank", incognito, select = opener == null)
         if (opener != null) popupGuard.register(tab, opener)
         val wv = tabs.ensureWebView(tab)
@@ -5795,10 +5599,10 @@ class MainActivity : AppCompatActivity() {
         return wv
     }
 
-    // ---------------- v1.9.27: recently closed tabs ----------------
+    // Recently closed tabs ----------------
 
     /**
-     * The «Вкладка закрыта · Вернуть» bar after the user closed tabs (Prefs.closedTabUndo).
+     * The "Tab closed · Undo" bar after the user closed tabs (Prefs.closedTabUndo).
      * The tabs are in RecentlyClosed either way; the bar is the quick way back.
      */
     fun offerReopen(entries: List<RecentlyClosed.Entry>, message: String? = null) {
@@ -5831,8 +5635,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.9.27: the install window for a userscript link: what the script is, where
-     * it runs, which hosts it may contact (@connect) and which libraries it loads
+     * The install window for a userscript link: what the script is, where it runs,
+     * which hosts it may contact (@connect) and which libraries it loads
      * (@require) — the user decides with that in front of them. A script already
      * installed (same name + namespace) is updated in place, keeping its data.
      */
@@ -5857,10 +5661,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** [widened]: an update that asks for more than the installed version (ScriptInstaller.widens). */
     private fun showUserscriptInstall(code: String, meta: com.zephyr.browser.userscripts.UserScriptMeta,
-                                      same: com.zephyr.browser.db.ScriptEntity?) {
+                                      same: com.zephyr.browser.db.ScriptEntity?, widened: Boolean = false) {
         val oldVer = same?.let { com.zephyr.browser.userscripts.UserScriptMeta.parse(it.code).version }
         val sb = StringBuilder()
+        if (widened) sb.append(getString(R.string.us_update_wider)).append("\n\n")
         if (meta.version.isNotBlank()) sb.append(getString(R.string.us_version, meta.version))
         if (oldVer != null) sb.append("  ").append(getString(R.string.us_installed, oldVer.ifBlank { "?" }))
         val nl = "\n"
@@ -5910,7 +5716,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** v1.9.27: once a day, userscripts with an update source get their newer version. */
+    /** Once a day, userscripts with an update source get their newer version. */
     private fun maybeUpdateUserscripts() {
         if (!Prefs.scriptAutoUpdate) return
         val now = System.currentTimeMillis()
@@ -5918,14 +5724,16 @@ class MainActivity : AppCompatActivity() {
         Prefs.setScriptUpdateAt(now)
         val app = applicationContext
         ioScope.launch {
-            val n = try { com.zephyr.browser.userscripts.ScriptInstaller.checkUpdates(app) } catch (_: Throwable) { 0 }
-            if (n > 0) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                Toast.makeText(app, getString(R.string.us_updated_n, n), Toast.LENGTH_SHORT).show()
+            val r = try { com.zephyr.browser.userscripts.ScriptInstaller.checkUpdates(app) } catch (_: Throwable) { null }
+                ?: return@launch
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (r.updated > 0) Toast.makeText(app, getString(R.string.us_updated_n, r.updated), Toast.LENGTH_SHORT).show()
+                if (!isFinishing) r.needReview.forEach { showUserscriptInstall(it.code, it.meta, it.installed, widened = true) }
             }
         }
     }
 
-    /** v1.9.27: GM_openInTab — a script opens a page in a new tab. */
+    /** GM_openInTab — a script opens a page in a new tab. */
     fun openTabFromScript(url: String, background: Boolean) {
         val inc = tabs.current?.incognito == true
         if (background) {
@@ -5936,31 +5744,30 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.9.27: a userscript's menu command tapped in the browser menu. */
+    /** A userscript's menu command tapped in the browser menu. */
     fun runScriptCommand(c: com.zephyr.browser.userscripts.GmBridge.Command) {
         tabs.current?.gmBridge?.fire(c)
     }
 
-    /** The «Недавно закрытые» panel (laid out like History). */
+    /** The "Recently closed" panel (laid out like History). */
     fun showRecentlyClosed() = openPanel("recent")
 
     fun closePopup(webView: WebView) {
         tabs.tabs.firstOrNull { it.webView === webView }?.let { popupGuard.forget(it); tabs.closeTab(it, remember = false) }   // the page closed itself
     }
 
-    // v1.7.10 FIX 3c: delayed re-asserts that re-hide the system bars while a
-    // fullscreen video plays (removed in exitFullscreen / onDestroy).
+    // Delayed re-asserts that re-hide the system bars while a fullscreen
+    // video plays (removed in exitFullscreen / onDestroy).
     private var fullscreenReassert1: Runnable? = null
     private var fullscreenReassert2: Runnable? = null
 
     fun enterFullscreen(view: View) {
-        // v1.9.23 (user: «жму плавающий — играет и тут же пауза, жму плей —
-        // секунду играет и снова пауза»): the floated page is laid out in a
-        // landscape mini viewport, and YouTube asks for fullscreen the moment
-        // it plays there. Shown over the whole browser, that fullscreen was
-        // dropped again and the player paused. A fullscreen that can only have
-        // come from the floated page stays in the mini window — the same state
-        // a float started from fullscreen is in.
+        // The floated page is laid out in a landscape mini viewport, and
+        // YouTube asks for fullscreen the moment it plays there. Shown over
+        // the whole browser, that fullscreen was dropped again and the player
+        // paused. A fullscreen that can only have come from the floated page
+        // stays in the mini window — the same state a float started from
+        // fullscreen is in.
         if (hostFullscreenInFloat(view)) return
         fullscreenContainer.removeAllViews()
         fullscreenContainer.addView(view, FrameLayout.LayoutParams(
@@ -5971,18 +5778,17 @@ class MainActivity : AppCompatActivity() {
         addFullscreenFloatButton()
     }
 
-    /** v1.7.18: the immersive / flag / black-paint walls of enterFullscreen,
+    /** The immersive / flag / black-paint walls of enterFullscreen,
      *  extracted so expandFloatingVideo can put the SAME walls back up when the
      *  floated fullscreen video returns to the overlay (nothing else changed). */
     private fun enterFullscreenChrome() {
         // the fullscreen film keeps the screen awake (re-asserted — exitFullscreen
         // clears the flag and expandFloatingVideo comes through here)
         try { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } catch (_: Exception) {}
-        // v1.7.7 FIX (user: «фильм на весь экран — панель состояния и навигации не
-        // уходят, вертикально смотреть неудобно»): a fullscreen video now enters
-        // true immersive mode — status + navigation bars hide with the swipe-to-
-        // reveal behavior, and the display cutout switches to shortEdges so the
-        // video isn't clipped by a notch in landscape/portrait fullscreen.
+        // A fullscreen video now enters true immersive mode — status + navigation
+        // bars hide with the swipe-to- reveal behavior, and the display cutout
+        // switches to shortEdges so the video isn't clipped by a notch in
+        // landscape/portrait fullscreen.
         try {
             if (Build.VERSION.SDK_INT >= 28) {
                 val lp = window.attributes
@@ -5994,10 +5800,9 @@ class MainActivity : AppCompatActivity() {
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             c.hide(WindowInsetsCompat.Type.systemBars())
         } catch (_: Exception) {}
-        // v1.7.12 NUCLEAR OPTION (user: «строка состояния всё ещё тёмная — в цвет
-        // темы» after two immersive fixes): the insets hide alone can be defeated by
-        // OEM ROMs, and a peeking/visible bar can render the WINDOW BACKGROUND
-        // (theme color) when statusBarColor writes are ignored. Three more walls:
+        // The insets hide alone can be defeated by OEM ROMs, and a peeking/visible
+        // bar can render the WINDOW BACKGROUND (theme color) when statusBarColor
+        // writes are ignored. Three more walls:
         // 1) FLAG_FULLSCREEN — the window-level status-bar hide that no insets
         //    churn can resurrect (works on every ROM);
         // 2) the WINDOW BACKGROUND itself painted black — a transparent bar can
@@ -6009,22 +5814,18 @@ class MainActivity : AppCompatActivity() {
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK))
         } catch (_: Exception) {}
         try { fullscreenContainer.setBackgroundColor(android.graphics.Color.BLACK) } catch (_: Exception) {}
-        // v1.7.11 FIX (user: «в полноэкранном строка состояния не ЧЁРНАЯ как панель
-        // навигации, а тёмная — в цвет темы»): the window kept painting the THEME
-        // color into statusBarColor (applyIncognitoUi) — so whenever the bar was
-        // visible (peeked, or resurrected by a late clobber) it showed the theme
-        // tint while the nav bar looked properly black. In fullscreen BOTH bars
-        // are now painted pure BLACK with white icons — identical appearance,
-        // exactly like the navigation bar.
+        // The window kept painting the THEME color into statusBarColor
+        // (applyIncognitoUi) — so whenever the bar was visible (peeked, or
+        // resurrected by a late clobber) it showed the theme tint while the nav bar
+        // looked properly black. In fullscreen BOTH bars are now painted pure BLACK
+        // with white icons — identical appearance, exactly like the navigation bar.
         paintBarsForFullscreen()
-        // v1.7.10 FIX 3c (user: «при полноэкранном строка состояния в тёмный
-        // красится и не исчезает! а нижняя панель навигации всё правильно —
-        // уходит»): page-load / theme / incognito callbacks firing right after the
-        // video goes fullscreen re-write statusBarColor & systemUiVisibility and
+        // Page-load / theme / incognito callbacks firing right after the video
+        // goes fullscreen re-write statusBarColor & systemUiVisibility and
         // resurrect the status bar one shot (the nav bar survived only because
         // nothing re-painted it). Two delayed re-asserts defeat those clobbers;
-        // exitFullscreen and onDestroy remove the runnables so they can never
-        // hide the bars AFTER the video ends.
+        // exitFullscreen and onDestroy remove the runnables so they can never hide
+        // the bars AFTER the video ends.
         fullscreenReassert1?.let { main.removeCallbacks(it) }
         fullscreenReassert2?.let { main.removeCallbacks(it) }
         fullscreenReassert1 = Runnable { fullscreenReassert1 = null; keepSystemBarsHiddenIfFullscreen() }
@@ -6033,13 +5834,12 @@ class MainActivity : AppCompatActivity() {
             .also { main.postDelayed(it, 1000) }
     }
 
-    /** v1.7.17 (user: «добавь... плавающий плеер для видео будет удобно для
-     *  серфинга и просмотра в тоже время видео или музыки»): a compact button
-     *  over the fullscreen video (top-end, clear of the cutout) shrinks THIS
-     *  tab into the draggable mini window. LAST child → draws above the video;
-     *  exitFullscreen's removeAllViews drops it together with the video view.
-     *  v1.7.18: extracted — expandFloatingVideo re-adds the button when the
-     *  film returns to the overlay, so it can be minimized again. */
+    /** A compact button over the fullscreen video (top-end, clear of the
+     *  cutout) shrinks THIS tab into the draggable mini window. LAST child →
+     *  draws above the video; exitFullscreen's removeAllViews drops it
+     *  together with the video view. Extracted — expandFloatingVideo re-adds
+     *  the button when the film returns to the overlay, so it can be minimized
+     *  again. */
     private fun addFullscreenFloatButton() {
         try {
             val floatBtn = ImageButton(this).apply {
@@ -6061,13 +5861,13 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.11: while a fullscreen video plays, both system bars are painted
+    /** While a fullscreen video plays, both system bars are painted
      *  BLACK (like the navigation bar) with white icons — no theme tint can
      *  leak into the peek scrim anymore. */
     private fun paintBarsForFullscreen() {
         try {
-            window.statusBarColor = android.graphics.Color.BLACK
-            window.navigationBarColor = android.graphics.Color.BLACK
+            systemBars.setStatus(android.graphics.Color.BLACK)
+            systemBars.setNav(android.graphics.Color.BLACK)
         } catch (_: Exception) {}
         // white icons on the black bars (setLight* re-hides the bars too —
         // harmless: we're in fullscreen and WANT them hidden)
@@ -6075,20 +5875,20 @@ class MainActivity : AppCompatActivity() {
         setLightNavIcons(false)
     }
 
-    /** v1.7.11: restores the REAL bar colors after fullscreen — incognito keeps
+    /** Restores the REAL bar colors after fullscreen — incognito keeps
      *  its purple gradient pair, normal tabs get the theme background + the
      *  theme's icon appearance (mirrors applyIncognitoUi). */
     private fun restoreBarsAfterFullscreen() {
         try {
             if (tabs.current?.incognito == true) {
-                window.statusBarColor = 0xFF2E1E4F.toInt()
-                window.navigationBarColor = 0xFF1F1740.toInt()
+                systemBars.setStatus(0xFF2E1E4F.toInt())
+                systemBars.setNav(0xFF1F1740.toInt())
                 setLightStatusIcons(false)
                 setLightNavIcons(false)
             } else {
                 val bg = ThemePalette.color(this, R.attr.zBackground, 0xFFFFFFFF.toInt())
-                window.statusBarColor = statusBarColorFor(bg)
-                window.navigationBarColor = bg
+                systemBars.setStatus(statusBarColorFor(bg))
+                systemBars.setNav(bg)
                 setLightStatusIcons(themeUsesLightStatusIcons())
                 setLightNavIcons(themeUsesLightStatusIcons())
                 applyNavBarColor()
@@ -6097,12 +5897,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.9.17 (user: «панель навигации в цвет верхней панели или под цвет
-     * сайтов?»): the system navigation bar follows the PAGE — its bottom edge
-     * color is sampled after load, so the bar reads as part of the site (like
-     * Chrome edge-to-edge). Home → theme background; bottom omnibox → toolbar
-     * color (the bar then sits right under it). Mode 1 = always toolbar color,
-     * mode 2 = always background. Incognito and fullscreen keep their own paint.
+     * The system navigation bar follows the PAGE — its bottom edge color is
+     * sampled after load, so the bar reads as part of the site (like Chrome
+     * edge-to-edge). Home → theme background; bottom omnibox → toolbar color
+     * (the bar then sits right under it). Mode 1 = always toolbar color, mode 2
+     * = always background. Incognito and fullscreen keep their own paint.
      */
     fun applyNavBarColor() {
         try {
@@ -6117,23 +5916,23 @@ class MainActivity : AppCompatActivity() {
                 tab.siteColor != 0 && !PageTheme.isFilter(tabs.effectiveAppearance(tab)) -> tab.siteColor
                 else -> bg
             } or 0xFF000000.toInt()
-            window.navigationBarColor = color
+            systemBars.setNav(color)
             setLightNavIcons(androidx.core.graphics.ColorUtils.calculateLuminance(color) > 0.5)
         } catch (_: Exception) {}
     }
 
     fun exitFullscreen() {
-        // v1.7.10 FIX 3c: cancel any pending bar re-assert FIRST — it would
-        // re-hide the bars right after this exit shows them.
+        // Cancel any pending bar re-assert FIRST — it would re-hide the
+        // bars right after this exit shows them.
         fullscreenReassert1?.let { main.removeCallbacks(it) }
         fullscreenReassert2?.let { main.removeCallbacks(it) }
         fullscreenReassert1 = null
         fullscreenReassert2 = null
-        // v1.7.18: the SITE ended fullscreen while the video was floated (player
-        // finished / its own ✕ / navigation) — the float overlay (its live view
-        // already removed by onHideCustomView) must come down with it.
-        // v1.9.23: the page is in the window under the film — the window stays
-        // and shows the page's video, as a float opened from the menu does
+        // The SITE ended fullscreen while the video was floated (player finished
+        // / its own ✕ / navigation) — the float overlay (its live view already
+        // removed by onHideCustomView) must come down with it. The page is in
+        // the window under the film — the window stays and shows the page's
+        // video, as a float opened from the menu does
         if (floatingVideoMode) {
             floatingVideoMode = false
             val wv = floatingTab?.webView
@@ -6143,8 +5942,8 @@ class MainActivity : AppCompatActivity() {
         fullscreenContainer.removeAllViews()
         fullscreenContainer.visibility = View.GONE
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // v1.7.7: restore the normal window — bars back, default cutout mode, and
-        // the light/dark icon scheme the theme had before the video.
+        // Restore the normal window — bars back, default cutout mode, and the
+        // light/dark icon scheme the theme had before the video.
         try {
             if (Build.VERSION.SDK_INT >= 28) {
                 val lp = window.attributes
@@ -6154,12 +5953,12 @@ class MainActivity : AppCompatActivity() {
             }
             val c = WindowInsetsControllerCompat(window, window.decorView)
             c.show(WindowInsetsCompat.Type.systemBars())
-            // v1.7.11: bars get their REAL colors back — incognito purple pair or
-            // the theme background (was: flat !isDarkTheme() which ignored both
+            // Bars get their REAL colors back — incognito purple pair or the
+            // theme background (was: flat !isDarkTheme() which ignored both
             // incognito and the theme's own light-bar attr).
             restoreBarsAfterFullscreen()
-            // v1.7.12: bring the window back — clear FLAG_FULLSCREEN and restore the
-            // theme window background (black leaked through the window background
+            // Bring the window back — clear FLAG_FULLSCREEN and restore the theme
+            // window background (black leaked through the window background
             // otherwise, e.g. behind transparent bars after fullscreen).
             try {
                 window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
@@ -6171,28 +5970,26 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    // ---------------- v1.7.17/1.7.18 floating player ----------------
-    // (user: «добавь опцию как ты и предложил плавающий плеер для видео будет
-    // удобно для серфинга и просмотра в тоже время видео или музыки») — a small
-    // draggable window floats over the browser while the media keeps playing.
+    // /1.7.18 floating player ---------------- — a small draggable window
+    // floats over the browser while the media keeps playing.
     //
-    // v1.7.18 REWORK (user bug report):
-    //  • «фильм с полноэкранного отключился и я в мини окне увидел сайт
-    //    страницу» → a fullscreen video now floats AS THE VIDEO: the live
+    // (user bug report):
+    //  • a fullscreen film dropped out of fullscreen and the mini window showed the
+    //    site's page → a fullscreen video now floats AS THE VIDEO: the live
     //    fullscreen view (chromium custom view, site controls included) moves
     //    INTO the mini window — the film stays exactly as it was, nothing
     //    reloads, no page is shown. Chromium keeps its fullscreen state the
     //    whole time; the pending CustomViewCallback is honored on close.
-    //  • «плавающий плеер очень мелкий увеличь его» → the window grew from
+    //  • the floating player was too small → the window grew from
     //    42%×180dp-cap to 56% width (300dp cap), height-capped at 42%.
-    //  • «жму раскрыть… выдает ошибку illegalstateexception и вкладка пустая»
+    //  • expand threw IllegalStateException and left the tab empty
     //    → the floated WebView kept the floating window as parent, so
     //    attachPageView's addView threw IllegalStateException; detach now
     //    releases every child (plus attachPageView is armored).
-    //  • «должна полноэкрано вернуть меня в фильм ровно также как я и нажал
-    //    кнопку свернуть» → expand moves the live view back into the fullscreen
+    //  • expand must return to the film in fullscreen exactly as it was when
+    //    minimized → expand moves the live view back into the fullscreen
     //    overlay and re-raises all the immersive walls.
-    //  • «закрыть перетащив вниз по центру к кнопке крестик» → dragging shows a
+    //  • close by dragging down to a centre ✕ target → dragging shows a
     //    ✕ disc at bottom-center; dropping the window on it closes the player.
 
     /** The tab whose WebView / fullscreen video currently lives in the floating
@@ -6201,14 +5998,14 @@ class MainActivity : AppCompatActivity() {
      *  TabManager.evictProtected. */
     private var floatingTab: TabManager.Tab? = null
     private var floatingWindow: FrameLayout? = null
-    /** v1.7.18: true → the floating window hosts the LIVE FULLSCREEN VIDEO view
+    /** True → the floating window hosts the LIVE FULLSCREEN VIDEO view
      *  (chromium custom view); false → the whole page (menu entry path). */
     private var floatingVideoMode = false
-    /** v1.7.18: the drag-down-to-close ✕ disc (kept to remove it on detach). */
+    /** The drag-down-to-close ✕ disc (kept to remove it on detach). */
     private var floatCloseTarget: View? = null
-    /** v1.9.23: the full-size, scaled-down stage the floated page lives on (see FloatStage). */
+    /** The full-size, scaled-down stage the floated page lives on (see FloatStage). */
     private var floatingStage: com.zephyr.browser.ui.FloatStage? = null
-    /** v1.9.23: play / pause in the window's chip — the focused video hides the site's own controls. */
+    /** Play / pause in the window's chip — the focused video hides the site's own controls. */
     private var floatPlayBtn: ImageButton? = null
 
     /** Shrinks the current tab into the floating window — or expands it back
@@ -6216,7 +6013,7 @@ class MainActivity : AppCompatActivity() {
     fun floatCurrentTab() {
         if (floatingTab != null) { expandFloatingPlayer(); return }
         try {
-            // v1.7.18: fullscreen VIDEO floats as the video itself — the live
+            // Fullscreen VIDEO floats as the video itself — the live
             // fullscreen view moves into the mini window (media keeps playing,
             // no reload, the site page never appears in the window).
             val cv = chromeClient.activeCustomView()
@@ -6230,8 +6027,8 @@ class MainActivity : AppCompatActivity() {
             // the page keeps exactly this size in the floating window (FloatStage)
             val pageW = wv.width
             val pageH = wv.height
-            // v1.9.23: moving the WebView detaches it for a moment, and YouTube
-            // pauses a page that goes hidden — whatever played keeps playing
+            // Moving the WebView detaches it for a moment, and YouTube pauses a
+            // page that goes hidden — whatever played keeps playing
             rememberPlayback(wv)
             // Detach the page: the WebView out of its SwipeRefreshLayout, and the
             // (now empty) SmartPull out of the content stage. attachPageView later
@@ -6247,18 +6044,17 @@ class MainActivity : AppCompatActivity() {
             val width = size.first
             val height = size.second
             val win = buildFloatWindow(dm, width, height, marginX, topSafe, bottomSafe)
-            // v1.9.23 / v1.9.26: the page keeps its own size and is shown scaled
-            // down, cropped to the video — laid out at the mini size, YouTube
-            // took it for a PiP window and paused it (see FloatStage)
+            // The page keeps its own size and is shown scaled down, cropped to
+            // the video — laid out at the mini size, YouTube took it for a PiP
+            // window and paused it (see FloatStage)
             val stage = com.zephyr.browser.ui.FloatStage(this, pageW, pageH, floatAspect)
             win.addView(stage, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             stage.addView(wv)
             floatingStage = stage
             attachFloatControls(win, width, height)
-            // v1.9.22 (user: «в плавающем плеере сайт сверху или снизу, видео
-            // приходится искать»): the page is laid out for the full screen, the
-            // window shows a corner of it. The video is put over the whole window.
+            // The page is laid out for the full screen, the window shows a corner
+            // of it. The video is put over the whole window.
             setVideoFocus(wv, true)
             // android.R.id.content LAST → the window draws above EVERYTHING in the
             // activity (home view, tab switcher and error overlay included).
@@ -6290,7 +6086,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.18: a fullscreen video is on → the LIVE fullscreen view (site
+    /** A fullscreen video is on → the LIVE fullscreen view (site
      *  player with its own controls) becomes the floating window content. The
      *  page never shows, the film never leaves its state, the time keeps running. */
     /** See [enterFullscreen]. The chrome client is shared by every tab, so the
@@ -6334,8 +6130,7 @@ class MainActivity : AppCompatActivity() {
             val width = size.first
             val height = size.second
             val win = buildFloatWindow(dm, width, height, marginX, topSafe, bottomSafe)
-            // v1.9.23 (user: «из полного экрана жму плавающий — всё исчезает»):
-            // the page goes into the window too, under the film. Left in the
+            // The page goes into the window too, under the film. Left in the
             // browser it was detached by the switch-away below; the site took
             // that as hidden, paused and left fullscreen, and the window closed.
             val wv = tab.webView
@@ -6379,15 +6174,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.18: comfortable mini size — the old 42% width / 180dp cap rendered a
-     *  postage stamp (user: «плавающий плеер очень мелкий увеличь его»). */
-    /** v1.9.18: the size the user last pinched to (0 = default) — the next
+    /** Comfortable mini size — the old 42% width / 180dp cap rendered a
+     *  Postage stamp. */
+    /** The size the user last pinched to (0 = default) — the next
      *  floating window opens at it. */
     private var floatPrefWidth = 0
 
     private fun floatMaxWidth(dm: android.util.DisplayMetrics) = dm.widthPixels - dp(12) * 2
 
-    /** v1.9.18: pinch step — scale around the window center, keep 16:9. */
+    /** Pinch step — scale around the window center, keep 16:9. */
     private fun resizeFloatWindow(win: FrameLayout, factor: Float) {
         val dm = resources.displayMetrics
         val lp = win.layoutParams ?: return
@@ -6405,7 +6200,7 @@ class MainActivity : AppCompatActivity() {
         floatPrefWidth = w
     }
 
-    /** v1.9.18: after a pinch — pull the window back inside the screen. */
+    /** After a pinch — pull the window back inside the screen. */
     private fun settleFloatWindow(win: FrameLayout) {
         val dm = resources.displayMetrics
         val w = win.layoutParams?.width?.takeIf { it > 0 } ?: win.width
@@ -6415,7 +6210,7 @@ class MainActivity : AppCompatActivity() {
         win.animate().translationX(tx).translationY(ty).setDuration(160).start()
     }
 
-    /** v1.9.23: width / height of the floating window and its stage — the
+    /** Width / height of the floating window and its stage — the
      *  playing video's shape, so the film fills the window with no bars. */
     private var floatAspect = com.zephyr.browser.ui.FloatStage.DEFAULT_ASPECT
 
@@ -6446,10 +6241,9 @@ class MainActivity : AppCompatActivity() {
         marginX: Int, topSafe: Int, bottomSafe: Int,
     ): FrameLayout {
         val corner = dp(16).toFloat()
-        // v1.9.18 (user: «нельзя двумя пальцами увеличить или уменьшить»): the
-        // window intercepts every TWO-finger gesture (one finger still reaches the
-        // video/page controls) and resizes itself around the pinch center, 16:9,
-        // from a small 160dp thumbnail up to the full screen width.
+        // The window intercepts every TWO-finger gesture (one finger still reaches
+        // the video/page controls) and resizes itself around the pinch center,
+        // 16:9, from a small 160dp thumbnail up to the full screen width.
         var self: FrameLayout? = null
         val win = object : FrameLayout(this) {
             private var pinching = false
@@ -6509,10 +6303,9 @@ class MainActivity : AppCompatActivity() {
         // the window may dip below the bottom bound so its center can reach the ✕
         fun dragMaxY() = (dm.heightPixels - (if (win.height > 0) win.height else height) * 0.35f).toFloat()
 
-        // ---- drag-down-to-close target (v1.7.28: shared premium drop target) ----
-        // user: «там кнопка X не красивая, сделай что-то лучше» — the flat grey
-        // disc is replaced by com.zephyr.browser.ui.DragCloseTarget: frosted
-        // disc + halo + caption, arming into a red gradient with a haptic tick.
+        // Drag-down-to-close target ---- — the flat grey disc is replaced by
+        // com.zephyr.browser.ui.DragCloseTarget: frosted disc + halo + caption,
+        // arming into a red gradient with a haptic tick.
         val content = window.findViewById<View>(android.R.id.content) as? ViewGroup
         val dropTarget = content?.let {
             com.zephyr.browser.ui.DragCloseTarget.attach(this, it, bottomMarginDp = 28)
@@ -6572,7 +6365,7 @@ class MainActivity : AppCompatActivity() {
                         true
                     }
                     android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                        // v1.7.18: capture BEFORE setArmed(false) resets the flag
+                        // Capture BEFORE setArmed(false) resets the flag
                         val wasArmed = armed
                         dropTarget?.hide()
                         setArmed(false)
@@ -6618,10 +6411,9 @@ class MainActivity : AppCompatActivity() {
 
     /** The browser switches to the most recently used OTHER tab (or a fresh one)
      *  so the user keeps surfing while the media floats. */
-    /** v1.9.22 (user: «сайт уходит в плеер и открывается мой другой сайт из
-     *  вкладок»): behind the floating player comes the HOME screen, not some
-     *  other tab: an empty home tab is reused, else one is opened. */
-    /** v1.9.23: the chip's play / pause — through the site's own player API
+    /** Behind the floating player comes the HOME screen, not some other tab:
+     *  an empty home tab is reused, else one is opened. */
+    /** The chip's play / pause — through the site's own player API
      *  where there is one, so its state stays consistent. */
     private fun toggleFloatPlayback() {
         val tab = floatingTab ?: return
@@ -6633,7 +6425,7 @@ class MainActivity : AppCompatActivity() {
         try { wv.evaluateJavascript(js, null) } catch (_: Exception) {}
     }
 
-    /** v1.9.23: notes in the page whether its video plays, before the WebView is moved. */
+    /** Notes in the page whether its video plays, before the WebView is moved. */
     private fun rememberPlayback(wv: WebView) {
         try {
             wv.evaluateJavascript("(function(){try{var v=document.querySelector('video');" +
@@ -6641,7 +6433,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    /** v1.9.23: plays again what [rememberPlayback] found playing — twice, as a
+    /** Plays again what [rememberPlayback] found playing — twice, as a
      *  player may pause a beat after the page became visible again. */
     private fun resumePlayback(wv: WebView) {
         val js = "(function(){try{if(!window.__zfPlay)return;" +
@@ -6670,10 +6462,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.18: the floated FULLSCREEN VIDEO returns to the real fullscreen —
-     *  the live view moves back into the overlay and every immersive wall goes
-     *  back up (user: «должна полноэкрано вернуть меня в фильм ровно также как
-     *  я и нажал кнопку свернуть»). */
+    /** The floated FULLSCREEN VIDEO returns to the real fullscreen —
+     *  The live view moves back into the overlay and every immersive wall goes
+     *  back up. */
     private fun expandFloatingVideo(tab: TabManager.Tab) {
         val cv = chromeClient.activeCustomView()
         if (cv == null || tabs.tabs.none { it === tab }) {
@@ -6739,8 +6530,8 @@ class MainActivity : AppCompatActivity() {
             tab?.webView?.let { wv ->
                 try { wv.evaluateJavascript(pauseMediaJs(), null) } catch (_: Exception) {}
             }
-            // v1.9.27: the player was closed, not paused — its card leaves the
-            // shade too (a later pause report of this tab no longer brings it back)
+            // The player was closed, not paused — its card leaves the shade too (a
+            // later pause report of this tab no longer brings it back)
             tab?.let { MediaControls.clear(it.id) }
             detachFloatingUi()
         } catch (t: Throwable) {
@@ -6765,14 +6556,13 @@ class MainActivity : AppCompatActivity() {
         floatingWindow = null
     }
 
-    /** Tears the overlay down and clears all floating state. v1.7.18: in video
-     *  mode Chromium's fullscreen state goes down FIRST (proper callback); in
+    /** Tears the overlay down and clears all floating state. In video
+     *  Mode Chromium's fullscreen state goes down FIRST (proper callback); in
      *  every mode the floated children are RELEASED from the window — the old
      *  code left the WebView hanging in the removed window, and the next
-     *  attachPageView addView threw IllegalStateException (user: «жму
-     *  раскрыть… выдает ошибку illegalstateexception и вкладка пустая»). */
+     *  attachPageView addView threw IllegalStateException. */
     private fun detachFloatingUi() {
-        // v1.9.22: page mode — the page gets its normal layout back
+        // Page mode — the page gets its normal layout back
         if (!floatingVideoMode) floatingTab?.webView?.let { setVideoFocus(it, false) }
         if (floatingVideoMode) {
             floatingVideoMode = false
@@ -6783,7 +6573,7 @@ class MainActivity : AppCompatActivity() {
         tabs.evictProtected = null
     }
 
-    /** Unused since v1.7.11 (bar restore now mirrors applyIncognitoUi); kept for
+    /** Unused (bar restore now mirrors applyIncognitoUi); kept for
      *  the next theme-aware feature that needs it. */
     @Suppress("unused")
     private fun isDarkTheme(): Boolean {
@@ -6828,198 +6618,125 @@ class MainActivity : AppCompatActivity() {
     // ---------------- bridge ----------------
 
     inner class ZephyrBridge(private val tab: TabManager.Tab) {
-        /** v1.9.20: a page (any frame) started / paused audible media → media notification.
-         *  Private tabs never reach the shade or the lock screen. */
-        @JavascriptInterface
-        fun onMediaState(playing: Boolean, title: String?, artist: String?, artwork: String?,
-                         duration: Double, position: Double, host: String?, videoW: Int, videoH: Int) {
-            main.post {
-                // v1.9.22: the tab always knows its own media (PiP, background
-                // playback, sleeping); only the notification skips private tabs
-                tab.mediaPlaying = playing
-                if (tab === floatingTab) floatPlayBtn?.setImageResource(
-                    if (playing) R.drawable.ic_player_pause else R.drawable.ic_player_play)
-                if (videoW > 0 && videoH > 0) { tab.videoW = videoW; tab.videoH = videoH }
-                else if (playing) { tab.videoW = 0; tab.videoH = 0 }
-                if (tab.incognito || Prefs.alwaysIncognito) return@post
-                MediaControls.onState(this@MainActivity, tab.id, playing, (title ?: "").take(200),
-                    (artist ?: "").take(120), artwork ?: "", duration, position,
-                    tab.title, Urls.domainOf(tab.pageUrlSnapshot).ifEmpty { host ?: "" })
-            }
-        }
-
-        /** v1.9.26: BackgroundPlay.HOOK — whether this page keeps playing while the
+        /** BackgroundPlay.HOOK — whether this page keeps playing while the
          *  browser is away (then it reads as visible). */
         @JavascriptInterface
         fun keepPlaying(): Boolean = keepPlayingTabId == tab.id
 
-        /** v1.9.22: COOKIE_HOOK asks which answer to give (0 off, 1 reject, 2 accept). */
+        /** COOKIE_HOOK asks which answer to give (0 off, 1 reject, 2 accept). */
         @JavascriptInterface
         fun cookieMode(): Int = Prefs.cookieBanners
 
-        /** v1.9.26: whether / how JsBridge.YT_ADBLOCK runs in a document of [host]. */
+        /** Whether / how JsBridge.YT_ADBLOCK runs in a document of [host]. */
         @JavascriptInterface
         fun ytAdMode(host: String?): Int = AdBlockManager.ytAdMode(host.orEmpty())
 
-        /** v1.9.24: the palette PageTheme.HOOK paints [host] in ("" = none). */
+        /** What PagePolicy.SCRIPT blocks in a document of [host] (Settings → Site settings). */
+        @JavascriptInterface
+        fun pagePolicy(host: String?): String = PagePolicy.forHost(host.orEmpty().lowercase())
+
+        /** Filter-list scriptlets for a document of [host], as data for Scriptlets.RUNTIME. */
+        @JavascriptInterface
+        fun scriptlets(host: String?): String = AdBlockManager.scriptletsJson(host.orEmpty())
+
+        /** The palette PageTheme.HOOK paints [host] in ("" = none). */
         @JavascriptInterface
         fun pageTheme(host: String?): String = PageTheme.config(tabs.appearanceFor(host.orEmpty()))
 
-        /** v1.9.24: the color above the page's bottom edge (NavColor.HOOK). */
+        /** The page read a blob: URL for a download the user started (downloadBlobViaPage).
+         *  [token] proves it is that download: a page cannot save files on its own. */
         @JavascriptInterface
-        fun onBottomColor(css: String?) {
-            if (tab.incognito) return
-            val c = SiteColor.parse(css)
-            if (c == 0) return
-            main.post {
-                if (c == tab.siteColor) return@post
-                tab.siteColor = c
-                if (tab === tabs.current) applyNavBarColor()
-            }
+        fun onBlobData(token: String, name: String, mime: String, b64: String) {
+            main.post { if (pageDownloads.remove(token)) acceptBlobDownload(name, mime, b64) }
         }
 
-        /** v1.9.22: the page's theme-color (SiteColor.HOOK); "" = none. */
+        /** The page-side fetch fallback reported (downloadViaPageFetch); [token] as in [onBlobData]. */
         @JavascriptInterface
-        fun onThemeColor(css: String?) {
-            val c = SiteColor.parse(css)
-            main.post {
-                tab.themeColor = c
-                if (tab === tabs.current) refreshSiteColor(animate = true)
-            }
-        }
-
-        @JavascriptInterface
-        fun onLoginSubmitted(user: String, pass: String) {
-            val url = tab.pageUrlSnapshot
-            // v1.9.16: an empty login no longer drops the offer (password-only steps)
-            if (pass.isEmpty()) return
-            if (tab.incognito || Prefs.alwaysIncognito || !Prefs.savePasswords) return
-            val origin = Urls.originOf(url)
-            if (origin.isEmpty()) return
-            main.post { offerSavePassword(origin, user, pass) }
-        }
-
-        /**
-         * v1.4.2 FIX 7: user FOCUSED a password field → offer to autofill.
-         *
-         * SECURITY (audit A-001): the argument is a signal only. It used to
-         * select which saved credential was offered, which let any page ask for
-         * somebody else's — see [offerLoginAutofill]. The lookup now uses the
-         * tab's own origin, so what the page passes here cannot change the
-         * answer; it is kept solely because an empty string still means "no
-         * host", which is not worth a dialog.
-         */
-        @JavascriptInterface
-        fun onLoginFocus(domain: String) {
-            if (tab.incognito || Prefs.alwaysIncognito) return
-            if (domain.isEmpty()) return
-            main.post { offerLoginAutofill() }
-        }
-
-        /** v1.4.1: card/payment form detected on the page → offer quick fill. */
-        @JavascriptInterface
-        fun onPaymentForm() {
-            if (tab.incognito || Prefs.alwaysIncognito) return
-            main.post { maybeOfferPaymentFill() }
-        }
-
-        /**
-         * v1.7.0: the CARD_SAVE watcher reported a Luhn-valid card number being
-         * submitted (or filled, on SPA checkouts) → offer to save it encrypted.
-         */
-        @JavascriptInterface
-        fun onCardSubmitted(number: String, holder: String, expMonth: String, expYear: String, cvc: String) {
-            if (number.isEmpty()) return
-            if (tab.incognito || Prefs.alwaysIncognito) return
-            main.post { offerSaveCard(number, holder, expMonth, expYear, cvc) }
-        }
-
-        /** v1.5.1: identity form detected (name/email/phone/…) → offer PROFILE fill. */
-        @JavascriptInterface
-        fun onIdentityForm() {
-            if (tab.incognito || Prefs.alwaysIncognito) return
-            if (!Prefs.autofillEnabled) return
-            main.post { offerIdentityAutofill() }
-        }
-
-        @JavascriptInterface
-        fun notifyFavicon(href: String) {
-            // v1.9.24: [href] is the ICON's address (often a CDN host) — it was
-            // shown as if it were the site, i.e. another host's icon or letter.
-            // It is now stored for the page's own site. Private tabs keep no icons.
-            if (!href.startsWith("http") || tab.incognito || Prefs.alwaysIncognito) return
-            main.post {
-                val page = tab.pageUrlSnapshot
-                if (!page.startsWith("http") || !FaviconLoader.isLetter(page)) return@post
-                ioScope.launch {
-                    if (FaviconLoader.fetchDeclared(page, href)) main.post { refreshFavicon(page) }
-                }
-            }
-        }
-
-        /** v1.7.4: the page fetched a blob: URL for us — hand the payload to the
-         *  download engine (see downloadBlobViaPage). */
-        @JavascriptInterface
-        fun onBlobData(name: String, mime: String, b64: String) {
-            main.post { acceptBlobDownload(name, mime, b64) }
-        }
-
-        /** v1.7.5: the page-side FETCH fallback reported (photo downloads that the
-         *  native engine could not fetch — see downloadViaPageFetch). */
-        @JavascriptInterface
-        fun onFetchData(url: String, name: String, mime: String, b64: String) {
-            main.post { acceptFetchData(url, name, mime, b64) }
-        }
-
-        /** v1.7.7: the media sniffer found a playable/streamable URL. */
-        @JavascriptInterface
-        fun onMediaFound(url: String) {
-            main.post { onMediaFoundInternal(url) }
-        }
-
-        /** v1.7.15: the page reported whether the touched element chain can scroll up. */
-        @JavascriptInterface
-        fun reportScroll(canUp: Boolean) {
-            main.post { pageInnerScroll = canUp }
-        }
-
-        /** v1.7.15: the sniffer found a cross-origin iframe PLAYER source
-         *  (movie sites embed players from other origins — the DOM walk cannot
-         *  enter them; native offers opening the player page in a new tab). */
-        @JavascriptInterface
-        fun onEmbedFound(url: String) {
-            main.post { onEmbedFoundInternal(url) }
-        }
-
-        /** v1.7.7: inline page translation — a chunk of source strings. */
-        @JavascriptInterface
-        fun translateChunk(json: String, cbId: Int) {
-            translateChunkInternal(json, cbId)
-        }
-
-        /** v1.7.10: inline page translation — live progress (batches done/total). */
-        @JavascriptInterface
-        fun translationProgress(done: Int, total: Int) {
-            main.post { translationProgressInternal(done, total) }
-        }
-
-        /** v1.7.7: inline page translation — all chunks processed. */
-        @JavascriptInterface
-        fun translationFinished() {
-            main.post { this@MainActivity.translationFinished() }
+        fun onFetchData(token: String, url: String, name: String, mime: String, b64: String) {
+            main.post { if (pageDownloads.remove(token)) acceptFetchData(url, name, mime, b64) }
         }
     }
 
-    // ---------------- v1.4.2 FIX 7: login autofill (focus → chip → keyguard → fill) ----------------
+    /** An event of the browser's page scripts (see [PageChannel]); main thread. */
+    private fun onPageEvent(tab: TabManager.Tab, e: PageChannel.Event) {
+        when (e) {
+            is PageChannel.Event.Media -> {
+                // the tab always knows its own media (PiP, background playback, sleeping);
+                // only the notification skips private tabs
+                tab.mediaPlaying = e.playing
+                if (tab === floatingTab) floatPlayBtn?.setImageResource(
+                    if (e.playing) R.drawable.ic_player_pause else R.drawable.ic_player_play)
+                if (e.videoW > 0 && e.videoH > 0) { tab.videoW = e.videoW; tab.videoH = e.videoH }
+                else if (e.playing) { tab.videoW = 0; tab.videoH = 0 }
+                if (tab.incognito || Prefs.alwaysIncognito) return
+                MediaControls.onState(this, tab.id, e.playing, e.title, e.artist, e.artwork, e.duration, e.position,
+                    tab.title, Urls.domainOf(tab.pageUrlSnapshot).ifEmpty { e.host })
+            }
+            is PageChannel.Event.BottomColor -> {
+                if (tab.incognito) return
+                val c = SiteColor.parse(e.css)
+                if (c == 0 || c == tab.siteColor) return
+                tab.siteColor = c
+                if (tab === tabs.current) applyNavBarColor()
+            }
+            is PageChannel.Event.ThemeColor -> {
+                tab.themeColor = SiteColor.parse(e.css)
+                if (tab === tabs.current) refreshSiteColor(animate = true)
+            }
+            is PageChannel.Event.Favicon -> {
+                // the icon's own address is often a CDN: it is stored for the page's site.
+                // Private tabs keep no icons.
+                if (!e.url.startsWith("http") || tab.incognito || Prefs.alwaysIncognito) return
+                val page = tab.pageUrlSnapshot
+                if (!page.startsWith("http") || !FaviconLoader.isLetter(page)) return
+                ioScope.launch {
+                    if (FaviconLoader.fetchDeclared(page, e.url)) main.post { refreshFavicon(page) }
+                }
+            }
+            is PageChannel.Event.MediaFound -> if (tab === tabs.current) onMediaFoundInternal(e.url)
+            is PageChannel.Event.EmbedFound -> if (tab === tabs.current) onEmbedFoundInternal(e.url)
+            is PageChannel.Event.Scroll -> if (tab === tabs.current) pageInnerScroll = e.canUp
+            is PageChannel.Event.Translate -> translateChunkInternal(tab, e.json, e.callback)
+            is PageChannel.Event.TranslateProgress -> if (tab === tabs.current) translationProgressInternal(e.done, e.total)
+            PageChannel.Event.TranslateDone -> if (tab === tabs.current) translationFinished()
+        }
+    }
+
+    /** A form event from the tab's own top-level page (see [FormChannel]). */
+    private fun onFormEvent(tab: TabManager.Tab, e: FormChannel.Event) {
+        if (tab.incognito || Prefs.alwaysIncognito) return
+        when (e) {
+            is FormChannel.Event.Login -> {
+                if (e.pass.isEmpty() || !Prefs.savePasswords) return
+                val origin = Urls.originOf(tab.pageUrlSnapshot)
+                if (origin.isNotEmpty()) offerSavePassword(origin, e.user, e.pass)
+            }
+            FormChannel.Event.LoginFocus -> offerLoginAutofill()
+            FormChannel.Event.PaymentForm -> maybeOfferPaymentFill()
+            is FormChannel.Event.Card ->
+                if (e.number.isNotEmpty()) offerSaveCard(e.number, e.holder, e.month, e.year, e.cvc)
+            FormChannel.Event.IdentityForm -> if (Prefs.autofillEnabled) offerIdentityAutofill()
+        }
+    }
+
+    /** Tokens of the page-side downloads in flight: one each, used once. */
+    private val pageDownloads = HashSet<String>()
+
+    private fun newPageDownloadToken(): String {
+        if (pageDownloads.size > 32) pageDownloads.clear()
+        return java.util.UUID.randomUUID().toString().also { pageDownloads.add(it) }
+    }
+
+    // Login autofill (focus → chip → keyguard → fill) ----------------
 
     private var pendingAutofillTab: TabManager.Tab? = null
     private var pendingAutofillCreds: Pair<String, String>? = null
 
     /**
-     * v1.5.1: an identity form (>= 2 visible name/email/phone/address fields, no
+     * An identity form (>= 2 visible name/email/phone/address fields, no
      * password) was detected → offer to fill it with a saved autofill PROFILE.
-     * This is what finally makes the "Автозаполнение" panel data actually DO
-     * something — before v1.5.1 profiles were stored but never injected.
+     * This is what finally makes the "Autofill" panel data actually DO
+     * something — profiles were stored but never injected.
      */
     private var identityOfferShownFor: String? = null
     private fun offerIdentityAutofill() {
@@ -7038,8 +6755,8 @@ class MainActivity : AppCompatActivity() {
                 if (tabs.current?.id != tab.id || isFinishing) return@post
                 val names = profiles.map { it.label }.toTypedArray()
                 ZDialogBuilder(this@MainActivity)
-                    // v1.7.98: message + list share one slot; the explanation
-                    // would have hidden the profiles it is explaining.
+                    // Message + list share one slot; the explanation would
+                    // have hidden the profiles it is explaining.
                     .setCustomTitle(com.zephyr.browser.settings.SettingsUi.dialogTitle(
                         this@MainActivity,
                         getString(R.string.autofill_profile_title),
@@ -7185,11 +6902,10 @@ class MainActivity : AppCompatActivity() {
         ioScope.launch {
             val existing = try { db.passwordDao().byOrigin(origin) } catch (_: Exception) { null }
             if (existing != null && existing.username == user) {
-                // v1.9.23 (user: «пароль сменил, ввёл новый — не запросил сохранить
-                // изменения»): same account, compare the PLAIN passwords — ciphertexts
-                // carry a random IV, so the old ciphertext check rewrote the row on
-                // every login and never asked. A changed password is now offered as
-                // «Обновить пароль?»; a mistyped one is no longer stored silently.
+                // Same account, compare the PLAIN passwords — ciphertexts carry a
+                // random IV, so the old ciphertext check rewrote the row on every
+                // login and never asked. A changed password is now offered as
+                // "Update password?"; a mistyped one is no longer stored silently.
                 val stored = try { VaultCrypto.decrypt(existing.passwordEnc) } catch (_: Exception) { null }
                 if (stored == pass) return@launch
                 when (Prefs.passwordSiteMode(origin)) {
@@ -7204,7 +6920,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 return@launch
             }
-            // v1.4.2 FIX 7: per-site save modes — "never" stays silent, "always" saves silently
+            // Per-site save modes — "never" stays silent, "always" saves silently
             when (Prefs.passwordSiteMode(origin)) {
                 "never" -> return@launch
                 "always" -> {
@@ -7213,7 +6929,7 @@ class MainActivity : AppCompatActivity() {
                             PasswordEntity(origin = origin, username = user, passwordEnc = VaultCrypto.encrypt(pass))
                         )
                     } catch (_: Exception) {
-                        // v1.7.0: NEVER silent — surface crypto/DB failures to the user
+                        // NEVER silent — surface crypto/DB failures to the user
                         main.post { if (!isFinishing) Toast.makeText(this@MainActivity, R.string.vault_encrypt_error, Toast.LENGTH_SHORT).show() }
                     }
                     return@launch
@@ -7221,7 +6937,7 @@ class MainActivity : AppCompatActivity() {
             }
             main.post {
                 if (isFinishing) return@post
-                // v1.9.16 (user: «окно топорное и некрасивое»): modern bottom sheet
+                // Modern bottom sheet
                 showSavePasswordSheet(origin, user, pass,
                     onSave = { remember ->
                         ioScope.launch {
@@ -7230,8 +6946,8 @@ class MainActivity : AppCompatActivity() {
                                     PasswordEntity(origin = origin, username = user, passwordEnc = VaultCrypto.encrypt(pass))
                                 )
                             } catch (_: Exception) {
-                                // v1.7.0: NEVER silent — this catch{} is why the user's "Да"
-                                // (GitHub login) saved nothing in v1.3–v1.6.
+                                // NEVER silent — this catch{} is why the user's "Yes" (GitHub
+                                // login) saved nothing in v1.3–v1.6.
                                 main.post { if (!isFinishing) Toast.makeText(this@MainActivity, R.string.vault_encrypt_error, Toast.LENGTH_SHORT).show() }
                             }
                         }
@@ -7249,15 +6965,15 @@ class MainActivity : AppCompatActivity() {
         try {
             db.passwordDao().update(existing.copy(passwordEnc = VaultCrypto.encrypt(pass)))
         } catch (_: Exception) {
-            // v1.7.0: NEVER silent — surface crypto/DB failures to the user
+            // NEVER silent — surface crypto/DB failures to the user
             main.post { if (!isFinishing) Toast.makeText(this@MainActivity, R.string.vault_encrypt_error, Toast.LENGTH_SHORT).show() }
         }
     }
 
     /**
-     * v1.9.16: «Сохранить пароль?» bottom sheet — gradient key badge, site favicon +
-     * domain, an account card (login + masked password with a reveal eye), a
-     * «remember for this site» switch and two full-width pill buttons.
+     * "Save password?" bottom sheet — gradient key badge, site favicon + domain,
+     * an account card (login + masked password with a reveal eye), a «remember for
+     * this site» switch and two full-width pill buttons.
      */
     private fun showSavePasswordSheet(
         origin: String, user: String, pass: String,
@@ -7444,13 +7160,12 @@ class MainActivity : AppCompatActivity() {
             sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
                 ?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
-        sheet.setOnDismissListener { if (!decided) { /* swiped away = «не сейчас» without remembering */ } }
+        sheet.setOnDismissListener { if (!decided) { /* swiped away = "not now", nothing remembered */ } }
         sheet.show()
     }
 
-    private fun fillIfEmpty() { /* superseded by onLoginFocus autofill (v1.4.2 FIX 7) */ }
 
-    // ---------------- payment quick fill (v1.4.1) ----------------
+    // Payment quick fill ----------------
 
     /** A payment form was detected on the current page → offer saved cards / PayPal. */
     private fun maybeOfferPaymentFill() {
@@ -7460,9 +7175,9 @@ class MainActivity : AppCompatActivity() {
             val methods = try { db.paymentDao().allOnce() } catch (_: Exception) { emptyList() }
             main.post {
                 if (methods.isEmpty()) {
-                    // v1.7.0: no saved payment methods → stay SILENT. The old pay_none_saved
-                    // toast fired on false-positive detections (github.com login page showed
-                    // TWO absurd "нет сохраненных карт" popups) — with no cards saved there is
+                    // No saved payment methods → stay SILENT. The old pay_none_saved toast
+                    // fired on false-positive detections (github.com login page showed TWO
+                    // absurd "no saved cards" popups) — with no cards saved there is
                     // simply nothing to offer; the Payments panel is reachable from the menu.
                     return@post
                 }
@@ -7487,11 +7202,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.0: a Luhn-valid card number was submitted/filled on the page (CARD_SAVE watcher)
-     * → offer to store it in the encrypted payments vault. Dedup by last-4 digits so the
-     * dialog never spams; every failure TOASTS (no silent catch — that is how v1.3–v1.6
-     * lost password/card data). Save is always offered regardless of Prefs.payAutofill
-     * (that toggle only gates FILLING); the user decides per-card via the dialog.
+     * A Luhn-valid card number was submitted/filled on the page (CARD_SAVE watcher) → offer
+     * to store it in the encrypted payments vault. Dedup by last-4 digits so the dialog
+     * never spams; every failure TOASTS (no silent catch — that is how v1.3–v1.6 lost
+     * password/card data). Save is always offered regardless of Prefs.payAutofill (that
+     * toggle only gates FILLING); the user decides per-card via the dialog.
      */
     private fun offerSaveCard(number: String, holder: String, expMonth: String, expYear: String, cvc: String) {
         val digits = number.filter { it.isDigit() }
@@ -7539,7 +7254,7 @@ class MainActivity : AppCompatActivity() {
                                     if (!isFinishing) Toast.makeText(this@MainActivity, R.string.card_saved, Toast.LENGTH_SHORT).show()
                                 }
                             } catch (_: Exception) {
-                                // v1.7.0: NEVER silent — encryption failure must be visible
+                                // NEVER silent — encryption failure must be visible
                                 main.post {
                                     if (!isFinishing) Toast.makeText(this@MainActivity, R.string.vault_encrypt_error, Toast.LENGTH_SHORT).show()
                                 }
@@ -7577,7 +7292,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun clearSiteData(url: String) {
-        // v1.9.16: `setCookie(url, "")` removed nothing — real cleanup + reload
+        // `setCookie(url, "")` removed nothing — real cleanup + reload
         val domain = SiteDataCleaner.baseDomain(url) ?: return
         SiteDataCleaner.clear(domain) {
             main.post { tabs.current?.webView?.reload() }
@@ -7639,9 +7354,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------- v1.7.7: reader library ----------------
+    // Reader library ----------------
 
-    /** v1.7.7 (user: «Reader Mode++ — офлайн-библиотека красивых статей»): saves the
+    /** Saves the
      *  EXTRACTED article (not an .mht) into reader_articles — the Library panel
      *  re-renders it in the premium reader typography, fully offline. */
     fun saveReaderArticle(json: JSONObject) {
@@ -7683,7 +7398,7 @@ class MainActivity : AppCompatActivity() {
                 main.post { Toast.makeText(this@MainActivity, R.string.bm_exists, Toast.LENGTH_SHORT).show() }
                 return@launch
             }
-            // v1.5.1: the broken "save to private" checkbox is REMOVED — the private
+            // The broken "save to private" checkbox is REMOVED — the private
             // bookmark group never worked and is gone from the panel as well.
             main.post {
                 ZDialogBuilder(this@MainActivity)
@@ -7707,10 +7422,9 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- quick access ----------------
 
-    // v1.7.3 (user: "для сайтов надо добавить опцию добавить в быстрый доступ! а то
-    // приходится вручную вводить"): site-menu action that pins the current page as a
-    // quick-access tile on the home screen (quick_sites table, rendered by HomePageView).
-    // Mirrors addBookmark(): duplicate check on IO, name/url dialog on main, insert on IO.
+    // Site-menu action that pins the current page as a quick-access tile on the home
+    // screen (quick_sites table, rendered by HomePageView). Mirrors addBookmark():
+    // duplicate check on IO, name/url dialog on main, insert on IO.
     fun addToQuickAccess() {
         val tab = tabs.current ?: return
         val url = tab.pageUrlSnapshot
@@ -7765,10 +7479,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ---------------- v1.7.6: offline pages + selection translation ----------------
+    // Offline pages + selection translation ----------------
 
-    /** v1.7.6 (user: «Оффлайн-страницы — кнопка сохранить для чтения без сети»):
-     *  snapshots the CURRENT page as a WebView web-archive (.mht) into the private
+    /**  snapshots the CURRENT page as a WebView web-archive (.mht) into the private
      *  offline dir and journals it — the Offline panel lists and re-opens them
      *  (file access is granted only for this exact dir, see navigate()). */
     fun saveOffline() {
@@ -7804,8 +7517,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.6 (user: «Переводчик без гугл-обёртки — перевод выделенного текста»):
-     *  a "Перевести" item is injected into the TEXT-SELECTION action mode; the
+    /**  a "Translate" item is injected into the TEXT-SELECTION action mode; the
      *  selected text is translated in-app (TranslationApi — no wrapper page, no
      *  navigation away) and shown in a dialog. */
     override fun onActionModeStarted(mode: android.view.ActionMode?) {
@@ -7868,10 +7580,10 @@ class MainActivity : AppCompatActivity() {
     fun openPanel(panel: String) {
         startActivity(Intent(this, com.zephyr.browser.panels.PanelsActivity::class.java).apply {
             putExtra("panel", panel)
-            // v1.5.0 FIX 5: panels opened from an incognito tab are incognito-chromed
+            // Panels opened from an incognito tab are incognito-chromed
             putExtra(com.zephyr.browser.panels.PanelsActivity.EXTRA_INCOGNITO, tabs.current?.incognito == true)
         })
-        // v1.5.0 FIX 7: panel slides up over the browser
+        // Panel slides up over the browser
         @Suppress("DEPRECATION") overridePendingTransition(R.anim.panel_in, R.anim.hold)
     }
 
@@ -7887,7 +7599,7 @@ class MainActivity : AppCompatActivity() {
     private fun hideSuggestions() {
         suggestionsShown = false
         if (suggestionsPanel.visibility != View.VISIBLE) return
-        // v1.5.0 FIX 7: quick fade-out, then GONE
+        // Quick fade-out, then GONE
         Anim.fadeOut(suggestionsPanel, 120) {
             if (!suggestionsShown) suggestionsPanel.visibility = View.GONE
         }
@@ -7901,16 +7613,16 @@ class MainActivity : AppCompatActivity() {
             suggestionsPanel.visibility = View.VISIBLE
         }
         if (wasHidden) {
-            // v1.5.0 FIX 7: slide-up + fade (was a hard visibility flip)
+            // Slide-up + fade (was a hard visibility flip)
             Anim.slideUp(suggestionsPanel, distanceDp = 14f, duration = 180)
         }
     }
 
     private var suggestJob: kotlinx.coroutines.Job? = null
-    /** v1.9.27: what the field held when it got focus (the page address) — while it
+    /** What the field held when it got focus (the page address) — while it
      *  is unchanged the dropdown shows the «empty field» suggestions */
     private var omniboxFocusText = ""
-    /** v1.9.27: the user's last typed text — a shorter one means a deletion (no inline completion then) */
+    /** The user's last typed text — a shorter one means a deletion (no inline completion then) */
     private var omniboxLastTyped = ""
 
     private fun querySuggestions(text: String, allowInline: Boolean = false) {
@@ -7935,6 +7647,7 @@ class MainActivity : AppCompatActivity() {
                 suggestionsAdapter?.submit(list)
                 if (list.isEmpty()) hideSuggestions() else showSuggestionsPanel()
                 if (completion.isNotEmpty()) omniboxInput.showCompletion(now, completion)
+                preconnectLikelyTarget(q, completion, list)
             }
             if (zero) {
                 val items = mutableListOf<OmniboxSuggest.Item>()
@@ -7957,9 +7670,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.9.27: a «copied link» row, judged from the clip's DESCRIPTION only — reading
+    /** A «copied link» row, judged from the clip's DESCRIPTION only — reading
      *  the clip itself would show Android's «pasted from clipboard» notice on every
      *  tap; the content is read when the user picks the row. Android 12+. */
+    private fun isPrivateNow(): Boolean = tabs.current?.incognito == true || Prefs.alwaysIncognito
+
+    /** The site Enter would most likely open: a typed address, the inline completion, or the top site row. */
+    private fun preconnectLikelyTarget(typed: String, completion: String, list: List<OmniboxSuggest.Item>) {
+        val target = when {
+            completion.isNotEmpty() -> UrlPolicy.webOrNull(Urls.normalize(completion) { "" })
+            typed.isNotEmpty() && OmniboxSuggest.looksLikeUrl(typed) -> UrlPolicy.webOrNull(Urls.normalize(typed) { "" })
+            else -> list.firstOrNull { it.kind == OmniboxSuggest.Kind.SITE || it.kind == OmniboxSuggest.Kind.BOOKMARK }?.value
+        } ?: return
+        SpeedEngine.preconnect(target, isPrivateNow())
+    }
+
     private fun clipboardLinkRow(): OmniboxSuggest.Item? {
         if (android.os.Build.VERSION.SDK_INT < 31) return null
         return try {
@@ -7972,7 +7697,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) { null }
     }
 
-    /** v1.9.27: one handler set for the dropdown rows. */
+    /** One handler set for the dropdown rows. */
     private fun wireSuggestionRows(ad: SuggestionsAdapter) {
         ad.onPick = { s ->
             when (s.kind) {
@@ -8027,17 +7752,17 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** v1.4.1: live page-appearance switching — re-injects the CSS into the CURRENT page
-     *  (was only applied on next load: user report "из сепии на светлую не переключалось").
-     *  v1.7.5: unified — injects OR REMOVES the look CSS and syncs darkening + the
-     *  WebView base color. The per-site override (tab.appearance) wins over the global. */
+    /** Live page-appearance switching — re-injects the CSS into the CURRENT page (was only
+     *  applied on next load:). Unified — injects OR REMOVES the look CSS and syncs
+     *  darkening + the WebView base color. The per-site override (tab.appearance) wins over
+     *  the global. */
     fun applyPageAppearance(appearance: Int) {
         // appearance param kept for call-site compatibility; the EFFECTIVE value is
         // recomputed (per-site override beats the freshly-set global default)
         applyAppearanceLive()
     }
 
-    /** v1.7.5: applies the effective appearance of the current tab RIGHT NOW. */
+    /** Applies the effective appearance of the current tab RIGHT NOW. */
     fun applyAppearanceLive() {
         val tab = tabs.current ?: return
         val wv = tab.webView ?: return
@@ -8047,24 +7772,23 @@ class MainActivity : AppCompatActivity() {
             "(function(){try{var s=document.getElementById('__zephyrLook');if(s)s.remove();}catch(e){}})();"
         }
         wv.evaluateJavascript(js, null)
-        // v1.9.24: the palette (or none) switches on the open page at once
+        // The palette (or none) switches on the open page at once
         wv.evaluateJavascript(PageTheme.liveJs(eff), null)
         try { tabs.applySettingsFor(wv, tab) } catch (_: Exception) {}
     }
 
-    /** v1.7.5 (user: «взял сепию на википедии — на ютубе тоже сепия»): the menu
-     *  appearance picker is PER-SITE — the choice lands in the site settings for
-     *  the current domain; "как в настройках" clears the override. On the home
-     *  page the picker edits the GLOBAL default instead.
-     *  v1.7.6 FIX (user: «на википедии — Выбор действует только для сайта google.com»):
-     *  the host now comes from the WebView's LIVE url — the old snapshot could still
-     *  hold the previous page (google.com) right after a navigation, so the dialog
-     *  named the wrong site. The home dialog also explains that it sets the default
-     *  for ALL sites (that's why sepia chosen on Home later shows on YouTube). */
+    /** The menu
+     *  Appearance picker is PER-SITE — the choice lands in the site settings for the
+     *  current domain; "as in settings" clears the override. On the home page the
+     *  picker edits the GLOBAL default instead. FIX: the host now comes from the
+     *  WebView's LIVE url — the old snapshot could still hold the previous page
+     *  (google.com) right after a navigation, so the dialog named the wrong site. The
+     *  home dialog also explains that it sets the default for ALL sites (that's why
+     *  sepia chosen on Home later shows on YouTube). */
     fun showAppearancePicker() {
-        // v1.7.7: the confusing per-site dialog («выбор действует только для сайта …
-        // и кнопка Отмена») is replaced by the premium scope-aware sheet: theme
-        // PREVIEW CARDS + explicit chips (Только этот сайт / Все сайты).
+        // The confusing per-site dialog is replaced by the premium scope-aware
+        // sheet: theme PREVIEW CARDS + explicit chips (This site only / All
+        // sites).
         com.zephyr.browser.ui.MenuSheets.showAppearancePickerSheet(this)
         return
     }
@@ -8072,7 +7796,7 @@ class MainActivity : AppCompatActivity() {
 /** Writes the per-site appearance override for the current domain and applies it live. */
     fun setSiteAppearance(value: Int?) {
         val tab = tabs.current ?: return
-        // v1.7.6: same LIVE-url host resolution as the picker
+        // Same LIVE-url host resolution as the picker
         val liveUrl = tab.webView?.url ?: tab.pageUrlSnapshot.ifEmpty { tab.startUrl }
         val host = Urls.domainOf(liveUrl)
         if (host.isEmpty()) { Prefs.setPageAppearance(value ?: 0); applyAppearanceLive(); return }
@@ -8094,11 +7818,11 @@ class MainActivity : AppCompatActivity() {
         updateOmniboxForTab(tabs.current)
         updateTabCounter()
         homeView.reload()
-        // v1.7.6: pull-to-refresh may have been (de)activated in Settings
+        // Pull-to-refresh may have been (de)activated in Settings
         (tabs.current?.webView?.parent as? SwipeRefreshLayout)?.isEnabled = Prefs.pullToRefresh
     }
 
-    // ---------------- v1.7.6: night mode by schedule ----------------
+    // Night mode by schedule ----------------
 
     /** Minute ticker (started in onResume, stopped in onPause). */
     private val nightTick: Runnable = object : Runnable {
@@ -8108,8 +7832,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** v1.7.6 (user: «Ночной режим по расписанию — тема приложения + страниц автоматически»):
-     *  entering the night window saves the current day-time theme & page appearance,
+    /**  entering the night window saves the current day-time theme & page appearance,
      *  then applies the dark app theme + dark page look; leaving the window restores
      *  both. The theme flip uses the regular setters so every activity picks it up,
      *  and recreate() re-skins this one. */

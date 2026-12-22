@@ -6,5 +6,7 @@
     <string name="dl_cancel">Download abbrechen</string>
     <string name="dl_cancelled">Download abgebrochen</string>
     <string name="ai_act_run_js">Skript auf der Seite ausführen</string>
+    <string name="ai_act_send_out">Der Assistent möchte eine Anfrage senden</string>
+    <string name="ai_act_send_out_msg">Er hat Ihre Daten und Text aus Seiten oder Dateien gelesen, der Anweisungen Dritter enthalten kann. Gesendet wird:\n\n%1$s\n\nNur erlauben, wenn Sie darum gebeten haben.</string>
     <string name="bk_password_required">Passwörter und Karten werden nur übernommen, wenn du ein Dateipasswort festlegst — die Kopie wird dann mit AES-256 verschlüsselt. Lässt du das Feld leer, wird trotzdem alles andere exportiert.</string>
 </resources>

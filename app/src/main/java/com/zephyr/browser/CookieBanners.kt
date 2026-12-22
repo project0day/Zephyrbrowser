@@ -1,7 +1,7 @@
 package com.zephyr.browser
 
 /**
- * v1.9.22: cookie consent banners are answered automatically.
+ * Cookie consent banners are answered automatically.
  *
  * Injected at document start into every frame (consent platforms often live
  * in an iframe). The mode comes from the bridge on each page, so a change in

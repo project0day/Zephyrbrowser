@@ -52,8 +52,8 @@ object Urls {
     }
 
     /** Normalize user input to a URL the WebView can load.
-     *  v1.5.0 FIX: the RAW query is passed to the template — encoding happens EXACTLY
-     *  ONCE inside SearchEngines.searchUrl (the old pre-encode here + re-encode there
+     *  The RAW query is passed to the template — encoding happens EXACTLY ONCE inside
+     *  SearchEngines.searchUrl (the old pre-encode here + re-encode there
      *  double-encoded queries: Google then showed literal %D0%25BA… in its own field). */
     fun normalize(input: String, searchTemplate: (String) -> String): String {
         val s = input.trim()
@@ -131,12 +131,12 @@ object Urls {
 
     fun isHttp(url: String?): Boolean = url != null && (url.startsWith("http://") || url.startsWith("https://"))
 
-    // ---------------- v1.4.2 FIX 1: pretty (percent-decoded) URL for the omnibox ----------------
+    // Pretty (percent-decoded) URL for the omnibox ----------------
 
     /**
      * Display form of a URL: percent-encoded octets (%D0%B0 …) and '+' in the query are
      * decoded to readable characters, so the omnibox shows
-     *   yandex.ru/search/?text=котики
+     *   yandex.ru/search/?text=котики (Cyrillic)
      * instead of
      *   yandex.ru/search/?text=%D0%BA%D0%BE%D1%82%D0%B8%D0%BA%D0%B8
      * Never used for loading — [normalize] still encodes. Truncated to 160 chars.

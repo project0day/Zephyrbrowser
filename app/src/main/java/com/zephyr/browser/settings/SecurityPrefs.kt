@@ -17,12 +17,11 @@ import com.zephyr.browser.panels.PanelsActivity
 import com.zephyr.browser.panels.VaultGate
 import com.zephyr.browser.panels.VaultSession
 
-// =====================================================================
-// Security (v1.5.0 restructure): everything about the password vault lives
-// in ONE section — PIN, biometrics, autolock, saving, autofill, vault entry.
-// All switches are wired to real state; the rows re-render from Prefs after
-// every dialog so the screen always shows the truth (no dead switches).
-// =====================================================================
+/**
+ * Security: the password vault (PIN, biometrics, autolock, saving, autofill),
+ * the way to site permissions, and clipboard clearing. Rows are rebuilt
+ * from the live state after every change.
+ */
 
 class SecurityPrefsFragment : Fragment() {
 
@@ -45,54 +44,60 @@ class SecurityPrefsFragment : Fragment() {
         if (!this::col.isInitialized) return
         col.removeAllViews()
 
-        // =================== Хранилище паролей ===================
+        // =================== Password vault ===================
         col.addView(SettingsUi.sectionHeader(ctx, getString(R.string.vault_section)))
 
-        // --- PIN-код хранилища ---
+        // --- Vault PIN ---
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_lock, getString(R.string.set_pin),
             getString(R.string.vault_sum_pin), Prefs.pinHash.isNotEmpty()) { on ->
             if (on) turnPinOn() else turnPinOff()
         })
 
-        // --- Сменить PIN (only meaningful when a PIN exists) ---
+        // --- Change PIN (only meaningful when a PIN exists) ---
         if (Prefs.pinHash.isNotEmpty()) {
             col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_edit,
                 getString(R.string.vault_change_pin)) { changePin() })
         }
 
-        // --- Биометрия (requires a PIN; verified against real hardware) ---
+        // --- Biometrics (requires a PIN; verified against real hardware) ---
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_user, getString(R.string.vault_biometrics),
             getString(R.string.vault_sum_biometrics),
             Prefs.useBiometrics && Prefs.pinHash.isNotEmpty()) { on ->
             if (on) turnBiometricsOn() else Prefs.setUseBiometrics(false)
         })
 
-        // --- Автоблокировка ---
+        // --- Auto-lock ---
         col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_timer, getString(R.string.vault_autolock),
             autolockLabel()) { chooseAutolock() })
 
-        // --- Сохранять пароли ---
+        // --- Save passwords ---
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_key, getString(R.string.set_save_passwords),
             getString(R.string.vault_sum_save), Prefs.savePasswords) { on ->
             Prefs.setSavePasswords(on)
         })
 
-        // --- Автозаполнение ---
+        // --- Autofill ---
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_globe, getString(R.string.set_autofill),
             getString(R.string.vault_sum_autofill), Prefs.autofillEnabled) { on ->
             Prefs.setAutofill(on)
         })
 
-        // --- Открыть хранилище ---
+        // --- Open vault ---
         col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_external, getString(R.string.vault_open)) {
             try {
-                startActivity(Intent(ctx, PanelsActivity::class.java).apply {
-                    putExtra("panel", "passwords")
-                })
+                com.zephyr.browser.ui.ScreenTransition.open(requireActivity(),
+                    Intent(ctx, PanelsActivity::class.java).putExtra("panel", "passwords"))
             } catch (_: Exception) {}
         })
 
-        // =================== Прочее ===================
+        // =================== Sites ===================
+        col.addView(SettingsUi.sectionHeader(ctx, getString(R.string.ss_group_permissions)))
+        col.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_shield, getString(R.string.set_site),
+            getString(R.string.ss_security_sum)) {
+            (activity as? SettingsActivity)?.push(SiteSettingsFragment())
+        })
+
+        // =================== Other ===================
         col.addView(SettingsUi.sectionHeader(ctx, getString(R.string.vault_section_other)))
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_copy, getString(R.string.set_clipboard), getString(R.string.h_clipboard),
             Prefs.clipboardClear) { on ->
@@ -126,7 +131,7 @@ class SecurityPrefsFragment : Fragment() {
         buildRows()   // truth while the verification gate is running
     }
 
-    /** Сменить PIN: verify the current one, then run the two-step new-PIN flow. */
+    /** Change PIN: verify the current one, then run the two-step new-PIN flow. */
     private fun changePin() {
         val act = activity as? FragmentActivity ?: return
         VaultGate.showGate(act) {
@@ -149,8 +154,8 @@ class SecurityPrefsFragment : Fragment() {
             return
         }
         val can = try {
-            // v1.5.0 fix: DEVICE_CREDENTIAL (not BIOMETRIC_DEVICE_CREDENTIAL — that constant
-            // does not exist in androidx.biometric 1.1.0); combination only probed on API 30+.
+            // Fix: DEVICE_CREDENTIAL (not BIOMETRIC_DEVICE_CREDENTIAL — that constant does not
+            // exist in androidx.biometric 1.1.0); combination only probed on API 30+.
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 BiometricManager.from(act).canAuthenticate(
                     BiometricManager.Authenticators.BIOMETRIC_WEAK or

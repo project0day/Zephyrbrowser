@@ -9,7 +9,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * v1.7.57: tasks as an .ics file, so they can leave the browser.
+ * Tasks as an .ics file, so they can leave the browser.
  *
  * Reminders that live only inside one app are reminders you cannot check on a
  * laptop. iCalendar is the one format every calendar reads, and writing it is

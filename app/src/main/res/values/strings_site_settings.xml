@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Site settings and the site sheet (SiteSetting). -->
+<resources>
+    <string name="ss_location">Location</string>
+    <string name="ss_camera">Camera</string>
+    <string name="ss_mic">Microphone</string>
+    <string name="ss_motion">Motion sensors</string>
+    <string name="ss_clipboard">Clipboard</string>
+    <string name="ss_sound">Sound</string>
+    <string name="ss_downloads">Automatic downloads</string>
+    <string name="ss_protected">Protected content</string>
+    <string name="ss_js">JavaScript</string>
+    <string name="ss_images">Images</string>
+    <string name="ss_popups">Pop-ups and redirects</string>
+    <string name="ss_cookies">Cookies</string>
+    <string name="ss_desktop">Desktop site</string>
+    <string name="ss_location_about">Sites ask before using your location. Choose whether they may ask at all.</string>
+    <string name="ss_camera_about">Sites ask before using the camera, for video calls for example.</string>
+    <string name="ss_mic_about">Sites ask before using the microphone, for calls and voice input for example.</string>
+    <string name="ss_motion_about">Sites may read the motion and orientation sensors, for games and maps for example. Blocking also stops tracking by device movement.</string>
+    <string name="ss_clipboard_about">Sites may read and write the clipboard through their scripts. Your own copy and paste always works.</string>
+    <string name="ss_sound_about">Sites may play sound. A muted site plays its media silently.</string>
+    <string name="ss_downloads_about">What happens when a site starts a download: ask first, download at once, or refuse.</string>
+    <string name="ss_protected_about">Licensed video and music (DRM). Playing it lets the site identify this device.</string>
+    <string name="ss_js_about">Most sites need JavaScript to work. Blocking it makes pages faster and safer but often breaks them.</string>
+    <string name="ss_images_about">Show the pictures of a page. Blocking them saves data.</string>
+    <string name="ss_popups_about">Sites may open new windows and redirect you. Blocking stops most unwanted ads and redirects.</string>
+    <string name="ss_cookies_about">Sites may keep cookies: logins, carts and settings. Blocking signs you out of most sites.</string>
+    <string name="ss_desktop_about">Request the computer version of pages instead of the mobile one.</string>
+    <string name="st_ask">Ask first</string>
+    <string name="st_allow">Allowed</string>
+    <string name="st_block">Blocked</string>
+    <string name="st_muted">Muted</string>
+    <string name="st_on">On</string>
+    <string name="st_off">Off</string>
+    <string name="st_default">Default: %1$s</string>
+    <string name="ss_group_permissions">Permissions</string>
+    <string name="ss_group_content">Content</string>
+    <string name="ss_all_sites">All sites</string>
+    <string name="ss_default_title">Default for all sites</string>
+    <string name="ss_exceptions">Site exceptions</string>
+    <string name="ss_no_exceptions">No site has its own setting here. Change a site from the lock icon in the address bar, or add one below.</string>
+    <string name="ss_add_site">Add site</string>
+    <string name="ss_remove">Remove</string>
+    <string name="ss_reset_site">Reset site settings</string>
+    <string name="ss_reset_all">Reset all sites</string>
+    <string name="ss_reset_all_msg">Every site will use the defaults again.</string>
+    <string name="ss_unsupported">Notifications, NFC, USB, Bluetooth and background sync do not exist in Android WebView: no site can use them in this browser.</string>
+    <string name="ss_download_blocked">%1$s is not allowed to download files</string>
+    <string name="ss_security_sum">Camera, microphone, location, sound and more, for every site</string>
+    <string name="ss_all_settings">All site settings</string>
+    <plurals name="ss_sites_count">
+        <item quantity="one">%d site with its own settings</item>
+        <item quantity="other">%d sites with their own settings</item>
+    </plurals>
+</resources>

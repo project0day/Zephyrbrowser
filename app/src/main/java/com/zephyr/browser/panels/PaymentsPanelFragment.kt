@@ -35,14 +35,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 
 /**
- * Payment methods panel (v1.4.1): bank cards + PayPal, stored SECRETLY
- * (PAN/CVV encrypted with Android-Keystore AES-256-GCM via VaultCrypto).
- * Used by the payment-form quick fill (MainActivity payment detection).
+ * Payment methods panel: bank cards + PayPal, stored SECRETLY (PAN/CVV
+ * encrypted with Android-Keystore AES-256-GCM via VaultCrypto). Used by
+ * the payment-form quick fill (MainActivity payment detection).
  *
- * v1.7.9 (user: «платёжные данные надо тоже дать опцию установить пароль
- * для входа с биометрией на всякий»): the panel can now be gated with the
- * SHARED vault lock (PIN + biometrics, [VaultGate]/[VaultSession] — same
- * system as the passwords panel):
+ * The panel can now be gated with the SHARED vault lock (PIN +
+ * biometrics, [VaultGate]/[VaultSession] — same system as the passwords
+ * panel):
  *  - [Prefs.paymentsGate] ON → a frosted lock overlay covers the content on
  *    open and the vault gate (biometric prompt / PIN dialog) is shown; the
  *    card list is NOT populated until the gate passes ([reveal]).
@@ -53,13 +52,13 @@ class PaymentsPanelFragment : Fragment() {
 
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var items: List<PaymentEntity> = emptyList()
-    private var revealed = false                      // v1.7.9: gate passed, content visible
+    private var revealed = false                      // Gate passed, content visible
     private lateinit var list: LinearLayout
-    private lateinit var gateOverlay: FrameLayout     // v1.7.9: frosted cover while locked
+    private lateinit var gateOverlay: FrameLayout     // Frosted cover while locked
 
     override fun onCreateView(i: LayoutInflater, c: ViewGroup?, s: Bundle?): View {
         val ctx = requireContext()
-        // v1.7.9: a fresh panel open resets the wrong-PIN counter (5 tries per open)
+        // A fresh panel open resets the wrong-PIN counter (5 tries per open)
         if (Prefs.paymentsGate) VaultSession.failedAttempts = 0
 
         val root = LinearLayout(ctx).apply {
@@ -93,9 +92,9 @@ class PaymentsPanelFragment : Fragment() {
         root.addView(scroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        // v1.7.9: the lock overlay sits OVER the whole content (list + action row),
-        // so card data never flashes before the gate result and nothing is
-        // reachable while locked. List stays empty until the gate passes.
+        // The lock overlay sits OVER the whole content (list + action row), so card
+        // data never flashes before the gate result and nothing is reachable while
+        // locked. List stays empty until the gate passes.
         gateOverlay = buildGateOverlay(ctx)
         return FrameLayout(ctx).apply {
             addView(root)
@@ -111,7 +110,7 @@ class PaymentsPanelFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        // v1.7.9: autolock expiry while the panel was in the background → re-gate
+        // Autolock expiry while the panel was in the background → re-gate
         if (revealed && Prefs.paymentsGate && Prefs.pinHash.isNotEmpty() &&
             !VaultSession.isUnlocked()) {
             lock()
@@ -121,14 +120,13 @@ class PaymentsPanelFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
-        // v1.7.9: «Сразу при выходе» mode (vaultAutolock == 0) drops the shared
-        // session as soon as the panel loses focus; timed windows are governed
-        // by VaultSession itself, no code needed here.
+        // "Immediately on exit" mode (vaultAutolock == 0) drops the shared session
+        // as soon as the panel loses focus; timed windows are governed by
+        // VaultSession itself, no code needed here.
         if (Prefs.paymentsGate && Prefs.vaultAutolock == 0) VaultSession.lock()
     }
 
-    // ------------------------------------------------------------------
-    // v1.7.9 vault gate (PIN / biometrics) — mirrors PasswordsPanelFragment
+    // Vault gate (PIN / biometrics) — mirrors PasswordsPanelFragment
     // ------------------------------------------------------------------
 
     private fun gate() {
@@ -155,8 +153,8 @@ class PaymentsPanelFragment : Fragment() {
 
     /**
      * Frosted full-cover overlay shown while the vault gate is up: premium lock
-     * badge (aurora gradient circle + halo, matches the v1.7.9 hint banners),
-     * pay_gate_locked title, an unlock prompt and an «Разблокировать» button.
+     * badge (aurora gradient circle + halo, matches the hint banners),
+     * pay_gate_locked title, an unlock prompt and an "Unlock" button.
      */
     private fun buildGateOverlay(ctx: Context): FrameLayout = FrameLayout(ctx).apply {
         visibility = View.GONE
@@ -246,9 +244,9 @@ class PaymentsPanelFragment : Fragment() {
     }
 
     /**
-     * v1.7.9: premium switch row at the top of the list column — rounded 16 dp
-     * surface card, lock icon chip, pay_gate_title / pay_gate_sum and a passive
-     * Switch bound to [Prefs.paymentsGate] (the whole row toggles).
+     * Premium switch row at the top of the list column — rounded 16 dp surface
+     * card, lock icon chip, pay_gate_title / pay_gate_sum and a passive Switch
+     * bound to [Prefs.paymentsGate] (the whole row toggles).
      */
     private fun gateSwitchRow(ctx: Context): LinearLayout {
         val row = LinearLayout(ctx).apply {
@@ -332,10 +330,10 @@ class PaymentsPanelFragment : Fragment() {
 
     private fun rebuild() {
         val ctx = context ?: return
-        if (!revealed) return        // v1.7.9: never populate the list behind the lock overlay
+        if (!revealed) return        // Never populate the list behind the lock overlay
         list.removeAllViews()
 
-        // v1.7.9: gate toggle row — part of the revealed content, hidden while locked
+        // Gate toggle row — part of the revealed content, hidden while locked
         list.addView(gateSwitchRow(ctx))
 
         // security note card
@@ -441,7 +439,7 @@ class PaymentsPanelFragment : Fragment() {
 
     private fun addCardDialog() {
         val ctx = context ?: return
-        // v1.5.0 FIX (bug 5): all fields now use dialogFieldLabeled (FLOATING label +
+        // (bug 5): all fields now use dialogFieldLabeled (FLOATING label +
         // placeholder). The old pattern set `hint = "MM/YY"` on the TextInputEditText
         // AFTER TextInputLayout had wrapped it — the layout could not float that hint,
         // so "MM/YY" rendered ON TOP of the typed text until the field was focused.
@@ -464,7 +462,7 @@ class PaymentsPanelFragment : Fragment() {
 
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            // v1.5.0: a bit more breathing room top/bottom (was dp(4))
+            // A bit more breathing room top/bottom (was dp(4))
             setPadding(dp(8), dp(8), dp(8), dp(8))
             addView(PanelUi.fieldWrap(number))
             addView(PanelUi.fieldWrap(holder))
@@ -472,7 +470,7 @@ class PaymentsPanelFragment : Fragment() {
                 orientation = LinearLayout.HORIZONTAL
                 addView(LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
-                    // v1.5.0: gap between the expiry and CVV columns
+                    // Gap between the expiry and CVV columns
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                         marginEnd = dp(8)
                     }
@@ -588,8 +586,8 @@ class PaymentsPanelFragment : Fragment() {
         }
 
     /**
-     * v1.5.0: live MM/YY formatting for the expiry field — inserts '/' after the second
-     * digit as the user types (digits-only, max 4). inputExp() filters digits, so the
+     * Live MM/YY formatting for the expiry field — inserts '/' after the second digit
+     * as the user types (digits-only, max 4). inputExp() filters digits, so the
      * existing parser keeps working unchanged.
      */
     private fun attachExpiryFormatter(field: EditText) {

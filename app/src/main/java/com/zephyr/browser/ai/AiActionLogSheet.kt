@@ -15,7 +15,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.50: what the assistant did, in order.
+ * What the assistant did, in order.
  *
  * The tool statuses flash by in the status line and vanish. This keeps them:
  * every page click, opened tab, file read and bookmark added, with the
@@ -52,7 +52,6 @@ object AiActionLogSheet {
         "list_ai_models" to R.string.act_list_ai_models,
         "add_ai_model" to R.string.act_add_ai_model,
         "use_ai_model" to R.string.act_use_ai_model,
-        // v1.7.54
         "write_file" to R.string.act_write_file,
         "make_dir" to R.string.act_make_dir,
         "list_dir" to R.string.act_list_dir,
@@ -64,13 +63,11 @@ object AiActionLogSheet {
         "list_reminders" to R.string.act_list_reminders,
         "complete_reminder" to R.string.act_complete_reminder,
         "delete_reminder" to R.string.act_delete_reminder,
-        // v1.7.60
         "run_js" to R.string.act_run_js,
         "add_userscript" to R.string.act_add_userscript,
         "list_userscripts" to R.string.act_list_userscripts,
         "toggle_userscript" to R.string.act_toggle_userscript,
         "delete_userscript" to R.string.act_delete_userscript,
-        // v1.7.61
         "pdf_read" to R.string.act_pdf_read,
         "pdf_fields" to R.string.act_pdf_fields,
         "pdf_fill" to R.string.act_pdf_fill,
@@ -79,22 +76,18 @@ object AiActionLogSheet {
         "list_workflows" to R.string.act_list_workflows,
         "delete_workflow" to R.string.act_delete_workflow,
         "find_everything" to R.string.act_find_everything,
-        // v1.7.62
         "office_read" to R.string.act_office_read,
         "office_fill" to R.string.act_office_fill,
         "office_create" to R.string.act_office_create,
-        // v1.7.63
         "make_document" to R.string.act_make_document,
         "pdf_layout" to R.string.act_pdf_layout,
         "pdf_view" to R.string.act_pdf_view,
         "pdf_autofill" to R.string.act_pdf_autofill,
         "pdf_form_scan" to R.string.act_pdf_form_scan,
-        // v1.7.67
         "cv_template" to R.string.act_cv_template,
         "tailor_cv" to R.string.act_tailor_cv,
         "render_html" to R.string.act_render_html,
         "make_cv" to R.string.act_make_cv,
-        // v1.7.70
         "save_template" to R.string.act_save_template,
         "list_templates" to R.string.act_list_templates,
         "use_template" to R.string.act_use_template,
@@ -105,9 +98,9 @@ object AiActionLogSheet {
     /**
      * The readable name of a tool, in the reader's language.
      *
-     * v1.7.85: these were Russian literals in the map above, so an English or
-     * French user opened "what the assistant did" and found a list in Russian.
-     * A tool with no entry falls back to its own identifier — which is ugly but
+     * These were Russian literals in the map above, so an English or French
+     * user opened "what the assistant did" and found a list in Russian. A tool
+     * with no entry falls back to its own identifier — which is ugly but
      * accurate, and better than an empty row when a new tool is added and its
      * label is forgotten.
      */
@@ -133,7 +126,7 @@ object AiActionLogSheet {
                 imageTintList = android.content.res.ColorStateList.valueOf(AiUi.onVariant(ctx))
                 contentDescription = ctx.getString(R.string.delete)
                 layoutParams = LinearLayout.LayoutParams(d(40), d(40)).apply { marginEnd = d(12) }
-                // v1.7.60: the log is persistent now — only this button empties it
+                // The log is persistent now — only this button empties it
                 setOnClickListener {
                     ZDialogBuilder(ctx)
                         .setTitle(R.string.ai_actions)
@@ -207,7 +200,7 @@ object AiActionLogSheet {
                         setTextColor(AiUi.onVariant(ctx))
                     })
                 })
-                // v1.7.60: an action that can be taken back says so, and does it
+                // An action that can be taken back says so, and does it
                 if (e.undo != null && !e.undone) {
                     row.addView(TextView(ctx).apply {
                         setText(R.string.log_undo)

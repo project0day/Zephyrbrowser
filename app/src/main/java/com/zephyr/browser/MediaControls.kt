@@ -22,11 +22,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * v1.9.20 (user: «системный плеер — чтобы, когда смотрю или слушаю, плеер попал
- * в шторку и мог паузу нажать»): a Chrome-style media notification.
+ * A Chrome-style media notification.
  *
  * Pages report play / pause of their <video>/<audio> (every frame, so iframe
- * players too) through [MediaControls.MEDIA_HOOK] → ZephyrBridge.onMediaState.
+ * players too) through [MediaControls.MEDIA_HOOK] → PageChannel (media).
  * This object keeps ONE system MediaSession for the tab that played last and
  * shows a MediaStyle notification: ⟲10 · play/pause · 10⟳ · ✕. The lock screen,
  * Bluetooth headsets and the shade's media card drive the same session.
@@ -117,7 +116,7 @@ object MediaControls {
     private fun loadArt(url: String) {
         Thread {
             val b = try {
-                val c = URL(url).openConnection() as HttpURLConnection
+                val c = Net.open(url)
                 c.connectTimeout = 5000; c.readTimeout = 5000
                 val raw = c.inputStream.use { BitmapFactory.decodeStream(it) }
                 c.disconnect()
@@ -150,8 +149,8 @@ object MediaControls {
                 if (id != 0L) commander?.invoke(id, "seekto", pos / 1000.0)
             }
         })
-        // v1.9.22: a tap opens the tab that plays (MainActivity reads [tabId])
-        val open = Intent(app, MainActivity::class.java).setAction(ACTION_OPEN_TAB)
+        // A tap opens the tab that plays (MainActivity reads [tabId])
+        val open = com.zephyr.browser.InternalEntry.intent(app).setAction(ACTION_OPEN_TAB)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         s.setSessionActivity(PendingIntent.getActivity(app, 0, open,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -279,24 +278,23 @@ class MediaPlaybackService : Service() {
     }
 }
 
-/** v1.9.20: injected at document start into EVERY frame (iframe players too).
- *  Reports play/pause/ended of audible media to Zephyr.onMediaState and runs
+/** Injected at document start into EVERY frame (iframe players too).
+ *  Reports play/pause/ended of audible media to PageChannel (media) and runs
  *  commands from the notification: window.__zMediaCmd(cmd, arg) acts on this
  *  frame's media and forwards the command to all child frames by postMessage.
- *  v1.9.27 (user: «на главной утуба, где только поиск, при сворачивании
- *  открывается плавающий плеер»): measured, m.youtube.com reuses the watched
- *  video's element for the muted feed preview — it resets the source
- *  ("emptied", no "pause") and plays muted, so the tab kept «playing». Playing
- *  now means audible right now, re-checked on emptied and volumechange too. */
+ *  Measured, m.youtube.com reuses the watched video's element for the muted
+ *  feed preview — it resets the source ("emptied", no "pause") and plays
+ *  muted, so the tab kept «playing». Playing now means audible right now,
+ *  re-checked on emptied and volumechange too. */
 const val MEDIA_HOOK = """(function(){if(window.__zMedia)return;window.__zMedia=1;
 var last=null;
 function meta(){var t='',a='',art='';try{var m=navigator.mediaSession&&navigator.mediaSession.metadata;
 if(m){t=m.title||'';a=m.artist||'';if(m.artwork&&m.artwork.length)art=m.artwork[m.artwork.length-1].src||'';}}catch(e){}
 if(!t){try{if(window.top===window)t=document.title||'';}catch(e){}}return [t,a,art];}
 function aud(v){return !v.paused&&!v.ended&&!v.muted&&v.volume>0&&!(isFinite(v.duration)&&v.duration>0&&v.duration<4);}
-function rep(v){try{var Z=window.Zephyr;if(!Z||!Z.onMediaState)return;var m=meta();
+function rep(v){try{var Z=window.zephyrPage;if(!Z)return;var m=meta();
 var vd=v.tagName==='VIDEO';
-Z.onMediaState(aud(v),m[0],m[1],m[2],isFinite(v.duration)?v.duration:0,v.currentTime||0,location.host,vd?(v.videoWidth||16):0,vd?(v.videoHeight||9):0);}catch(e){}}
+Z.postMessage(JSON.stringify({t:'media',p:aud(v),ti:m[0]||'',ar:m[1]||'',aw:m[2]||'',d:isFinite(v.duration)?v.duration:0,pos:v.currentTime||0,h:location.host,w:vd?(v.videoWidth||16):0,hh:vd?(v.videoHeight||9):0}));}catch(e){}}
 function on(e){var v=e.target;if(!v||!v.tagName)return;var tg=v.tagName;if(tg!=='VIDEO'&&tg!=='AUDIO')return;
 if(aud(v)){last=v;rep(v);}else if(v===last)rep(v);}
 ['play','playing','pause','ended','emptied','volumechange'].forEach(function(n){document.addEventListener(n,on,true);});

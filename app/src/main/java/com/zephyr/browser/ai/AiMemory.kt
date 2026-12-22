@@ -5,9 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * v1.7.57 (my own proposal, accepted: «агент забывает тебя между чатами — нужен
- * файл памяти, как в Claude Code»).
- *
  * Every conversation used to start from nothing: that the phone runs microG,
  * that the user writes Kotlin, what they are building — all re-explained each
  * time. This is the small set of durable facts that travels with every request.
@@ -97,8 +94,8 @@ object AiMemory {
         if (!Prefs.aiMemoryOn) return ""
         val facts = all()
         if (facts.isEmpty()) return ""
-        val sb = StringBuilder("\n\nЧто ты знаешь о пользователе (его постоянные факты, ")
-        sb.append("не пересказывай их без нужды, просто учитывай):\n")
+        val sb = StringBuilder("\n\nWhat you know about the user (lasting facts; ")
+        sb.append("do not repeat them without need, just take them into account):\n")
         for (f in facts) sb.append("• ").append(f.text).append('\n')
         return sb.toString()
     }

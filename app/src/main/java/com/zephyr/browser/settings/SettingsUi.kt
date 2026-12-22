@@ -34,11 +34,11 @@ object SettingsUi {
         d
     } catch (_: Exception) { null }
 
-    // ==== v1.7.1: visible custom accent ====
-    // Prefs.customAccent used to recolor ONLY the tab switcher and the theme-picker ring,
-    // so picking an accent changed nothing the user could see in day-to-day UI. Now the
-    // settings/panels chrome (row icons, icon chips, section headers, switches) follows it.
-    // When customAccent == 0 this resolves to the theme's colorPrimary → NO-OP for defaults.
+    // ==== visible custom accent ==== Prefs.customAccent used to recolor ONLY the tab
+    // switcher and the theme-picker ring, so picking an accent changed nothing the user
+    // could see in day-to-day UI. Now the settings/panels chrome (row icons, icon chips,
+    // section headers, switches) follows it. When customAccent == 0 this resolves to the
+    // theme's colorPrimary → NO-OP for defaults.
 
     /** Custom accent when set, otherwise the theme's colorPrimary. */
     fun accent(ctx: Context): Int = Prefs.accentOrDefault(themedColor(ctx, R.attr.colorPrimary))
@@ -54,7 +54,7 @@ object SettingsUi {
         0.587f * ((c shr 8 and 0xFF) / 255f) +
         0.114f * ((c and 0xFF) / 255f)
 
-    // ==== v1.7.1: soft surfaces ====
+    // ==== soft surfaces ====
 
     /** Linear blend of two opaque colors ([ratio] = weight of [b]). */
     private fun blend(a: Int, b: Int, ratio: Float): Int {
@@ -71,11 +71,11 @@ object SettingsUi {
         (themedColor(ctx, R.attr.colorOutline, 0xFF9AA0A6.toInt()) and 0x00FFFFFF) or (alpha shl 24)
 
     /**
-     * v1.7.1 backdrop: 50/50 colorBackground × colorSurfaceVariant tint painted on the
-     * scroll container so grouped cards (colorSurface) contrast against it. Derived from
-     * theme attributes only → correct in every theme incl. Sepia/Sand/Dark/Midnight.
+     * Backdrop: 50/50 colorBackground × colorSurfaceVariant tint painted on the scroll
+     * container so grouped cards (colorSurface) contrast against it. Derived from theme
+     * attributes only → correct in every theme incl. Sepia/Sand/Dark/Midnight.
      */
-    /** v1.9.22: the one color of a settings page — list, toolbar and system bars. */
+    /** The one color of a settings page — list, toolbar and system bars. */
     fun pageColor(ctx: Context): Int = backdropColor(ctx)
 
     private fun backdropColor(ctx: Context): Int {
@@ -84,7 +84,7 @@ object SettingsUi {
         return blend(bg, sv, 0.5f)
     }
 
-    /** Screen scaffold: ScrollView + column with padding (scroll paints the v1.7.1 backdrop). */
+    /** Screen scaffold: ScrollView + column with padding (scroll paints the backdrop). */
     /** Tag put on every row built here; [autoGroup] looks for it. */
     const val ROW_TAG = "zephyr.settings.row"
 
@@ -93,7 +93,7 @@ object SettingsUi {
         scroll.setBackgroundColor(backdropColor(ctx))
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            // v1.7.1: horizontal padding moved to cards/labels (rows are full-bleed inside cards)
+            // Horizontal padding moved to cards/labels (rows are full-bleed inside cards)
             setPadding(0, ctx.dp(10), 0, ctx.dp(28))
         }
         scroll.addView(col)
@@ -104,20 +104,20 @@ object SettingsUi {
     /** The ScrollView wrapped around [screen] result (screen().tag as ScrollView). */
     fun scrollOf(col: LinearLayout): android.widget.ScrollView = col.tag as android.widget.ScrollView
 
-    /** Section header (small colored caps label). v1.7.1: follows the custom accent. */
+    /** Section header (small colored caps label). Follows the custom accent. */
     fun sectionHeader(ctx: Context, title: String): TextView = TextView(ctx).apply {
         text = title
         textSize = 12f
         isAllCaps = true
         letterSpacing = 0.07f
         typeface = Typeface.DEFAULT_BOLD
-        // v1.9.16 redesign: quiet uppercase label (mockup), not an accent-coloured one
+        // Redesign: quiet uppercase label (mockup), not an accent-coloured one
         setTextColor((themedColor(ctx, R.attr.colorOnSurfaceVariant) and 0x00FFFFFF) or 0xCC000000.toInt())
         setPadding(ctx.dp(22), ctx.dp(18), ctx.dp(22), ctx.dp(8))
     }
 
     // =====================================================================
-    // Explanatory text — v1.7.90
+    // Explanatory text —
     //
     // There were three of these before, and they were the same idea written
     // three ways: alpha 0.7, alpha 0.75, and an explicit onSurfaceVariant, with
@@ -152,12 +152,11 @@ object SettingsUi {
      * A dialog heading that carries an explanation, for dialogs that also show
      * a list.
      *
-     * v1.7.98 (user: «Температура, Лимит ответа, глубина истории — недоступны
-     * для модификации»). An AlertDialog has ONE content slot: a message or a
-     * list, never both. Calling `setMessage` alongside `setSingleChoiceItems`
-     * therefore produced a dialog with the hint and no options at all — the
-     * settings looked read-only. The same mistake had already been made once,
-     * in the burn dialog, and fixed there the same way.
+     * . An AlertDialog has ONE content slot: a message or a list, never both.
+     * Calling `setMessage` alongside `setSingleChoiceItems` therefore
+     * produced a dialog with the hint and no options at all — the settings
+     * looked read-only. The same mistake had already been made once, in the
+     * burn dialog, and fixed there the same way.
      *
      * The hint belongs above the list, so it goes into the title.
      */
@@ -236,12 +235,12 @@ object SettingsUi {
         banner(ctx, tone, iconRes, ctx.getString(textRes))
 
     /**
-     * v1.7.1: small bold group label rendered ABOVE a [groupCard] (no background of its own).
-     * Used on the main settings screen for the grouped-card layout.
+     * Small bold group label rendered ABOVE a [groupCard] (no background of its own). Used on
+     * the main settings screen for the grouped-card layout.
      */
     fun groupLabel(ctx: Context, textRes: Int): TextView = TextView(ctx).apply {
         setText(textRes)
-        isAllCaps = true   // v1.9.16 redesign: uppercase section labels
+        isAllCaps = true   // Redesign: uppercase section labels
         textSize = 12f
         letterSpacing = 0.06f
         typeface = Typeface.DEFAULT_BOLD
@@ -254,10 +253,9 @@ object SettingsUi {
     }
 
     /**
-     * v1.7.1: rounded card that groups 2–6 settings rows (user: "разбить настройки на
-     * группы с закруглёнными карточками"). Rows are added full-bleed and separated with
-     * [rowDivider]; the soft stroke keeps the card visible on the tinted backdrop in
-     * every theme (light and dark).
+     * Rounded card that groups 2–6 settings rows. Rows are added full-bleed and
+     * separated with [rowDivider]; the soft stroke keeps the card visible on the
+     * tinted backdrop in every theme (light and dark).
      */
     fun groupCard(ctx: Context): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
@@ -275,10 +273,10 @@ object SettingsUi {
         clipToOutline = true
     }
 
-    /** v1.7.1: thin inset divider between rows inside a [groupCard] (aligned past the icon). */
+    /** Thin inset divider between rows inside a [groupCard] (aligned past the icon). */
     fun rowDivider(ctx: Context): View = View(ctx).apply {
-        // v1.9.16 redesign (user: no outlines): rows breathe on spacing alone — the
-        // divider is kept as a zero-height no-op so the dozens of call sites stay valid.
+        // Redesign (user: no outlines): rows breathe on spacing alone — the divider is
+        // kept as a zero-height no-op so the dozens of call sites stay valid.
         val h = 0
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, h).apply {
@@ -291,7 +289,7 @@ object SettingsUi {
     fun clickRow(ctx: Context, iconRes: Int?, title: String, value: String? = null, onClick: () -> Unit): LinearLayout =
         clickRowWithValue(ctx, iconRes, title, value, onClick).first
 
-    /** v1.9.22: a row that picks one of [items]; its value text follows the pick. */
+    /** A row that picks one of [items]; its value text follows the pick. */
     fun choiceRow(ctx: Context, iconRes: Int?, title: String, items: Array<String>, selected: Int,
                   onPick: (Int) -> Unit): LinearLayout {
         var current = selected.coerceIn(0, items.size - 1)
@@ -338,8 +336,8 @@ object SettingsUi {
     }
 
     /**
-     * v1.9.23: a row with a slider under its title — for a number picked from
-     * a range; the current value shows on the right and follows the thumb.
+     * A row with a slider under its title — for a number picked from a range;
+     * the current value shows on the right and follows the thumb.
      */
     fun sliderRow(ctx: Context, iconRes: Int?, title: String, min: Int, max: Int, value: Int,
                   onChange: (Int) -> Unit): LinearLayout {
@@ -391,14 +389,14 @@ object SettingsUi {
             isClickable = false
             isFocusable = false
         }
-        // v1.7.1: custom accent visibly recolors the switches (skipped entirely for the
-        // default accent → stock Material look unchanged for default users)
+        // Custom accent visibly recolors the switches (skipped entirely for the default
+        // accent → stock Material look unchanged for default users)
         if (Prefs.customAccent != 0) {
             val on = accent(ctx)
             sw.trackTintList = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                // v1.9.22: the OFF track keeps the Material pill (it was a faint
-                // outline tint — only the thumbs were visible)
+                // The OFF track keeps the Material pill (it was a faint outline
+                // tint — only the thumbs were visible)
                 intArrayOf(on, themedColor(ctx, R.attr.colorSurfaceVariant)))
             val thumbOn = if (luminance(on) > 0.6f) 0xFF1F1F1F.toInt() else 0xFFFFFFFF.toInt()
             sw.thumbTintList = ColorStateList(
@@ -420,6 +418,27 @@ object SettingsUi {
     fun badgeColor(iconRes: Int): Int =
         BADGE_PALETTE[Math.floorMod(iconRes * 31 + (iconRes ushr 7), BADGE_PALETTE.size)]
 
+    /**
+     * A row's icon: the glyph in its own hue on a soft circle of the same hue.
+     * The hue is stable per icon, so a long list stays easy to scan.
+     */
+    fun iconBadge(ctx: Context, iconRes: Int): View {
+        val hue = badgeColor(iconRes)
+        val surface = themedColor(ctx, R.attr.colorSurface, 0xFFFFFFFF.toInt())
+        val dark = luminance(surface) < 0.5f
+        return android.widget.FrameLayout(ctx).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(blend(surface, hue, if (dark) 0.28f else 0.14f))
+            }
+            addView(ImageView(ctx).apply {
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(if (dark) blend(hue, 0xFFFFFFFF.toInt(), 0.3f) else blend(hue, 0xFF000000.toInt(), 0.12f))
+                layoutParams = android.widget.FrameLayout.LayoutParams(ctx.dp(20), ctx.dp(20), Gravity.CENTER)
+            })
+        }
+    }
+
     private fun baseRow(ctx: Context, iconRes: Int?, title: String, summary: String? = null): LinearLayout {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -430,31 +449,16 @@ object SettingsUi {
             isClickable = true
             isFocusable = true
             foreground = ripple(ctx)
-            // v1.7.29: marks this view as a settings ROW so autoGroup() can fold
-            // loose rows into rounded group cards on every screen.
+            // Marks this view as a settings ROW so autoGroup() can fold loose
+            // rows into rounded group cards on every screen.
             tag = ROW_TAG
         }
         if (iconRes != null) {
-            // v1.9.16: colourful rounded-square badges (mockups S0–S4) — each icon
-            // gets a stable hue from a curated palette so long lists are scannable.
-            val hue = badgeColor(iconRes)
-            val iconContainer = LinearLayout(ctx).apply {
-                gravity = Gravity.CENTER
-                // v1.9.16: gradient squircle + white glyph (mockup «редизайн v2»)
-                background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(blend(hue, 0xFFFFFFFF.toInt(), 0.22f), hue)).apply {
-                    cornerRadius = ctx.dp(11).toFloat()
-                }
-                layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36)).apply {
+            row.addView(iconBadge(ctx, iconRes).apply {
+                layoutParams = LinearLayout.LayoutParams(ctx.dp(38), ctx.dp(38)).apply {
                     marginEnd = ctx.dp(14)
                 }
-                addView(ImageView(ctx).apply {
-                    setImageResource(iconRes)
-                    layoutParams = LinearLayout.LayoutParams(ctx.dp(19), ctx.dp(19))
-                    imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
-                })
-            }
-            row.addView(iconContainer)
+            })
         }
         row.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -471,9 +475,8 @@ object SettingsUi {
                 maxLines = 3
                 setLineSpacing(ctx.dp(1).toFloat(), 1f)
                 setTextColor(themedColor(ctx, R.attr.colorOnSurfaceVariant))
-                // v1.7.8 (user: «в резервной копии пункт Создать почти приклеен с
-                // надписью файл .json»): titles and summaries were visually glued —
-                // 2dp → 4dp breathing room + line spacing on every settings row.
+                // Titles and summaries were visually glued — 2dp → 4dp breathing
+                // room + line spacing on every settings row.
                 setPadding(0, ctx.dp(4), 0, 0)
             })
         })
@@ -513,7 +516,7 @@ object SettingsUi {
         return card
     }
 
-    // ==== v1.7.7: shared premium-surface helpers (Files app, new sheets) ====
+    // ==== shared premium-surface helpers (Files app, new sheets) ====
 
     fun color(ctx: Context, attr: Int): Int = themedColor(ctx, attr)
 
@@ -578,20 +581,18 @@ object SettingsUi {
     }
 
     // ==================================================================
-    // v1.7.29: ONE consistent look for every settings screen
+    // ONE consistent look for every settings screen
     // ==================================================================
 
     /**
      * Folds loose rows into rounded group cards.
      *
      * Only the AI screen was built with [groupCard]s; the others dropped their
-     * rows straight into the column, so they looked like a flat list next to it
-     * (user: «окно настроек ИИ реализовано красиво по группам — сделай все
-     * другие окна в таком же виде, с полукруглыми краями»). Rewriting fourteen
-     * fragments by hand would be fourteen chances to break something, so the
-     * grouping happens structurally instead: every run of consecutive [baseRow]
-     * children between two section headers is re-parented into one card with
-     * hairline dividers between the rows.
+     * rows straight into the column, so they looked like a flat list next to
+     * it. Rewriting fourteen fragments by hand would be fourteen chances to
+     * break something, so the grouping happens structurally instead: every run
+     * of consecutive [baseRow] children between two section headers is
+     * re-parented into one card with hairline dividers between the rows.
      *
      * Anything that is not a row — previews, galleries, hint banners, headers —
      * is left exactly where it was. Safe to call repeatedly.
@@ -653,11 +654,10 @@ object SettingsUi {
     }
 
     /**
-     * Clickable row with the description UNDER the title instead of squeezed
-     * into the right-hand value slot. v1.7.29 (user: «первый пункт имеет какой-то
-     * дефект, какие-то символы сверху снизу и посередине слово»): a long summary
-     * passed as `value` was rendered as a one-line right-aligned label and got
-     * crushed into a column a few characters wide.
+     * Clickable row with the description UNDER the title instead of squeezed into
+     * the right-hand value slot. A long summary passed as `value` was rendered as
+     * a one-line right-aligned label and got crushed into a column a few
+     * characters wide.
      */
     fun clickRowSummary(
         ctx: Context,

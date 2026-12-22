@@ -16,6 +16,8 @@
     <string name="ai_err_rounds_done">La tarea necesitaba más pasos de los que permite una respuesta (%1$d). Lo que llegó a hacer: %2$s. Pídele que continúe desde ahí.</string>
     <string name="ai_err_rounds">La tarea necesitaba más pasos de los que permite una respuesta (%1$d). Parte del trabajo puede estar hecha: compruébalo y pídele que continúe desde ahí.</string>
     <string name="ai_err_no_text">El modelo no devolvió texto. Prueba con otro modelo o envía la solicitud de nuevo.</string>
+    <string name="ai_err_out_of_room">La respuesta no cabía en %1$d tokens. Sube el límite de respuesta en los ajustes de IA o pide algo más corto.</string>
+    <string name="ai_st_more_room">Necesita más espacio, reintentando…</string>
     <string name="ai_err_timeout">⏱ El modelo «%1$s» no respondió a tiempo.\nLos modelos pesados pueden tardar varios minutos en pensar: inténtalo de nuevo o elige uno más ligero.</string>
     <string name="ai_err_offline">⚠️ No hay conexión con el servicio de IA.\n%1$s</string>
     <string name="ai_err_empty">El modelo devolvió una respuesta vacía.</string>

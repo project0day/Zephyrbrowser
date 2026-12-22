@@ -21,9 +21,6 @@ import com.zephyr.browser.ai.AiUi
 import com.zephyr.browser.ui.MenuSheets
 
 /**
- * v1.9.23 (user: «в мини-браузере выпадающее меню из четырёх пунктов —
- * сделай красивее и добавь опций, перевод страницы точно нужен»).
- *
  * The in-app browser's menu: a rounded card dropping from the ⋮ button —
  * the page's navigation as a row of icons on top, then the actions, the hand
  * over to the real browser first and highlighted. What is shown is decided by

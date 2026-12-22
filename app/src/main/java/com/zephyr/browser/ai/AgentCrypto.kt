@@ -6,7 +6,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * v1.7.33: the cipher shared by Zephyr and the agent connector script.
+ * The cipher shared by Zephyr and the agent connector script.
  *
  * Deliberately built from HMAC-SHA256 alone. The connector has to run inside
  * whatever sandbox the user's agent lives in, and Python's standard library has

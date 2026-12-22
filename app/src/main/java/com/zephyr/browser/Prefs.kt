@@ -74,25 +74,32 @@ object Prefs {
         val useBiometrics = booleanPreferencesKey("use_biometrics")
         val savePasswords = booleanPreferencesKey("save_passwords")
         val autofillEnabled = booleanPreferencesKey("autofill_enabled")
-        // v1.4.2 FIX 7: per-site save modes — entries like "https://site.com=always" / "=never"
+        // Per-site save modes — entries like "https://site.com=always" / "=never"
         val passwordSiteModes = stringSetPreferencesKey("password_site_modes")
-        // v1.5.0: vault auto-lock (seconds; 0 = lock on leaving the panel) + custom accent color
+        // Vault auto-lock (seconds; 0 = lock on leaving the panel) + custom accent color
         val vaultAutolock = intPreferencesKey("vault_autolock")
         val customAccent = intPreferencesKey("custom_accent")
         val clipboardClear = booleanPreferencesKey("clipboard_clear")
-        // v1.7.5: edge-swipe navigation gestures + data backup
+        // Edge-swipe navigation gestures + data backup
         val edgeGestures = booleanPreferencesKey("edge_gestures")
         val searchSuggestions = booleanPreferencesKey("search_suggestions")
-        val suggestZero = booleanPreferencesKey("suggest_zero")      // v1.9.27
-        val suggestInline = booleanPreferencesKey("suggest_inline")  // v1.9.27
-        val suggestTabs = booleanPreferencesKey("suggest_tabs")      // v1.9.27
-        val closedTabUndo = booleanPreferencesKey("closed_tab_undo") // v1.9.27
-        val scriptAutoUpdate = booleanPreferencesKey("script_auto_update")   // v1.9.27
-        val scriptUpdateAt = longPreferencesKey("script_update_at")          // v1.9.27
-        // v1.5.1: YouTube ad-block (JS skip/hide), bookmarks view mode (0 list 1 grid),
+        val suggestZero = booleanPreferencesKey("suggest_zero")
+        val suggestInline = booleanPreferencesKey("suggest_inline")
+        val suggestTabs = booleanPreferencesKey("suggest_tabs")
+        val closedTabUndo = booleanPreferencesKey("closed_tab_undo")
+        val scriptAutoUpdate = booleanPreferencesKey("script_auto_update")
+        val scriptUpdateAt = longPreferencesKey("script_update_at")
+        // YouTube ad-block (JS skip/hide), bookmarks view mode (0 list 1 grid),
         // main-menu horizontal tile + vertical row ordering (comma-separated action ids)
         val youtubeAdBlock = booleanPreferencesKey("youtube_ad_block")
-        // v1.7.2: SponsorBlock category toggles (which in-video segments to auto-skip)
+        // speed: see Net and SpeedEngine
+        val quicRequests = booleanPreferencesKey("quic_requests")
+        // site settings defaults ("LOCATION=-1,CAMERA=0"), see SiteDefaults
+        val siteDefaults = stringPreferencesKey("site_defaults")
+        val speedWarmUp = booleanPreferencesKey("speed_warm_up")
+        val speedPreconnect = booleanPreferencesKey("speed_preconnect")
+        val speedPrerender = booleanPreferencesKey("speed_prerender")
+        // SponsorBlock category toggles (which in-video segments to auto-skip)
         val sbSponsor = booleanPreferencesKey("sb_sponsor")
         val sbSelfpromo = booleanPreferencesKey("sb_selfpromo")
         val sbInteraction = booleanPreferencesKey("sb_interaction")
@@ -102,14 +109,14 @@ object Prefs {
         val menuRowsOrder = stringPreferencesKey("menu_rows_order")
         val firstRunDone = booleanPreferencesKey("first_run_done")
         val saveTabs = stringPreferencesKey("save_tabs")
-        // v1.7.0: built-in DNS selection + leak protection + VPN list sort
+        // Built-in DNS selection + leak protection + VPN list sort
         val dnsProvider = intPreferencesKey("dns_provider")          // index into DnsCatalog (0 = system)
         val dnsCustomIp = stringPreferencesKey("dns_custom_ip")
         val dnsProtocol = intPreferencesKey("dns_protocol")          // 0 plain 1 DoT 2 DoH
         val dnsLeakProtection = booleanPreferencesKey("dns_leak_protection")
         val dnsPrivateMode = booleanPreferencesKey("dns_private_mode")
         val vpnSortMode = intPreferencesKey("vpn_sort_mode")         // 0 name 1 date
-        // v1.7.6: pull-to-refresh + gesture shortcuts + night schedule + backup scope
+        // Pull-to-refresh + gesture shortcuts + night schedule + backup scope
         val pullToRefresh = booleanPreferencesKey("pull_to_refresh")
         val omniboxSwipeRefresh = booleanPreferencesKey("omnibox_swipe_refresh")
         val doubleTapScroll = booleanPreferencesKey("double_tap_scroll")
@@ -123,29 +130,28 @@ object Prefs {
         val backupInclude = stringSetPreferencesKey("backup_include") // bm|quick|history|settings|vpn
         val autoBackup = booleanPreferencesKey("auto_backup")
         val lastBackupAt = longPreferencesKey("last_backup_at")
-        // v1.7.6: one-time menu migration flag (offline rows appended for existing installs)
+        // One-time menu migration flag (offline rows appended for existing installs)
         val menuV176Done = booleanPreferencesKey("menu_v176_done")
         val menuV1754Done = booleanPreferencesKey("menu_v1754_done")
         val menuV1771Done = booleanPreferencesKey("menu_v1771_done")
-        // v1.7.8: download manager + Files v2 + dismissable hint banners
+        // Download manager + Files v2 + dismissable hint banners
         val downloadDirUri = stringPreferencesKey("download_dir_uri")
         val filesGrid = booleanPreferencesKey("files_grid")
         val filesSort = intPreferencesKey("files_sort")              // 0 name 1 new 2 old 3 size 4 type
         val dismissedHints = stringSetPreferencesKey("dismissed_hints")
         val menuV178Done = booleanPreferencesKey("menu_v178_done")
         val menuV1731Done = booleanPreferencesKey("menu_v1731_done")
-        // v1.7.9: Files zoom (0 = крупные 2 колонки, 1 = 3 колонки, 2 = 4, 3 = 5 —
-        // больше не нужно «масштабировать» только текстом), home feed direction,
-        // download scheduler (Wi-Fi only / night-only window), payments gate
+        // Files zoom, home feed direction, download scheduler (Wi-Fi only /
+        // night-only window), payments gate
         val filesZoom = intPreferencesKey("files_zoom")               // 0..3
         val homeFeedMode = intPreferencesKey("home_feed_mode")        // 0 horizontal 1 vertical grid
         val dmWifiOnly = booleanPreferencesKey("dm_wifi_only")
         val dmNightOnly = booleanPreferencesKey("dm_night_only")
         val paymentsGate = booleanPreferencesKey("payments_gate")
 
-        // v1.7.14: user-reorderable Files tabs (stored as CSV of tab ids, e.g.
-        // "2,0,1" = Память first) + home page variant (0 standard, 1 minimal,
-        // 2 clock, 3 sites grid, 4 custom page) and the custom page URL/path.
+        // User-reorderable Files tabs (stored as CSV of tab ids, e.g. "2,0,1"
+        // = Storage first) + home page variant (0 standard, 1 minimal, 2 clock,
+        // 3 sites grid, 4 custom page) and the custom page URL/path.
         val filesTabOrder = stringPreferencesKey("files_tab_order")   // "0,1,2" default
         val filesOverview = booleanPreferencesKey("files_overview")
         val filesMultiSelect = booleanPreferencesKey("files_multi_select")
@@ -165,11 +171,11 @@ object Prefs {
         val colorSheet = booleanPreferencesKey("color_sheet")
         val recentColors = stringPreferencesKey("recent_colors")
         val adblockScreenV2 = booleanPreferencesKey("adblock_screen_v2")
-        val homeVariant = intPreferencesKey("home_variant")            // 0..4
+        val homeVariant = intPreferencesKey("home_variant")            // a HomeStyle id
         val homeTools = stringPreferencesKey("home_tools")             // CSV of tool ids shown on the hub home
         val menuStyle = intPreferencesKey("menu_style")                // 0 compact list (Kiwi-like), 1 full screen
         val menuCustom = stringPreferencesKey("menu_custom")           // JSON array of user menu items
-        val homeV2Seen = booleanPreferencesKey("home_v2_seen")         // one-time switch to the Aurora home (v1.9.16)
+        val homeV2Seen = booleanPreferencesKey("home_v2_seen")         // One-time switch to the Aurora home
         val homeWeather = booleanPreferencesKey("home_weather")       // weather chip on the Aurora home
         val auroraStyle = intPreferencesKey("aurora_style")           // 0 aurora 1 sunset 2 ocean 3 forest 4 neon 5 mono 6 off
         val weatherCity = stringPreferencesKey("weather_city")       // "" = auto (by network address)
@@ -177,7 +183,6 @@ object Prefs {
         val homeSitePreviews = booleanPreferencesKey("home_site_previews") // site snapshots on home cards
         val homeCardsBig = booleanPreferencesKey("home_cards_big")
         val incognitoWallpaper = booleanPreferencesKey("incognito_wallpaper")
-        // v1.9.22
         val bgPlayback = booleanPreferencesKey("bg_playback")
         val autoPip = booleanPreferencesKey("auto_pip")
         val cookieBanners = intPreferencesKey("cookie_banners")
@@ -194,16 +199,16 @@ object Prefs {
         val dlGroupDays = booleanPreferencesKey("dl_group_days")
         val haptics = booleanPreferencesKey("haptics")
         val homeCustomUrl = stringPreferencesKey("home_custom_url")
-        // v1.7.24: bottom search bar + AI Assistant settings
+        // Bottom search bar + AI Assistant settings
         val bottomSearchBar = booleanPreferencesKey("bottom_search_bar")
         val aiApiKey = stringPreferencesKey("ai_api_key")
         val aiEndpoint = stringPreferencesKey("ai_endpoint")
         val aiModel = stringPreferencesKey("ai_model")
         val aiPrompt = stringPreferencesKey("ai_prompt")
-        // v1.7.25: multi-model support — JSON array of AI profiles + active index
+        // Multi-model support — JSON array of AI profiles + active index
         val aiProfiles = stringPreferencesKey("ai_profiles")
         val aiActiveProfile = intPreferencesKey("ai_active_profile")
-        // v1.7.27: generation tuning + usage readout
+        // Generation tuning + usage readout
         val aiTemperature = intPreferencesKey("ai_temperature")     // 0..200 = 0.00..2.00
         val aiMaxTokens = intPreferencesKey("ai_max_tokens")
         val aiHistoryDepth = intPreferencesKey("ai_history_depth")  // turns sent back
@@ -211,65 +216,65 @@ object Prefs {
         val aiStreaming = booleanPreferencesKey("ai_streaming")
         val aiSendPageContext = booleanPreferencesKey("ai_send_page_context")
         val aiWebAccess = booleanPreferencesKey("ai_web_access")
-        // v1.7.33: remote agent pairing
+        // Remote agent pairing
         val agentCode = stringPreferencesKey("agent_code")
         val agentServer = stringPreferencesKey("agent_server")
         val agentTimeoutSec = intPreferencesKey("agent_timeout_sec")
         val agentFallback = booleanPreferencesKey("agent_fallback")
-        // v1.7.36: swarm — which profiles answer, and how they cooperate
+        // Swarm — which profiles answer, and how they cooperate
         val swarmEnabled = booleanPreferencesKey("swarm_enabled")
         val swarmMembers = stringSetPreferencesKey("swarm_members")
         val swarmMode = intPreferencesKey("swarm_mode")
-        // v1.7.41: what the assistant is allowed to DO
+        // What the assistant is allowed to DO
         val aiToolsPage = booleanPreferencesKey("ai_tools_page")
         val aiToolsBrowser = booleanPreferencesKey("ai_tools_browser")
         val aiToolsData = booleanPreferencesKey("ai_tools_data")
         val aiTrustActions = booleanPreferencesKey("ai_trust_actions")
         val aiToolsModels = booleanPreferencesKey("ai_tools_models")
         val aiToolsDesign = booleanPreferencesKey("ai_tools_design")
-        // v1.7.54: writing code + tasks
+        // Writing code + tasks
         val aiToolsWrite = booleanPreferencesKey("ai_tools_write")
         val aiWriteAnywhere = booleanPreferencesKey("ai_write_anywhere")
         val aiToolsTasks = booleanPreferencesKey("ai_tools_tasks")
-        /** v1.7.55: how many months the Дела calendar shows at once. */
+        /** How many months the Tasks calendar shows at once. */
         val tasksSpan = intPreferencesKey("tasks_span")
-        /** v1.7.55: what the burn button wipes, and whether it asks first. */
+        /** What the burn button wipes, and whether it asks first. */
         val burnTargets = stringSetPreferencesKey("burn_targets")
         val burnConfirm = booleanPreferencesKey("burn_confirm")
-        /** v1.7.55: speech-to-text through an OpenAI-compatible provider. */
+        /** Speech-to-text through an OpenAI-compatible provider. */
         val sttEndpoint = stringPreferencesKey("stt_endpoint")
         val sttModel = stringPreferencesKey("stt_model")
         val sttKey = stringPreferencesKey("stt_key")
         /**
-         * v1.7.79: which recogniser the mic button uses —
-         * "auto" (system → offline → cloud), "system", "offline", "cloud".
+         * Which recogniser the mic button uses — "auto" (system → offline
+         * → cloud), "system", "offline", "cloud".
          */
         val voiceEngine = stringPreferencesKey("voice_engine")
         /** Language code of the downloaded offline model in use. */
         val voiceLang = stringPreferencesKey("voice_lang")
-        /** v1.7.80: announce a finished answer while the app is backgrounded. */
+        /** Announce a finished answer while the app is backgrounded. */
         val aiReplyNotify = booleanPreferencesKey("ai_reply_notify")
         /**
-         * v1.7.84: fetch site icons from a third-party icon service.
+         * Fetch site icons from a third-party icon service.
          *
          * Improves how tabs and bookmarks look, at the cost of telling that
          * service which domains are being opened. On by default, never used in
          * private tabs.
          */
         val faviconNetwork = booleanPreferencesKey("favicon_network")
-        /** v1.7.57: durable facts the assistant carries between chats. */
+        /** Durable facts the assistant carries between chats. */
         val aiMemory = stringPreferencesKey("ai_memory")
         val aiMemoryOn = booleanPreferencesKey("ai_memory_on")
-        /** v1.7.60: the assistant may write and install userscripts. */
+        /** The assistant may write and install userscripts. */
         val aiToolsScripts = booleanPreferencesKey("ai_tools_scripts")
-        /** v1.7.61: the user own saved commands. See AiWorkflows. */
+        /** The user own saved commands. See AiWorkflows. */
         val aiWorkflows = stringPreferencesKey("ai_workflows")
-        /** v1.7.70: the user business details and document numbering. */
+        /** The user business details and document numbering. */
         val aiBusiness = stringPreferencesKey("ai_business")
         val aiDocNumbers = stringPreferencesKey("ai_doc_numbers")
-        /** v1.7.73: emoji and colour per template group. */
+        /** Emoji and colour per template group. */
         val aiTemplateGroups = stringPreferencesKey("ai_template_groups")
-        /** v1.7.53: profiles whose provider rejected the reasoning params. */
+        /** Profiles whose provider rejected the reasoning params. */
         val aiNoThinking = stringSetPreferencesKey("ai_no_thinking")
     }
 
@@ -282,8 +287,8 @@ object Prefs {
     var customEngineUrl: String = ""; private set
     var themeId: Int = 0; private set
     var homeBgColor: Int = 0; private set           // 0 = none
-    var homeBgColor2: Int = 0; private set          // v1.9.23: gradient end color, 0 = plain color
-    var homeBgAngle: Int = 0; private set           // v1.9.23: gradient direction (HomeBackground.DIRECTIONS)
+    var homeBgColor2: Int = 0; private set          // Gradient end color, 0 = plain color
+    var homeBgAngle: Int = 0; private set           // Gradient direction (HomeBackground.DIRECTIONS)
     var wallpaperUri: String = ""; private set
     var homeQuick: Boolean = true; private set
     var homeRecents: Boolean = true; private set
@@ -291,18 +296,18 @@ object Prefs {
     var homeSearchBar: Boolean = true; private set
     var homeTileSize: Int = 1; private set
     var homeGridColumns: Int = 4; private set
-    /** v1.9.23: tools on the home screen — tiles per row, and round icons (else rounded squares). */
+    /** Tools on the home screen — tiles per row, and round icons (else rounded squares). */
     var homeToolsColumns: Int = 4; private set
-    /** v1.9.23: cards in the home «Recent» and «Bookmarks» rows (was a fixed 10). */
+    /** Cards in the home «Recent» and «Bookmarks» rows (was a fixed 10). */
     var homeFeedCount: Int = FEED_COUNT_DEFAULT; private set
-    /** v1.9.23: cards per row in the vertical Recent / Bookmarks grid. */
+    /** Cards per row in the vertical Recent / Bookmarks grid. */
     var homeFeedColumns: Int = FEED_COLUMNS_DEFAULT; private set
     var homeToolsRound: Boolean = true; private set
-    /** v1.9.23: the translucent plate behind each tool — a circle (else the rounded card). */
+    /** The translucent plate behind each tool — a circle (else the rounded card). */
     var homeToolsPlateRound: Boolean = false; private set
     var payAutofill: Boolean = true; private set
     var toolbarActions: String = "bookmark"; private set
-    /** v1.9.23: the browser bar's items in order (see ui.BarLayout); empty = carried over from toolbarActions. */
+    /** The browser bar's items in order (see ui.BarLayout); empty = carried over from toolbarActions. */
     var barLayout: String = ""; private set
     var openInApps: Int = 0; private set
     var appLinkAlways: Set<String> = emptySet(); private set
@@ -322,8 +327,8 @@ object Prefs {
     var desktopDefault: Boolean = false; private set
     var restoreTabs: Boolean = true; private set
     var pageAppearance: Int = 0; private set
-    var pageCustomBg: Int = 0xFF1E2230.toInt(); private set   // v1.9.24: «Свой цвет» page background
-    var pageCustomFg: Int = 0; private set                    // v1.9.24: its text (0 = picked for the background)
+    var pageCustomBg: Int = 0xFF1E2230.toInt(); private set   // "Custom color" page background
+    var pageCustomFg: Int = 0; private set                    // Its text (0 = picked for the background)
     var proxyType: Int = 0; private set
     var proxyHost: String = ""; private set
     var proxyPort: Int = 8118; private set
@@ -336,102 +341,103 @@ object Prefs {
     var useBiometrics: Boolean = false; private set
     var savePasswords: Boolean = true; private set
     var autofillEnabled: Boolean = true; private set
-    // v1.4.2 FIX 7: origin → "always" (silent save) / "never" (no prompts); unset = ask
+    // Origin → "always" (silent save) / "never" (no prompts); unset = ask
     var passwordSiteModes: Set<String> = emptySet(); private set
-    // v1.5.0: vault auto-lock seconds (0 = on panel exit) and custom accent (0 = theme default)
+    // Vault auto-lock seconds (0 = on panel exit) and custom accent (0 = theme default)
     var vaultAutolock: Int = 60; private set
     /** The accent the user picked by hand (0 = none). */
     var userAccent: Int = 0; private set
-    /** v1.9.22: the accent in force — the hand-picked one, else the user theme's,
+    /** The accent in force — the hand-picked one, else the user theme's,
      *  else 0 (the built-in theme's own colorPrimary). */
     val customAccent: Int
         get() = if (userAccent != 0 || !::appContext.isInitialized) userAccent
             else ThemePalette.active(appContext)?.accent ?: 0
     var clipboardClear: Boolean = true; private set
-    // v1.7.5: edge-swipe back/forward navigation (on by default)
+    // Edge-swipe back/forward navigation (on by default)
     var edgeGestures: Boolean = true; private set
     var searchSuggestions: Boolean = true; private set
-    /** v1.9.27: recent searches and sites when the address field is empty */
+    /** Recent searches and sites when the address field is empty */
     var suggestZero: Boolean = true; private set
-    /** v1.9.27: a known site's address completed inline while typing */
+    /** A known site's address completed inline while typing */
     var suggestInline: Boolean = true; private set
-    /** v1.9.27: «switch to tab» rows for open tabs that match */
+    /** «switch to tab» rows for open tabs that match */
     var suggestTabs: Boolean = true; private set
-    var closedTabUndo: Boolean = true; private set     // v1.9.27: «Вкладка закрыта · Вернуть» bar
-    var scriptAutoUpdate: Boolean = true; private set  // v1.9.27: userscripts update once a day
+    var closedTabUndo: Boolean = true; private set     // "Tab closed · Undo" bar
+    var scriptAutoUpdate: Boolean = true; private set  // Userscripts update once a day
     var scriptUpdateAt: Long = 0L; private set
-    // v1.5.1
     var youtubeAdBlock: Boolean = true; private set
+    var quicRequests: Boolean = true; private set
+    var siteDefaults: Map<String, Int> = emptyMap(); private set
+    var speedWarmUp: Boolean = true; private set
+    var speedPreconnect: Boolean = true; private set
+    var speedPrerender: Boolean = true; private set
     var sbSponsor: Boolean = true; private set
     var sbSelfpromo: Boolean = true; private set
     var sbInteraction: Boolean = false; private set
     var sbIntro: Boolean = false; private set
     var bmViewMode: Int = 0; private set          // 0 list, 1 grid
     var menuTilesOrder: String = "newtab,private,bookmarks,history,downloads"; private set
-    // v1.6.0: +vpn, screenshot, pdf in the default row order (13 more available in the menu editor)
-    // v1.7.0: +dns row (built-in DNS screen) after vpn
-    // v1.7.3: +addquick ("add to quick access" home-screen tile) after addbookmark
+    // +vpn, screenshot, pdf in the default row order (13 more available in the menu editor) +dns
+    // row (built-in DNS screen) after vpn +addquick ("add to quick access" home-screen tile) after
+    // addbookmark
     var menuRowsOrder: String = "find,desktop,translate,reader,appearance,addbookmark,addquick,saveoffline,addhomescreen,screenshot,pdf,share,copylink,external,video,floating,ai,camai,tasks,templates,workspace,workflows,burn,adblock,vpn,clearsite,history,downloads,bookmarks,closeall,settings"; private set
     var firstRunDone: Boolean = false; private set
     var saveTabs: String = ""; private set
-    // v1.7.0: DNS + VPN list state
+    // DNS + VPN list state
     var dnsProvider: Int = 0; private set             // 0 system, 1..10 catalog, 11 custom
     var dnsCustomIp: String = ""; private set
     var dnsProtocol: Int = 1; private set             // 0 plain 1 DoT 2 DoH
     var dnsLeakProtection: Boolean = true; private set
     var dnsPrivateMode: Boolean = false; private set  // DNS-only VPN active preference
     var vpnSortMode: Int = 0; private set             // 0 by name, 1 by date added
-    // v1.7.6: pull-to-refresh / gesture shortcuts / night schedule / backup scope
+    // Pull-to-refresh / gesture shortcuts / night schedule / backup scope
     var pullToRefresh: Boolean = true; private set
     var omniboxSwipeRefresh: Boolean = true; private set
     var doubleTapScroll: Boolean = true; private set
-    // v1.7.7: media sniffer (floating «Скачать видео» pill when a player is detected)
+    // Media sniffer
     var videoSniffer: Boolean = true; private set
-    // v1.7.8: download manager + Files v2 + dismissable hints
+    // Download manager + Files v2 + dismissable hints
     var downloadDirUri: String = ""; private set
     var filesGrid: Boolean = true; private set
     var filesSort: Int = 1; private set
-    // v1.7.9
     var filesZoom: Int = 0; private set            // 0..3 → grid span 2..5 / list text scale
     var homeFeedMode: Int = 0; private set         // 0 horizontal 1 vertical grid
     var dmWifiOnly: Boolean = false; private set
     var dmNightOnly: Boolean = false; private set
     var paymentsGate: Boolean = false; private set
 
-    // v1.7.14
     var filesTabOrder: String = "0,1,2"; private set  // CSV of Files tab ids
-    var filesOverview: Boolean = true; private set    // v1.9.23: Files opens on «Обзор» (storage, categories, recent)
-    var filesMultiSelect: Boolean = true; private set // v1.9.23: long-press selects files; bottom bar copy / zip / share / trash
-    var webDebug: Boolean = false; private set         // v1.9.23: pages can be inspected from a computer (chrome://inspect)
-    var customTabs: Boolean = true; private set        // v1.9.23: apps' in-app links open in a light window over the app (Custom Tabs)
-    var menuSmart: Boolean = false; private set        // v1.9.23: ⋮ opens the smart bottom menu instead of the standard card
-    var menuUsage: String = ""; private set            // v1.9.23: "id:count,…" — how often each menu action runs
-    var aiFlatAnswers: Boolean = true; private set     // v1.9.23: assistant answers as plain text on the panel, no bubble
-    var aiTypewriter: Boolean = true; private set      // v1.9.23: a streamed answer is typed in at a steady pace
-    var selTranslate: Boolean = true; private set        // v1.9.26: «Перевести» on a selection = the browser's translation
-    var translateBar: Boolean = true; private set        // v1.9.23: the floating translate bar over a translated page
-    var translateLang: String = ""; private set          // v1.9.23: the language last translated into ("" = the app's)
-    var homeBookmarkOrder: Boolean = true; private set  // v1.9.25: «Изменить порядок» on the home bookmarks
-    var backToPanel: Boolean = true; private set       // v1.9.23: Back from a page opened in History / Bookmarks shows that panel again
-    var backToApp: Boolean = true; private set         // v1.9.23: Back from a link's first page returns to the app that sent it
-    var tabsOpenAtCurrent: Boolean = true; private set // v1.9.23: tab switcher opens scrolled to the current tab
-    var colorSheet: Boolean = true; private set        // v1.9.23: palette/spectrum/HEX sheet for every colour choice
-    var recentColors: String = ""; private set         // v1.9.23: CSV of RRGGBB, newest first
-    var adblockScreenV2: Boolean = true; private set   // v1.9.23: redesigned «Блокировка рекламы» screen
-    var homeVariant: Int = 5; private set             // 0 std, 1 minimal, 2 clock, 3 grid, 4 custom, 5 hub (default)
+    var filesOverview: Boolean = true; private set    // Files opens on "Overview" (storage, categories, recent)
+    var filesMultiSelect: Boolean = true; private set // Long-press selects files; bottom bar copy / zip / share / trash
+    var webDebug: Boolean = false; private set         // Pages can be inspected from a computer (chrome://inspect)
+    var customTabs: Boolean = true; private set        // Apps' in-app links open in a light window over the app (Custom Tabs)
+    var menuSmart: Boolean = false; private set        // ⋮ opens the smart bottom menu instead of the standard card
+    var menuUsage: String = ""; private set            // "id:count,…" — how often each menu action runs
+    var aiFlatAnswers: Boolean = true; private set     // Assistant answers as plain text on the panel, no bubble
+    var aiTypewriter: Boolean = true; private set      // A streamed answer is typed in at a steady pace
+    var selTranslate: Boolean = true; private set        // "Translate" on a selection = the browser's translation
+    var translateBar: Boolean = true; private set        // The floating translate bar over a translated page
+    var translateLang: String = ""; private set          // The language last translated into ("" = the app's)
+    var homeBookmarkOrder: Boolean = true; private set  // "Reorder" on the home bookmarks
+    var backToPanel: Boolean = true; private set       // Back from a page opened in History / Bookmarks shows that panel again
+    var backToApp: Boolean = true; private set         // Back from a link's first page returns to the app that sent it
+    var tabsOpenAtCurrent: Boolean = true; private set // Tab switcher opens scrolled to the current tab
+    var colorSheet: Boolean = true; private set        // Palette/spectrum/HEX sheet for every colour choice
+    var recentColors: String = ""; private set         // CSV of RRGGBB, newest first
+    var adblockScreenV2: Boolean = true; private set   // Redesigned "Ad blocking" screen
+    var homeVariant: Int = HomeStyle.AURORA; private set  // one of HomeStyle
     var homeTools: String = "history,bookmarks,downloads,passwords,scripts,ai,qr,vpn"; private set
     var menuStyle: Int = 0; private set
     var menuCustom: String = "[]"; private set
-    var homeWeather: Boolean = true; private set     // v1.9.16 weather chip
-    var auroraStyle: Int = 0; private set            // v1.9.16 Aurora palette (6 = plain)
-    var weatherCity: String = ""; private set        // v1.9.17 chosen city ("" = auto)
-    var navBarStyle: Int = 0; private set            // v1.9.17 nav bar color mode
-    var homeSitePreviews: Boolean = true; private set   // v1.9.21 site snapshots on home
-    /** v1.9.23: recents / bookmarks on home as big-preview cards (else the compact ones). */
+    var homeWeather: Boolean = true; private set     // Weather chip
+    var auroraStyle: Int = 0; private set            // Urora palette (6 = plain)
+    var weatherCity: String = ""; private set        // Chosen city ("" = auto)
+    var navBarStyle: Int = 0; private set            // Nav bar color mode
+    var homeSitePreviews: Boolean = true; private set   // Site snapshots on home
+    /** Recents / bookmarks on home as big-preview cards (else the compact ones). */
     var homeCardsBig: Boolean = true; private set
-    /** v1.9.23: the private home shows the user's photo background (else the purple). */
+    /** The private home shows the user's photo background (else the purple). */
     var incognitoWallpaper: Boolean = true; private set
-    // v1.9.22
     var bgPlayback: Boolean = true; private set        // media keeps playing when the app is left
     var autoPip: Boolean = true; private set            // Home during a video → system picture-in-picture
     var cookieBanners: Int = 1; private set             // 0 off, 1 reject, 2 accept
@@ -442,10 +448,10 @@ object Prefs {
     var tabAnimations: Boolean = true; private set      // a tab card grows into the page
     var siteColor: Boolean = true; private set          // toolbar + status bar take the site's theme-color
     var progressGlow: Boolean = true; private set       // shimmering accent load bar
-    var actionSheets: Boolean = true; private set       // v1.9.23: one action sheet for page long-press, downloads and files
-    var sslQuietSub: Boolean = true; private set        // v1.9.23: bad-cert subresources blocked without a dialog
-    var dlSummary: Boolean = true; private set          // v1.9.23: space summary on top of Downloads
-    var dlGroupDays: Boolean = true; private set        // v1.9.23: finished downloads grouped by day
+    var actionSheets: Boolean = true; private set       // One action sheet for page long-press, downloads and files
+    var sslQuietSub: Boolean = true; private set        // Bad-cert subresources blocked without a dialog
+    var dlSummary: Boolean = true; private set          // Space summary on top of Downloads
+    var dlGroupDays: Boolean = true; private set        // Finished downloads grouped by day
     var haptics: Boolean = true; private set            // light tick on gestures and tab actions
     var homeCustomUrl: String = ""; private set
     var dismissedHints: Set<String> = emptySet(); private set
@@ -458,48 +464,51 @@ object Prefs {
     var backupInclude: Set<String> = setOf("bm", "quick", "history", "settings", "vpn"); private set
     var autoBackup: Boolean = false; private set
     var lastBackupAt: Long = 0; private set
-    // v1.7.24: bottom search bar + AI Assistant settings
+    // Bottom search bar + AI Assistant settings
     var bottomSearchBar: Boolean = false; private set
-    var aiApiKey: String = ""; private set
+    private val aiApiKeyBox = SealedBox()
+    val aiApiKey: String get() = aiApiKeyBox.value
     var aiEndpoint: String = "https://api.openai.com/v1/chat/completions"; private set
     var aiModel: String = "gpt-4o-mini"; private set
     var aiPrompt: String = "You are Zephyr AI Assistant, a helpful, fast, and concise web browsing companion."; private set
-    // v1.7.25: saved AI model profiles (JSON array) + index of the active one
-    var aiProfiles: String = ""; private set
+    // Saved AI model profiles (JSON array) + index of the active one
+    private val aiProfilesBox = SealedBox()
+    val aiProfiles: String get() = aiProfilesBox.value
     var aiActiveProfile: Int = 0; private set
-    // v1.7.27: generation tuning + usage readout
+    // Generation tuning + usage readout
     var aiTemperature: Int = 70; private set          // 0.70
     var aiMaxTokens: Int = 2048; private set
     var aiHistoryDepth: Int = 20; private set
     var aiShowUsage: Boolean = true; private set
     var aiStreaming: Boolean = true; private set
     var aiSendPageContext: Boolean = true; private set
-    /** v1.7.30: let the assistant search the web and read pages. */
+    /** Let the assistant search the web and read pages. */
     var aiWebAccess: Boolean = true; private set
-    // v1.7.33: remote agent pairing
-    var agentCode: String = ""; private set
+    // Remote agent pairing
+    private val agentCodeBox = SealedBox()
+    val agentCode: String get() = agentCodeBox.value
     var agentServer: String = "https://ntfy.sh"; private set
     var agentTimeoutSec: Int = 120; private set
     var agentFallback: Boolean = true; private set
-    // v1.7.36: swarm
+    // Swarm
     var swarmEnabled: Boolean = false; private set
     var swarmMembers: Set<String> = emptySet(); private set
     /** 0 = chain (first who answers), 1 = council (everyone answers). */
     var swarmMode: Int = 0; private set
-    // v1.7.41: assistant capabilities
+    // Assistant capabilities
     var aiToolsPage: Boolean = true; private set
     var aiToolsBrowser: Boolean = true; private set
     var aiToolsData: Boolean = true; private set
     /** Skip the per-action confirmation. Off by default, on purpose. */
     var aiTrustActions: Boolean = false; private set
-    /** v1.7.42: let the assistant add/switch its own model profiles. */
+    /** Let the assistant add/switch its own model profiles. */
     var aiToolsModels: Boolean = true; private set
-    var aiToolsDesign: Boolean = true; private set   // v1.9.23: the assistant designs themes / home backgrounds
-    /** v1.7.54: create folders and write files in the assistant workspace. */
+    var aiToolsDesign: Boolean = true; private set   // The assistant designs themes / home backgrounds
+    /** Create folders and write files in the assistant workspace. */
     var aiToolsWrite: Boolean = true; private set
     /** Let those writes leave Documents/Zephyr. Off by default, on purpose. */
     var aiWriteAnywhere: Boolean = false; private set
-    /** v1.7.54: create and manage reminders. */
+    /** Create and manage reminders. */
     var aiToolsTasks: Boolean = true; private set
     /** 1, 3, 6 or 12 months on one page. */
     var tasksSpan: Int = 1; private set
@@ -509,7 +518,8 @@ object Prefs {
     /** Blank means «derive from the active AI profile» — see AiVoice.endpoint(). */
     var sttEndpoint: String = ""; private set
     var sttModel: String = ""; private set
-    var sttKey: String = ""; private set
+    private val sttKeyBox = SealedBox()
+    val sttKey: String get() = sttKeyBox.value
     var voiceEngine: String = "auto"; private set
     var voiceLang: String = ""; private set
     var aiReplyNotify: Boolean = true; private set
@@ -527,16 +537,46 @@ object Prefs {
     fun init(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
-        // v1.9.27 (user: «при старте мелькнул Приватный режим», «открылась не та
-        // вкладка»): the first snapshot is read BEFORE anything else runs — the
-        // activity used to build its screens and restore the session from the
-        // DEFAULT values while DataStore was still loading in the background.
-        // One small file, read once per process; later changes keep streaming in.
+        // The first snapshot is read BEFORE anything else runs — the activity
+        // used to build its screens and restore the session from the DEFAULT
+        // values while DataStore was still loading in the background. One small
+        // file, read once per process; later changes keep streaming in.
         val first = try {
             kotlinx.coroutines.runBlocking { appContext.dataStore.data.first() }
         } catch (_: Exception) { null }
         if (first != null) applySnapshot(first)
+        if (first != null) sealLegacySecrets(first)
         scope.launch { reload() }
+    }
+
+    /**
+     * A credential as the settings file holds it: sealed. It is opened on first
+     * read, not at startup, since opening goes through the Keystore (about 10 ms
+     * each, and most launches never read them).
+     */
+    private class SealedBox {
+        @Volatile private var stored: String? = null
+        @Volatile private var plain: String? = null
+
+        val value: String get() = plain ?: SecretStore.open(stored).also { plain = it }
+
+        /** The sealed value read from the settings file. */
+        fun load(sealed: String?) {
+            if (sealed != stored) { stored = sealed; plain = null }
+        }
+
+        /** A value the user just set; its sealed copy arrives through [load]. */
+        fun setPlain(value: String) { plain = value }
+    }
+
+    /** The credentials this file holds; each is stored sealed (see [SecretStore]). */
+    private val secretKeys get() = listOf(K.aiApiKey, K.aiProfiles, K.agentCode, K.sttKey)
+
+    /** Seals credentials written in plain text by versions before SecretStore. */
+    private fun sealLegacySecrets(p: androidx.datastore.preferences.core.Preferences) {
+        val plain = secretKeys.filter { k -> p[k].let { !it.isNullOrEmpty() && !SecretStore.isSealed(it) } }
+        if (plain.isEmpty()) return
+        edit { e -> plain.forEach { k -> e[k] = SecretStore.seal(p[k].orEmpty()) } }
     }
 
     private suspend fun reload() {
@@ -612,6 +652,14 @@ object Prefs {
             scriptAutoUpdate = p[K.scriptAutoUpdate] ?: true
             scriptUpdateAt = p[K.scriptUpdateAt] ?: 0L
             youtubeAdBlock = p[K.youtubeAdBlock] ?: true
+            quicRequests = p[K.quicRequests] ?: true
+            siteDefaults = (p[K.siteDefaults] ?: "").split(',').mapNotNull { e ->
+                val k = e.substringBefore('=', ""); val v = e.substringAfter('=', "").toIntOrNull()
+                if (k.isEmpty() || v == null) null else k to v
+            }.toMap()
+            speedWarmUp = p[K.speedWarmUp] ?: true
+            speedPreconnect = p[K.speedPreconnect] ?: true
+            speedPrerender = p[K.speedPrerender] ?: true
             sbSponsor = p[K.sbSponsor] ?: true
             sbSelfpromo = p[K.sbSelfpromo] ?: true
             sbInteraction = p[K.sbInteraction] ?: false
@@ -619,13 +667,13 @@ object Prefs {
             bmViewMode = p[K.bmViewMode] ?: 0
             menuTilesOrder = p[K.menuTilesOrder] ?: "newtab,private,bookmarks,history,downloads"
             menuRowsOrder = p[K.menuRowsOrder] ?: "find,desktop,translate,reader,appearance,addbookmark,addquick,saveoffline,addhomescreen,screenshot,pdf,share,copylink,external,video,floating,ai,camai,tasks,templates,workspace,workflows,burn,adblock,vpn,clearsite,history,downloads,bookmarks,closeall,settings"
-            // v1.7.3: one-time migration — surface the new "add to quick access" row for
-            // existing installs (mutate() launches on the IO scope, same as every setter).
+            // One-time migration — surface the new "add to quick access" row for existing
+            // installs (mutate() launches on the IO scope, same as every setter).
             if (!menuRowsOrder.contains("addquick")) {
                 menuRowsOrder = if (menuRowsOrder.isEmpty()) "addquick" else menuRowsOrder + ",addquick"
                 mutate(K.menuRowsOrder, menuRowsOrder)
             }
-            // v1.7.6: one-time — surface the offline-reading rows for existing installs
+            // One-time — surface the offline-reading rows for existing installs
             // (flag-guarded, unlike addquick: users who delete the rows keep them deleted).
             if (p[K.menuV176Done] != true) {
                 if (!menuRowsOrder.contains("saveoffline")) {
@@ -635,7 +683,7 @@ object Prefs {
                 mutate(K.menuRowsOrder, menuRowsOrder)
                 mutate(K.menuV176Done, true)
             }
-            // v1.7.54: one-time — surface «Дела и напоминания» for existing installs
+            // One-time — surface "Tasks and reminders" for existing installs
             if (p[K.menuV1754Done] != true) {
                 if (!menuRowsOrder.contains("tasks")) {
                     menuRowsOrder = if (menuRowsOrder.isEmpty()) "tasks"
@@ -645,9 +693,9 @@ object Prefs {
                 mutate(K.menuRowsOrder, menuRowsOrder)
                 mutate(K.menuV1754Done, true)
             }
-            // v1.7.71: one-time — surface Шаблоны, Проекты and Сценарии. They
-            // were registered but absent from the default order, so they existed
-            // only for someone who went looking in Настройки → Меню.
+            // One-time — surface Templates, Projects and Scenarios. They were
+            // registered but absent from the default order, so they existed only
+            // for someone who went looking in Settings → Menu.
             if (p[K.menuV1771Done] != true) {
                 for (id in listOf("templates", "workspace", "workflows", "camai")) {
                     if (!menuRowsOrder.contains(id)) {
@@ -659,7 +707,7 @@ object Prefs {
                 mutate(K.menuRowsOrder, menuRowsOrder)
                 mutate(K.menuV1771Done, true)
             }
-            // v1.7.8: one-time — surface the «Видео со страницы» row for existing installs
+            // One-time — surface the "Videos on this page" row for existing installs
             if (p[K.menuV178Done] != true) {
                 if (!menuRowsOrder.contains("video")) {
                     menuRowsOrder = if (menuRowsOrder.isEmpty()) "video"
@@ -669,9 +717,7 @@ object Prefs {
                 mutate(K.menuRowsOrder, menuRowsOrder)
                 mutate(K.menuV178Done, true)
             }
-            // v1.7.31: one-time — surface the ad blocker for existing installs
-            // (user: «в холодный старт добавь Блокировщик рекламы в попап меню,
-            // это важно»; a fresh install already gets it from the default).
+            // One-time — surface the ad blocker for existing installs.
             if (p[K.menuV1731Done] != true) {
                 if (!menuRowsOrder.contains("adblock")) {
                     menuRowsOrder = when {
@@ -687,7 +733,6 @@ object Prefs {
             downloadDirUri = p[K.downloadDirUri] ?: ""
             filesGrid = p[K.filesGrid] ?: true
             filesSort = p[K.filesSort] ?: 1
-            // v1.7.9
             filesZoom = p[K.filesZoom] ?: 0
             homeFeedMode = p[K.homeFeedMode] ?: 0
             dmWifiOnly = p[K.dmWifiOnly] ?: false
@@ -707,25 +752,25 @@ object Prefs {
             menuSmart = p[K.menuSmart] ?: false
             customTabs = p[K.customTabs] ?: true
             webDebug = p[K.webDebug] ?: false
-            // v1.9.26: applied where the value is known — App.onCreate ran before
-            // this first load, so a saved «on» never took effect after a restart
+            // Applied where the value is known — App.onCreate ran before this
+            // first load, so a saved «on» never took effect after a restart
             applyWebDebug(webDebug)
             menuUsage = p[K.menuUsage] ?: ""
             aiTypewriter = p[K.aiTypewriter] ?: true
             colorSheet = p[K.colorSheet] ?: true
             recentColors = p[K.recentColors] ?: ""
             adblockScreenV2 = p[K.adblockScreenV2] ?: true
-            // v1.9.16 (user: «главный экран не поменялся»): one-time move to the new
-            // Aurora home for everyone; afterwards the user's choice is respected.
+            // One-time move to the new Aurora home for everyone; afterwards the
+            // user's choice is respected.
             if (p[K.homeV2Seen] != true) {
-                homeVariant = 5
-                mutate(K.homeVariant, 5)
+                homeVariant = HomeStyle.AURORA
+                mutate(K.homeVariant, HomeStyle.AURORA)
                 mutate(K.homeV2Seen, true)
             } else {
-                homeVariant = (p[K.homeVariant] ?: 5).coerceIn(0, 5)
+                homeVariant = HomeStyle.migrate(p[K.homeVariant] ?: HomeStyle.AURORA)
             }
             homeTools = p[K.homeTools] ?: "history,bookmarks,downloads,passwords,scripts,ai,qr,vpn"
-            menuStyle = 0   // v1.9.18: full-screen menu removed
+            menuStyle = 0   // Full-screen menu removed
             menuCustom = p[K.menuCustom] ?: "[]"
             homeWeather = p[K.homeWeather] ?: true
             auroraStyle = (p[K.auroraStyle] ?: 0).coerceIn(0, 6)
@@ -734,7 +779,7 @@ object Prefs {
             homeSitePreviews = p[K.homeSitePreviews] ?: true
             homeCardsBig = p[K.homeCardsBig] ?: true
             incognitoWallpaper = p[K.incognitoWallpaper] ?: true
-            bgPlayback = p[K.bgPlayback] ?: true   // v1.9.26: on by default (user: «свернул — играет»)
+            bgPlayback = p[K.bgPlayback] ?: true   // On by default
             autoPip = p[K.autoPip] ?: true
             cookieBanners = (p[K.cookieBanners] ?: 1).coerceIn(0, 2)
             tabSleep = p[K.tabSleep] ?: true
@@ -773,11 +818,11 @@ object Prefs {
             autoBackup = p[K.autoBackup] ?: false
             lastBackupAt = p[K.lastBackupAt] ?: 0L
             bottomSearchBar = p[K.bottomSearchBar] ?: false
-            aiApiKey = p[K.aiApiKey] ?: ""
+            aiApiKeyBox.load(p[K.aiApiKey])
             aiEndpoint = p[K.aiEndpoint] ?: "https://api.openai.com/v1/chat/completions"
             aiModel = p[K.aiModel] ?: "gpt-4o-mini"
             aiPrompt = p[K.aiPrompt] ?: "You are Zephyr AI Assistant, a helpful, fast, and concise web browsing companion."
-            aiProfiles = p[K.aiProfiles] ?: ""
+            aiProfilesBox.load(p[K.aiProfiles])
             aiActiveProfile = p[K.aiActiveProfile] ?: 0
             aiTemperature = p[K.aiTemperature] ?: 70
             aiMaxTokens = p[K.aiMaxTokens] ?: 2048
@@ -786,7 +831,7 @@ object Prefs {
             aiStreaming = p[K.aiStreaming] ?: true
             aiSendPageContext = p[K.aiSendPageContext] ?: true
             aiWebAccess = p[K.aiWebAccess] ?: true
-            agentCode = p[K.agentCode] ?: ""
+            agentCodeBox.load(p[K.agentCode])
             agentServer = p[K.agentServer] ?: "https://ntfy.sh"
             agentTimeoutSec = p[K.agentTimeoutSec] ?: 120
             agentFallback = p[K.agentFallback] ?: true
@@ -807,7 +852,7 @@ object Prefs {
             burnConfirm = p[K.burnConfirm] ?: true
             sttEndpoint = p[K.sttEndpoint] ?: ""
             sttModel = p[K.sttModel] ?: ""
-            sttKey = p[K.sttKey] ?: ""
+            sttKeyBox.load(p[K.sttKey])
             voiceEngine = p[K.voiceEngine] ?: "auto"
             voiceLang = p[K.voiceLang] ?: ""
             aiReplyNotify = p[K.aiReplyNotify] ?: true
@@ -906,8 +951,15 @@ object Prefs {
     fun setUseBiometrics(on: Boolean) { useBiometrics = on; mutate(K.useBiometrics, on) }
     fun setSavePasswords(on: Boolean) { savePasswords = on; mutate(K.savePasswords, on) }
     fun setAutofill(on: Boolean) { autofillEnabled = on; mutate(K.autofillEnabled, on) }
-    // v1.5.1
     fun setYoutubeAdBlock(on: Boolean) { youtubeAdBlock = on; mutate(K.youtubeAdBlock, on) }
+    fun setQuicRequests(on: Boolean) { quicRequests = on; mutate(K.quicRequests, on) }
+    fun setSiteDefaults(map: Map<String, Int>) {
+        siteDefaults = map
+        mutate(K.siteDefaults, map.entries.joinToString(",") { it.key + "=" + it.value })
+    }
+    fun setSpeedWarmUp(on: Boolean) { speedWarmUp = on; mutate(K.speedWarmUp, on) }
+    fun setSpeedPreconnect(on: Boolean) { speedPreconnect = on; mutate(K.speedPreconnect, on) }
+    fun setSpeedPrerender(on: Boolean) { speedPrerender = on; mutate(K.speedPrerender, on) }
     fun setSbSponsor(on: Boolean) { sbSponsor = on; mutate(K.sbSponsor, on) }
     fun setSbSelfpromo(on: Boolean) { sbSelfpromo = on; mutate(K.sbSelfpromo, on) }
     fun setSbInteraction(on: Boolean) { sbInteraction = on; mutate(K.sbInteraction, on) }
@@ -915,7 +967,6 @@ object Prefs {
     fun setBmViewMode(mode: Int) { bmViewMode = mode; mutate(K.bmViewMode, mode) }
     fun setMenuTilesOrder(order: String) { menuTilesOrder = order; mutate(K.menuTilesOrder, order) }
     fun setMenuRowsOrder(order: String) { menuRowsOrder = order; mutate(K.menuRowsOrder, order) }
-    // v1.7.0 ------------------------------------------------------------------
     fun setDnsProvider(id: Int) { dnsProvider = id; mutate(K.dnsProvider, id) }
     fun setDnsCustomIp(ip: String) { dnsCustomIp = ip; mutate(K.dnsCustomIp, ip) }
     fun setDnsProtocol(p: Int) { dnsProtocol = p; mutate(K.dnsProtocol, p) }
@@ -923,7 +974,7 @@ object Prefs {
     fun setDnsPrivateMode(on: Boolean) { dnsPrivateMode = on; mutate(K.dnsPrivateMode, on) }
     fun setVpnSortMode(mode: Int) { vpnSortMode = mode; mutate(K.vpnSortMode, mode) }
 
-    /** v1.4.2 FIX 7: save-mode for a site: "always" | "never" | null (= ask every time). */
+    /** Save-mode for a site: "always" | "never" | null (= ask every time). */
     fun passwordSiteMode(origin: String): String? =
         passwordSiteModes.firstOrNull { it.startsWith("$origin=") }?.substringAfter('=')
 
@@ -934,7 +985,6 @@ object Prefs {
     fun setClipboardClear(on: Boolean) { clipboardClear = on; mutate(K.clipboardClear, on) }
     fun setEdgeGestures(on: Boolean) { edgeGestures = on; mutate(K.edgeGestures, on) }
 
-    // v1.5.0 ------------------------------------------------------------------
 
     /** Vault auto-lock delay in seconds: 0 = lock as soon as the panel closes. */
     fun setVaultAutolock(seconds: Int) { vaultAutolock = seconds; mutate(K.vaultAutolock, seconds) }
@@ -961,15 +1011,15 @@ object Prefs {
     fun setHomeSearchBar(on: Boolean) { homeSearchBar = on; mutate(K.homeSearchBar, on) }
     fun setBottomSearchBar(on: Boolean) { bottomSearchBar = on; mutate(K.bottomSearchBar, on) }
     fun setAiSettings(key: String, endpoint: String, model: String, prompt: String) {
-        aiApiKey = key; aiEndpoint = endpoint; aiModel = model; aiPrompt = prompt
+        aiApiKeyBox.setPlain(key); aiEndpoint = endpoint; aiModel = model; aiPrompt = prompt
         edit {
-            it[K.aiApiKey] = key
+            it[K.aiApiKey] = SecretStore.seal(key)
             it[K.aiEndpoint] = endpoint
             it[K.aiModel] = model
             it[K.aiPrompt] = prompt
         }
     }
-    /** v1.7.27: AI generation tuning + readout toggles. */
+    /** AI generation tuning + readout toggles. */
     fun setAiTemperature(v: Int) { aiTemperature = v.coerceIn(0, 200); mutate(K.aiTemperature, aiTemperature) }
     fun setAiMaxTokens(v: Int) { aiMaxTokens = v.coerceIn(256, 32768); mutate(K.aiMaxTokens, aiMaxTokens) }
     fun setAiHistoryDepth(v: Int) { aiHistoryDepth = v.coerceIn(2, 100); mutate(K.aiHistoryDepth, aiHistoryDepth) }
@@ -977,7 +1027,7 @@ object Prefs {
     fun setAiStreaming(on: Boolean) { aiStreaming = on; mutate(K.aiStreaming, on) }
     fun setAiSendPageContext(on: Boolean) { aiSendPageContext = on; mutate(K.aiSendPageContext, on) }
     fun setAiWebAccess(on: Boolean) { aiWebAccess = on; mutate(K.aiWebAccess, on) }
-    fun setAgentCode(v: String) { agentCode = v; mutate(K.agentCode, v) }
+    fun setAgentCode(v: String) { agentCodeBox.setPlain(v); mutate(K.agentCode, SecretStore.seal(v)) }
     fun setAgentServer(v: String) { agentServer = v; mutate(K.agentServer, v) }
     fun setAgentTimeoutSec(v: Int) { agentTimeoutSec = v.coerceIn(10, 600); mutate(K.agentTimeoutSec, agentTimeoutSec) }
     fun setAgentFallback(on: Boolean) { agentFallback = on; mutate(K.agentFallback, on) }
@@ -997,7 +1047,7 @@ object Prefs {
     fun setBurnConfirm(on: Boolean) { burnConfirm = on; mutate(K.burnConfirm, on) }
     fun setSttEndpoint(v: String) { sttEndpoint = v; mutate(K.sttEndpoint, v) }
     fun setSttModel(v: String) { sttModel = v; mutate(K.sttModel, v) }
-    fun setSttKey(v: String) { sttKey = v; mutate(K.sttKey, v) }
+    fun setSttKey(v: String) { sttKeyBox.setPlain(v); mutate(K.sttKey, SecretStore.seal(v)) }
     fun setVoiceEngine(v: String) { voiceEngine = v; mutate(K.voiceEngine, v) }
     fun setVoiceLang(v: String) { voiceLang = v; mutate(K.voiceLang, v) }
     fun setAiReplyNotify(on: Boolean) { aiReplyNotify = on; mutate(K.aiReplyNotify, on) }
@@ -1012,11 +1062,11 @@ object Prefs {
     fun setTasksSpan(v: Int) { tasksSpan = if (v in intArrayOf(1, 3, 6, 12)) v else 1; mutate(K.tasksSpan, tasksSpan) }
     fun setAiNoThinking(v: Set<String>) { aiNoThinking = v; mutate(K.aiNoThinking, v) }
 
-    /** v1.7.25: persist the saved AI model profiles (JSON array) and the active index. */
+    /** Persist the saved AI model profiles (JSON array) and the active index. */
     fun setAiProfiles(json: String, active: Int) {
-        aiProfiles = json; aiActiveProfile = active
+        aiProfilesBox.setPlain(json); aiActiveProfile = active
         edit {
-            it[K.aiProfiles] = json
+            it[K.aiProfiles] = SecretStore.seal(json)
             it[K.aiActiveProfile] = active
         }
     }
@@ -1043,7 +1093,7 @@ object Prefs {
     fun setHomeToolsPlateRound(on: Boolean) { homeToolsPlateRound = on; mutate(K.homeToolsPlateRound, on) }
     fun setPayAutofill(on: Boolean) { payAutofill = on; mutate(K.payAutofill, on) }
 
-    /** All app themes in gallery order (id → style res). 24 themes (v1.7.24: +6). */
+    /** All app themes in gallery order (id → style res). 24 themes. */
     /** The XML style of the theme in use (built-in or the base of a user theme). */
     fun themeStyle(): Int = ThemePalette.styleFor(appContext, themeSnapshot(appContext))
 
@@ -1060,13 +1110,12 @@ object Prefs {
     }
 
 
-    // ---------------- v1.7.6 setters ----------------
+    // Setters ----------------
 
     fun setPullToRefresh(on: Boolean) { pullToRefresh = on; mutate(K.pullToRefresh, on) }
     fun setOmniboxSwipeRefresh(on: Boolean) { omniboxSwipeRefresh = on; mutate(K.omniboxSwipeRefresh, on) }
     fun setDoubleTapScroll(on: Boolean) { doubleTapScroll = on; mutate(K.doubleTapScroll, on) }
     fun setVideoSniffer(on: Boolean) { videoSniffer = on; mutate(K.videoSniffer, on) }
-    // v1.7.8
     fun setDownloadDirUri(uri: String) { downloadDirUri = uri; mutate(K.downloadDirUri, uri) }
     fun setFilesGrid(grid: Boolean) { filesGrid = grid; mutate(K.filesGrid, grid) }
     fun setFilesZoom(zoom: Int) { filesZoom = zoom.coerceIn(0, 3); mutate(K.filesZoom, filesZoom) }
@@ -1075,12 +1124,12 @@ object Prefs {
     fun setDmNightOnly(on: Boolean) { dmNightOnly = on; mutate(K.dmNightOnly, on) }
     fun setPaymentsGate(on: Boolean) { paymentsGate = on; mutate(K.paymentsGate, on) }
 
-    // v1.7.14: parses "2,0,1" → [2,0,1]; anything broken falls back to [0,1,2]
-    /** Files tabs that exist now: 0 downloads, 1 media, 2 storage, 3 overview (v1.9.23, switchable). */
+    // Parses "2,0,1" → [2,0,1]; anything broken falls back to [0,1,2]
+    /** Files tabs that exist now: 0 downloads, 1 media, 2 storage, 3 overview. */
     fun filesTabsAvailable(): List<Int> = if (filesOverview) listOf(3, 0, 1, 2) else listOf(0, 1, 2)
 
     /** The user's tab order over [filesTabsAvailable]; a tab missing from the saved
-     *  order (the new «Обзор») takes its default place — overview first. */
+     *  Order takes its default place — overview first. */
     fun filesTabOrderList(): List<Int> {
         val all = filesTabsAvailable()
         val saved = filesTabOrder.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in all }.distinct()
@@ -1123,7 +1172,7 @@ object Prefs {
     fun setHomeTools(csv: String) { homeTools = csv; mutate(K.homeTools, csv) }
     fun setMenuStyle(v: Int) { menuStyle = v.coerceIn(0, 1); mutate(K.menuStyle, menuStyle) }
     fun setMenuCustom(json: String) { menuCustom = json; mutate(K.menuCustom, json) }
-    fun setHomeVariant(v: Int) { homeVariant = v.coerceIn(0, 5); mutate(K.homeVariant, homeVariant) }
+    fun setHomeVariant(v: Int) { homeVariant = HomeStyle.migrate(v); mutate(K.homeVariant, homeVariant) }
     fun setHomeWeather(on: Boolean) { homeWeather = on; mutate(K.homeWeather, on) }
     fun setAuroraStyle(v: Int) { auroraStyle = v.coerceIn(0, 6); mutate(K.auroraStyle, auroraStyle) }
     fun setWeatherCity(v: String) { weatherCity = v.trim(); mutate(K.weatherCity, weatherCity) }
@@ -1159,7 +1208,7 @@ object Prefs {
         edit { it[K.nightStart] = startMin; it[K.nightEnd] = endMin }
     }
 
-    /** v1.7.6: engaged/disengaged by the night-schedule engine (MainActivity ticker). */
+    /** Engaged/disengaged by the night-schedule engine (MainActivity ticker). */
     fun setNightActive(active: Boolean, savedTheme: Int, savedAppearance: Int) {
         nightActive = active; nightSavedTheme = savedTheme; nightSavedAppearance = savedAppearance
         edit {
@@ -1177,7 +1226,7 @@ object Prefs {
     fun setAutoBackup(on: Boolean) { autoBackup = on; mutate(K.autoBackup, on) }
     fun setLastBackupAt(at: Long) { lastBackupAt = at; mutate(K.lastBackupAt, at) }
 
-    /** v1.7.6: is "now" inside the configured night window (handles windows over midnight). */
+    /** Is "now" inside the configured night window (handles windows over midnight). */
     fun isNightWindowNow(): Boolean {
         if (!nightSchedule) return false
         val cal = java.util.Calendar.getInstance()

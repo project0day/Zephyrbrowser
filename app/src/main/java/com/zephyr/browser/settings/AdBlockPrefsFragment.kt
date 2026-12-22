@@ -37,16 +37,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * v1.7.9 rework (user: «в блокировщике переделай страницу — всё в кашу; сделай
- * как в VPN: сверху градиент с анимациями, при включении загорается зелёным,
- * при выключенном красный; внутри — заголовок с красивым тумблером и счётчики
- * реклам/трекеров; "как это работает" — убираемая подсказка, а не вечный блок
- * в центре»):
+ * Rework:
  *  - HERO card at the top (built ONCE, updated in place like the VPN screen):
  *    dark gradient — emerald-tinted when blocking is on, red-tinted when off;
- *    shield + «Блокировка рекламы» + premium switch in a 64dp touch target
- *    (v1.7.10: the pulsing halo ring around the toggle was removed at user
- *    request — «убери анимацию вкруг тумблера это колхоз»);
+ *    shield + "Ad blocking" + premium switch in a 64dp touch target;
  *  - two stat pills INSIDE the hero: ads blocked today + trackers estimate,
  *    refreshed live by a 2s ticker that runs only while the screen is resumed;
  *  - "How it works" is now a dismissible gradient hint right under the hero
@@ -121,7 +115,7 @@ class AdBlockPrefsFragment : Fragment() {
         }
         col.addView(heroCard)
 
-        // ---- big row: shield + «Блокировка рекламы» + switch ----
+        // ---- big row: shield + "Ad blocking" + switch ----
         val topRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -246,8 +240,8 @@ class AdBlockPrefsFragment : Fragment() {
             refreshHero()
         }
 
-        // v1.7.10: no halo/ring animation around the toggle anymore — the ON/OFF
-        // state is carried by the gradient + shield tint + track color alone.
+        // No halo/ring animation around the toggle anymore — the ON/OFF state is
+        // carried by the gradient + shield tint + track color alone.
         updateStats()
     }
 
@@ -259,7 +253,7 @@ class AdBlockPrefsFragment : Fragment() {
     }
 
     /**
-     * No dedicated tracker counter exists in AdBlockManager (v1.7.9) — derive a
+     * No dedicated tracker counter exists in AdBlockManager — derive a
      * conservative estimate: tracker beacons ≈ ¼ of all blocked requests (the
      * EasyPrivacy share of typical filter hits), kept within the same live
      * timeframe as the ads pill so the two numbers always read together.
@@ -570,7 +564,7 @@ class AdBlockPrefsFragment : Fragment() {
     }
 
     // =====================================================================
-    // Data / downloads (unchanged v1.7.8 logic)
+    // Data / downloads (unchanged logic)
     // =====================================================================
 
     private fun refresh() {

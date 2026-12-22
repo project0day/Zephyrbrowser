@@ -11,23 +11,24 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
- * Userscript injection orchestrator (the piece that was missing in v1.7.1:
- * scripts were stored in Room but NEVER executed).
+ * Runs the enabled userscripts.
  *
- *  - Async cache: enabled scripts are read from Room once (IO dispatcher) into
- *    a volatile list; [refresh] re-reads it after every panel edit.
- *  - [ensureLoaded] kicks the first read off and is called from
- *    MainActivity.onPageStarted (covers app cold start) and from the scripts
- *    panel — it is idempotent and cheap.
- *  - [injectFor] builds ONE combined JavaScript string for a URL + run-at
- *    phase; MainActivity evaluates it via WebView.evaluateJavascript.
+ *  - Enabled scripts are read from Room on IO into a cache; [refresh] re-reads
+ *    it after every change and re-registers them in every attached WebView.
+ *  - Each script is a WebView document-start script ([attach]): it is in the
+ *    document before any page script, in background tabs too, and never in
+ *    the previous document. Its wrapper asks the browser whether the script
+ *    runs on this address (GmBridge.runs → [runsOn], the one matcher), skips
+ *    frames for @noframes, then starts at its @run-at moment
+ *    (document-start at once, document-end at DOMContentLoaded, document-idle
+ *    right after it). Registration is narrowed to the origins the script
+ *    names, so other sites do not even receive it.
+ *  - WebViews without document-start scripts use [injectFor] from the page
+ *    callbacks instead.
  *
- *  Scripts never run on non-http(s) pages (about:home, about:blank, data:),
- *  so internal pages and the Zephyr home are excluded by construction.
- *  Incognito tabs are skipped by the caller (MainActivity).
- *
- *  v1.9.27: the GM calls now go to the browser (GmBridge, GmStore) — see GM_HEAD.
- *  The notes below describe the page-side fallback.
+ *  Scripts never run on non-http(s) pages, nor in private tabs (not attached).
+ *  GM calls go to the browser (GmBridge, GmStore); the notes below describe
+ *  the page-side fallback.
  *
  *  GM API surface (Tampermonkey-compatible subset): GM_addStyle,
  *  GM_getValue / GM_setValue / GM_deleteValue / GM_listValues backed by
@@ -44,7 +45,7 @@ object ScriptInjector {
 
     @Volatile private var appContext: Context? = null
     @Volatile private var scripts: List<ScriptEntity>? = null   // null = not loaded yet
-    /** v1.9.27: each script's @require libraries, read from disk with the scripts */
+    /** Each script's @require libraries, read from disk with the scripts */
     @Volatile private var requires: Map<Long, String> = emptyMap()
     @Volatile private var loadStarted = false
 
@@ -68,7 +69,107 @@ object ScriptInjector {
                 s.id to try { ScriptInstaller.requiresText(ctx, UserScriptMeta.parse(s.code)) } catch (_: Exception) { "" }
             }
             scripts = list
+            main.post { attached.keys.toList().forEach { register(it) } }
         }
+    }
+
+    // ---- document-start registration ----
+
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    /** WebViews that run userscripts, with the handlers of the scripts registered in them. Main thread. */
+    private val attached = java.util.WeakHashMap<android.webkit.WebView, List<androidx.webkit.ScriptHandler>>()
+
+    /** Whether this WebView can take document-start scripts (otherwise [injectFor] is used). */
+    val usesDocumentStart: Boolean
+        get() = try {
+            androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)
+        } catch (_: Throwable) { false }
+
+    /** Registers the scripts in [wv] now and after every [refresh]. Main thread; not for private tabs. */
+    fun attach(wv: android.webkit.WebView) {
+        if (!usesDocumentStart) return
+        attached[wv] = emptyList()
+        register(wv)
+    }
+
+    fun detach(wv: android.webkit.WebView) {
+        attached.remove(wv)?.forEach { try { it.remove() } catch (_: Throwable) {} }
+    }
+
+    private fun register(wv: android.webkit.WebView) {
+        val old = attached[wv] ?: return
+        old.forEach { try { it.remove() } catch (_: Throwable) {} }
+        val handlers = ArrayList<androidx.webkit.ScriptHandler>()
+        for (s in scripts.orEmpty()) {
+            try {
+                val meta = UserScriptMeta.parse(s.code)
+                handlers += androidx.webkit.WebViewCompat.addDocumentStartJavaScript(
+                    wv, documentStartScript(s, meta), originRules(meta, s.domains))
+            } catch (_: Throwable) {
+                // one broken script must never keep the others out
+            }
+        }
+        attached[wv] = handlers
+    }
+
+    /** The run-at timing and frame rule around [wrapForExecution]; the address check is the browser's. */
+    private fun documentStartScript(s: ScriptEntity, meta: UserScriptMeta): String {
+        val start = when (meta.runAt) {
+            UserScriptMeta.RUN_AT_START -> "run();"
+            UserScriptMeta.RUN_AT_END ->
+                "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();"
+            else ->
+                "var idle=function(){setTimeout(run,0);};" +
+                "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',idle,{once:true});else idle();"
+        }
+        return "(function(){var g=window.__zgm;if(!g||!g.runs(" + JSONObject.quote(tokenFor(s)) + ",location.href))return;" +
+            (if (meta.noframes) "if(window.top!==window)return;" else "") +
+            "var run=function(){\n" + wrapForExecution(s, meta) + "\n};" + start + "})();"
+    }
+
+    /**
+     * The origins a script can run on, as WebView origin rules: the hosts of its
+     * @match patterns and of its site list. Anything wider (a host wildcard, an
+     * @include glob) registers it everywhere; [runsOn] still decides per address.
+     */
+    private fun originRules(meta: UserScriptMeta, domains: String): Set<String> {
+        val all = setOf("*")
+        val list = domains.trim().lowercase()
+        if (list.isNotEmpty() && list != "*") {
+            return list.split(',').map { it.trim().removePrefix("*.").trim('.') }.filter { it.isNotEmpty() }
+                .flatMap { hostRules(it, sub = true) }.toSet().ifEmpty { all }
+        }
+        if (meta.includes.isNotEmpty() || meta.matches.isEmpty()) return all
+        val out = HashSet<String>()
+        for (m in meta.matches) {
+            val sep = m.indexOf("://")
+            if (sep <= 0) return all
+            val scheme = m.substring(0, sep).lowercase()
+            val host = m.substring(sep + 3).substringBefore('/').substringBefore(':').lowercase()
+            if (host.isEmpty() || host == "*" || host.contains('*') && !host.startsWith("*.")) return all
+            val sub = host.startsWith("*.")
+            val rules = hostRules(host.removePrefix("*."), sub)
+            out += when (scheme) {
+                "http" -> rules.filter { it.startsWith("http://") }
+                "https" -> rules.filter { it.startsWith("https://") }
+                else -> rules
+            }
+        }
+        return out.ifEmpty { all }
+    }
+
+    private fun hostRules(host: String, sub: Boolean): List<String> =
+        listOf("https", "http").flatMap { sc ->
+            if (sub) listOf("$sc://$host", "$sc://*.$host") else listOf("$sc://$host")
+        }
+
+    /** The one address check for a running script: GmBridge.runs asks it from the page. */
+    fun runsOn(token: String?, url: String): Boolean {
+        val s = scriptForToken(token) ?: return false
+        if (!Urls.isHttp(url)) return false
+        return try {
+            UserScriptMeta.parse(s.code).matchesUrl(url) && UserScriptMeta.domainsAllow(s.domains, url)
+        } catch (_: Exception) { false }
     }
 
     /**
@@ -112,12 +213,12 @@ object ScriptInjector {
             .replace("%ZTOK%", tokenFor(s))
             .replace("%ZNAMEJSON%", nameJson)
             .replace("%ZVER%", ver)
-        // v1.9.27: @require libraries run first, inside the same wrapper (they see GM_*)
+        // @require libraries run first, inside the same wrapper (they see GM_*)
         val libs = requires[s.id].orEmpty()
         return head + "\n" + libs + "\n" + body + "\n" + GM_FOOT
     }
 
-    // ---- v1.9.27: tokens (see GmBridge) ----
+    // Tokens (see GmBridge) ----
 
     private val tokens = java.util.concurrent.ConcurrentHashMap<String, Long>()       // token → script id
     private val tokenOfScript = java.util.concurrent.ConcurrentHashMap<Long, String>()
@@ -140,12 +241,12 @@ object ScriptInjector {
     // collide with them. No dollar signs in this literal (Kotlin raw strings
     // interpolate dollar signs).
     //
-    // v1.9.27: with the bridge pinned by GmBridge.BOOT (window.__zgm) the GM
-    // calls go to the browser: storage of the script's own, xmlHttpRequest without
-    // CORS (@connect hosts), menu commands, notifications, clipboard, new tabs.
-    // Without it (a WebView with no document-start scripts) the old page-side
-    // versions remain. The token goes only into direct calls of __zgm's frozen,
-    // bound functions — nothing on the way can be replaced by the page.
+    // With the bridge pinned by GmBridge.BOOT (window.__zgm) the GM calls go to
+    // the browser: storage of the script's own, xmlHttpRequest without CORS
+    // (@connect hosts), menu commands, notifications, clipboard, new tabs. Without
+    // it (a WebView with no document-start scripts) the old page-side versions
+    // remain. The token goes only into direct calls of __zgm's frozen, bound
+    // functions — nothing on the way can be replaced by the page.
     //
     // Measured on YouTube (CDP): onPageFinished fires several times for one
     // document, so a script ran 3x — the document now remembers which scripts

@@ -16,14 +16,14 @@ import android.widget.TextView
 import com.zephyr.browser.R
 
 /**
- * v1.7.28: the «drag it down here to dismiss» target.
+ * The «drag it down here to dismiss» target.
  *
  * Both the floating player and the AI bubble used to (or, for the AI bubble, did
- * not) offer this. The player's version was a flat grey circle with a bare ✕
- * (user: «кнопка X не красивая, сделай что-то лучше»), so this replaces it with
- * a proper drop target: a frosted disc with a soft halo and a hairline ring, a
- * caption underneath, and an armed state that swells into a red gradient with a
- * haptic tick — the same language as iOS PiP / Messenger chat heads.
+ * not) offer this. The player's version was a flat grey circle with a bare ✕, so
+ * this replaces it with a proper drop target: a frosted disc with a soft halo
+ * and a hairline ring, a caption underneath, and an armed state that swells into
+ * a red gradient with a haptic tick — the same language as iOS PiP / Messenger
+ * chat heads.
  */
 class DragCloseTarget private constructor(
     val view: FrameLayout,
@@ -127,8 +127,8 @@ class DragCloseTarget private constructor(
 
             val disc = FrameLayout(ctx).apply {
                 background = idleBg
-                // v1.7.38: no elevation anywhere here — the user sees only the
-                // square shadow rectangle, never the softness it was meant to add
+                // No elevation anywhere here — the user sees only the square
+                // shadow rectangle, never the softness it was meant to add
                 elevation = 0f
                 outlineProvider = object : android.view.ViewOutlineProvider() {
                     override fun getOutline(v: View, o: android.graphics.Outline) {

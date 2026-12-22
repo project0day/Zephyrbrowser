@@ -18,8 +18,7 @@ import com.zephyr.browser.R
 import com.zephyr.browser.SearchEngines
 
 /**
- * Widget configuration: the search engine the widget uses, and (v1.7.82) its
- * colour.
+ * Widget configuration: the search engine the widget uses, and its colour.
  *
  * Before 1.7.82 tapping an engine saved and closed the screen immediately.
  * That cannot work once there is a second thing to choose, so selection and

@@ -15,14 +15,13 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * v1.9.21 (user: «на главном мини-превью сайтов — делается или будет топорно и
- * фризить?»): Opera/Samsung-style site snapshots for the home screen cards.
+ * Opera/Samsung-style site snapshots for the home screen cards.
  *
  *  • ONE small JPEG per site (host), 320 px wide, the top of the page — taken
  *    once ~1.2 s after a page finished loading, refreshed at most every 3 h;
  *  • disk: filesDir/site_previews, capped at [MAX_FILES] (oldest dropped);
  *  • home reads them OFF the UI thread (memory LRU in front) → no jank;
- *  • never for private tabs; Settings → Главная → «Превью сайтов» turns the whole
+ *  • never for private tabs; Settings → Home → "Site previews" turns the whole
  *    thing off (and deletes the files).
  */
 object SitePreviews {

@@ -15,7 +15,7 @@ import com.zephyr.browser.ai.AiModels
 import com.zephyr.browser.ai.AiSwarm
 
 /**
- * v1.7.36: «Рой ИИ-агентов» — pick who answers.
+ * "AI agent swarm" — pick who answers.
  *
  * The assistant used to be pinned to one profile, so every outage was a dead
  * end: the agent's sandbox resets daily, a free tier runs out, a heavy model

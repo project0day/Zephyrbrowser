@@ -20,9 +20,9 @@ import com.zephyr.browser.ai.AiWorkspace
 /**
  * Settings screen for the AI Assistant.
  *
- * v1.7.25: the old single-provider form (one key / one endpoint / one model) is
- * replaced by a LIST of model profiles — add as many providers and models as you
- * like and switch between them here or right inside the chat window.
+ * The old single-provider form (one key / one endpoint / one model) is replaced
+ * by a LIST of model profiles — add as many providers and models as you like and
+ * switch between them here or right inside the chat window.
  */
 class AiPrefsFragment : Fragment() {
 
@@ -45,11 +45,11 @@ class AiPrefsFragment : Fragment() {
         val c = col ?: return
         c.removeAllViews()
 
-        // v1.7.90: the single most common "why doesn't it work" state, and the
-        // one that would turn into refunds and one-star reviews on a paid
-        // listing. The assistant is a client, not a service — with no key it
-        // cannot answer at all, and saying so here, once, beats explaining it
-        // to every buyer afterwards. It disappears the moment a key exists.
+        // The single most common "why doesn't it work" state, and the one that
+        // would turn into refunds and one-star reviews on a paid listing. The
+        // assistant is a client, not a service — with no key it cannot answer
+        // at all, and saying so here, once, beats explaining it to every buyer
+        // afterwards. It disappears the moment a key exists.
         if (AiModels.list().none { AiModels.isConfigured(it) }) {
             c.addView(SettingsUi.banner(
                 ctx, SettingsUi.Tone.WARN, R.drawable.ic_key, R.string.ai_no_key_banner
@@ -78,9 +78,9 @@ class AiPrefsFragment : Fragment() {
                         )
                     ) { _, which ->
                         if (which == 0) {
-                            // v1.7.44 FIX: choosing a single model here left the
-                            // swarm ON, so the swarm kept answering and the
-                            // selected profile was never called at all.
+                            // Choosing a single model here left the swarm ON, so
+                            // the swarm kept answering and the selected profile
+                            // was never called at all.
                             Prefs.setSwarmEnabled(false)
                             AiModels.setActive(i)
                             rebuild()
@@ -120,7 +120,7 @@ class AiPrefsFragment : Fragment() {
         })
         c.addView(card2)
 
-        // ── generation tuning (v1.7.27) ──────────────────────────────────────
+        // ── generation tuning ──────────────────────────────────────
         c.addView(SettingsUi.sectionHeader(ctx, getString(R.string.ai_generation)))
         val card3 = SettingsUi.groupCard(ctx)
         card3.addView(SettingsUi.clickRow(
@@ -185,7 +185,7 @@ class AiPrefsFragment : Fragment() {
             ctx, R.drawable.ic_website, getString(R.string.ai_send_page),
             getString(R.string.ai_send_page_sub), Prefs.aiSendPageContext
         ) { on -> Prefs.setAiSendPageContext(on) })
-        // v1.7.33: remote agent behaviour
+        // Remote agent behaviour
         card4.addView(SettingsUi.switchRow(
             ctx, R.drawable.ic_sync, getString(R.string.agent_fallback),
             getString(R.string.agent_fallback_sub), Prefs.agentFallback
@@ -203,7 +203,7 @@ class AiPrefsFragment : Fragment() {
         })
         c.addView(card4)
 
-        // ── what the assistant may DO (v1.7.41) ──────────────────────────────
+        // ── what the assistant may DO ──────────────────────────────
         c.addView(SettingsUi.sectionHeader(ctx, getString(R.string.ai_abilities)))
         val card6 = SettingsUi.groupCard(ctx)
         card6.addView(SettingsUi.switchRow(
@@ -222,12 +222,12 @@ class AiPrefsFragment : Fragment() {
             ctx, R.drawable.ic_key, getString(R.string.ai_tools_models),
             getString(R.string.ai_tools_models_sub), Prefs.aiToolsModels
         ) { on -> Prefs.setAiToolsModels(on) })
-        // v1.9.23: themes and home backgrounds made to order, applied from a card
+        // Themes and home backgrounds made to order, applied from a card
         card6.addView(SettingsUi.switchRow(
             ctx, R.drawable.ic_palette, getString(R.string.ai_tools_design),
             getString(R.string.ai_tools_design_sub), Prefs.aiToolsDesign
         ) { on -> Prefs.setAiToolsDesign(on) })
-        // v1.7.54: writing files, and the fence around it
+        // Writing files, and the fence around it
         card6.addView(SettingsUi.switchRow(
             ctx, R.drawable.ic_file, getString(R.string.ai_tools_write),
             getString(R.string.ai_tools_write_sub), Prefs.aiToolsWrite
@@ -281,12 +281,12 @@ class AiPrefsFragment : Fragment() {
         })
         c.addView(card6)
 
-        // ── voice input (v1.7.55) ────────────────────────────────────────────
-        // Lives here, not under a "voice" heading, because it runs on the same
-        // provider and the same key as everything else on this screen.
-        // ── notifications (v1.7.80) ──────────────────────────────────────────
-        // The answer arrives whether or not the browser is the window in front
-        // of the user; this decides whether the phone says so out loud.
+        // ── voice input ──────────────────────────────────────────── Lives
+        // here, not under a "voice" heading, because it runs on the same
+        // provider and the same key as everything else on this screen. ──
+        // notifications ────────────────────────────────────────── The answer
+        // arrives whether or not the browser is the window in front of the
+        // user; this decides whether the phone says so out loud.
         c.addView(SettingsUi.sectionHeader(ctx, getString(R.string.ai_notify_section)))
         val cardN = SettingsUi.groupCard(ctx)
         cardN.addView(SettingsUi.switchRow(
@@ -297,10 +297,8 @@ class AiPrefsFragment : Fragment() {
 
         c.addView(SettingsUi.sectionHeader(ctx, getString(R.string.voice_stt)))
 
-        // v1.7.79 (user: «по дефолту у кого есть гугл сервисы пусть используется
-        // гугловская, а у кого нету — в настройках возможность включить и
-        // закачать твой вариант»). The engine picker states the order plainly
-        // instead of leaving the user to guess which of three routes answered.
+        // . The engine picker states the order plainly instead of leaving the
+        // user to guess which of three routes answered.
         val cardV = SettingsUi.groupCard(ctx)
         val sysOk = AiVoice.systemAvailable(ctx)
         cardV.addView(SettingsUi.clickRowSummary(
@@ -348,7 +346,7 @@ class AiPrefsFragment : Fragment() {
         c.addView(card7)
         c.addView(SettingsUi.note(ctx, R.string.voice_stt_note))
 
-        // ── memory across chats (v1.7.57) ────────────────────────────────────
+        // ── memory across chats ────────────────────────────────────
         c.addView(SettingsUi.sectionHeader(ctx, getString(R.string.mem_title)))
         val card8 = SettingsUi.groupCard(ctx)
         card8.addView(SettingsUi.switchRow(
@@ -390,7 +388,7 @@ class AiPrefsFragment : Fragment() {
         c.addView(card5)
     }
 
-    /** Small picker used by the tuning rows: labelled presets + «свой вариант». */
+    /** Small picker used by the tuning rows: labelled presets + "custom". */
     private fun pickNumber(
         title: String,
         hint: String,
@@ -404,9 +402,9 @@ class AiPrefsFragment : Fragment() {
             if (isTemp) String.format(java.util.Locale.US, "%.2f", v / 100.0) else v.toString()
         }.toTypedArray()
         ZDialogBuilder(ctx)
-            // v1.7.98: the hint must ride in the title — a dialog cannot show a
-            // message AND a list, and setMessage was silently winning, leaving
-            // these settings with nothing to choose from.
+            // The hint must ride in the title — a dialog cannot show a message
+            // AND a list, and setMessage was silently winning, leaving these
+            // settings with nothing to choose from.
             .setCustomTitle(SettingsUi.dialogTitle(ctx, title, hint))
             .setSingleChoiceItems(labels, presets.indexOfFirst { it == current }) { d, which ->
                 onPick(presets[which])
@@ -420,7 +418,7 @@ class AiPrefsFragment : Fragment() {
 
 
     /**
-     * v1.7.57: everything the assistant remembers, in one list.
+     * Everything the assistant remembers, in one list.
      *
      * A memory the user cannot read is a memory they cannot correct, and a
      * wrong fact here steers every future answer — so each entry is editable
@@ -558,7 +556,7 @@ class AiPrefsFragment : Fragment() {
             .show()
     }
 
-    // ================= v1.7.28: export / import of the AI setup =================
+    // ================= export / import of the AI setup =================
 
     private val exportLauncher = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
@@ -594,9 +592,9 @@ class AiPrefsFragment : Fragment() {
             setSingleLine(true)
             transformationMethod = android.text.method.PasswordTransformationMethod()
         }
-        // v1.7.90: a banner, not a note. Handing someone this file hands them
-        // billing access to your provider account — that is a consequence, and
-        // a grey line under a checkbox is not where consequences belong.
+        // A banner, not a note. Handing someone this file hands them billing
+        // access to your provider account — that is a consequence, and a grey
+        // line under a checkbox is not where consequences belong.
         val warn = SettingsUi.banner(
             ctx, SettingsUi.Tone.DANGER, R.drawable.ic_key, R.string.ai_bk_key_warning
         ).apply {
@@ -698,12 +696,12 @@ class AiPrefsFragment : Fragment() {
         context?.let { Toast.makeText(it, s, Toast.LENGTH_SHORT).show() }
     }
 
-    // ── voice engine (v1.7.79) ───────────────────────────────────────────────
+    // ── voice engine ───────────────────────────────────────────────
 
     /**
      * What the picker row reads. "Auto" is spelled out rather than left as a
      * word, because which engine "auto" lands on depends on the phone, and a
-     * row that just said "Автоматически" would not tell the user which one is
+     * row that just said "Automatic" would not tell the user which one is
      * actually going to answer when they press the microphone.
      */
     private fun engineLabel(engine: String, sysOk: Boolean): String {

@@ -6,9 +6,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * v1.9.22 (user: «почему свою тему не могу создать? акцентный цвет выбрал — а
- * панели не меняются»).
- *
  * The built-in themes are XML styles; a style cannot be made at runtime. A
  * user theme is therefore a light or dark BASE style (chosen from its
  * background) plus four colors that this object hands out in place of the

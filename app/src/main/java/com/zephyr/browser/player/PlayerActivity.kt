@@ -38,7 +38,6 @@ import kotlin.math.roundToInt
  * Built-in media player: video via VideoView + audio mode with big glyph;
  * system codecs.
  *
- * v1.7.17 UPGRADE (user: «нормальный плеер внутри браузера»):
  *  - bottom control bar: play/pause + current time + SeekBar (programmatic
  *    layer-list: thin white progress on a translucent track) + total time,
  *    updated by a 500ms tick on the stage view while playing;
@@ -68,7 +67,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var centerBtn: ImageButton
     private lateinit var titleView: TextView
     private lateinit var bottomBar: LinearLayout
-    /** v1.7.20: dedicated full-width gradient behind the control bar — reaches
+    /** Dedicated full-width gradient behind the control bar — reaches
      *  the very bottom edge of the screen (the old bar-attached background
      *  stopped at the bar bounds and the 26dp lift left a raw video strip
      *  below it). */
@@ -83,13 +82,13 @@ class PlayerActivity : AppCompatActivity() {
     private var resumePos = 0
     private var wasPlaying = false
     private var barsShown = true
-    // v1.7.17 playback state
+    // Playback state
     private var vidW = 0
     private var vidH = 0
     private var aspectMode = 0          // 0 fit, 1 crop, 2 stretch
     private var speed = 1f
     private var seekDragging = false
-    /** v1.7.18: the ⋮ overflow button (anchor for the popup menu). */
+    /** The ⋮ overflow button (anchor for the popup menu). */
     private lateinit var menuBtn: ImageButton
     private val am get() = getSystemService(AUDIO_SERVICE) as AudioManager
     private var focusRequest: Any? = null
@@ -134,8 +133,8 @@ class PlayerActivity : AppCompatActivity() {
         val black = 0xFF000000.toInt()
         window.statusBarColor = black
         window.navigationBarColor = black
-        // v1.7.12: true immersive playback — bars hidden (transient by swipe), not
-        // just black; FLAG_FULLSCREEN as the OEM-proof wall for the status bar.
+        // True immersive playback — bars hidden (transient by swipe), not just
+        // black; FLAG_FULLSCREEN as the OEM-proof wall for the status bar.
         try {
             val c = WindowInsetsControllerCompat(window, window.decorView)
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -147,11 +146,9 @@ class PlayerActivity : AppCompatActivity() {
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(black))
         } catch (_: Exception) {}
 
-        // v1.7.18 FIX (user: «при повороте видео не по центру — попадает в самый
-        // край со стороны панели строки состояния»): with the DEFAULT cutout mode
-        // a landscape window is clipped at the notch side — the whole stage sits
-        // off-center. shortEdges lets the window render under the cutout so the
-        // video truly centers on the full screen.
+        // With the DEFAULT cutout mode a landscape window is clipped at the notch
+        // side — the whole stage sits off-center. shortEdges lets the window
+        // render under the cutout so the video truly centers on the full screen.
         try {
             if (Build.VERSION.SDK_INT >= 28) {
                 val lp = window.attributes
@@ -171,8 +168,8 @@ class PlayerActivity : AppCompatActivity() {
         }
         stage.addView(video)
 
-        // v1.7.17: transparent GESTURE LAYER above the video but UNDER the
-        // control bars — drags/taps land here; bar buttons keep their touches.
+        // Transparent GESTURE LAYER above the video but UNDER the control bars
+        // — drags/taps land here; bar buttons keep their touches.
         gestureLayer = View(this)
         gestureLayer.setOnTouchListener { v, ev -> onGesture(v, ev) }
         stage.addView(gestureLayer, FrameLayout.LayoutParams(
@@ -186,9 +183,8 @@ class PlayerActivity : AppCompatActivity() {
             background = gradientScrim()
             elevation = dp(6).toFloat()
         }
-        // v1.7.18: proper BACK arrow — the old ic_player_back was a skip-to-
-        // previous glyph and read as «отмотать» (user: «кнопка странная назад
-        // как прокрутка»)
+        // Proper BACK arrow — the old ic_player_back was a skip-to- previous
+        // glyph and read as "rewind"
         topBar.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_arrow_back)
             background = null
@@ -204,10 +200,8 @@ class PlayerActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         topBar.addView(titleView)
-        // v1.7.18 (user: «вместо кнопки повернуть справа сверху сделай кнопку
-        // три точки и там меню поделится, информация итд»): ONE overflow button
-        // instead of the three top icons; the rotate control moved next to the
-        // seek bar (below).
+        // ONE overflow button instead of the three top icons; the rotate
+        // control moved next to the seek bar (below).
         menuBtn = ImageButton(this).apply {
             setImageResource(R.drawable.ic_more_vert)
             background = null
@@ -230,13 +224,13 @@ class PlayerActivity : AppCompatActivity() {
         }
         stage.addView(centerBtn)
 
-        // v1.7.17: bottom control bar — play/pause, times, seekbar
+        // Bottom control bar — play/pause, times, seekbar
         bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(8), dp(10), dp(10))
-            // v1.7.20: the gradient moved to bottomScrimView BEHIND the bar —
-            // a bar-attached background could not cover the gap below the bar
+            // The gradient moved to bottomScrimView BEHIND the bar — a
+            // bar-attached background could not cover the gap below the bar
             // (the bar is lifted 26dp) and its shadow visibly ended mid-video.
             elevation = 0f
         }
@@ -288,8 +282,7 @@ class PlayerActivity : AppCompatActivity() {
         }
         bottomBar.addView(timeTotal, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // v1.7.20 (user: «снизу эту тень видно и она не идёт в край видео»):
-        // one tall gradient BEHIND the bar that runs from above the bar all the
+        // One tall gradient BEHIND the bar that runs from above the bar all the
         // way DOWN TO THE SCREEN EDGE — no more transparent gap between the
         // shadow and the bottom of the video.
         bottomScrimView = View(this).apply {
@@ -297,9 +290,8 @@ class PlayerActivity : AppCompatActivity() {
         }
         stage.addView(bottomScrimView, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(104), Gravity.BOTTOM))
-        // v1.7.18 (user: «кнопку повернуть сделай не круглую стрелку, а квадратик
-        // и помести справа от шкалы воспроизведения»): the screen-rotation
-        // control now lives at the right end of the seek bar row.
+        // The screen-rotation control now lives at the right end of the seek bar
+        // row.
         bottomBar.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_screen_rotation)
             background = null
@@ -311,13 +303,12 @@ class PlayerActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = dp(2)
             })
-        // v1.7.18 (user: «панель прокрутки слишком внизу — подними на пункт
-        // выше»): the whole control bar is lifted off the very screen edge.
+        // The whole control bar is lifted off the very screen edge.
         stage.addView(bottomBar, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM).apply { bottomMargin = dp(26) })
 
-        // v1.7.17: reusable OSD (double-tap / scrub / brightness / volume)
+        // Reusable OSD (double-tap / scrub / brightness / volume)
         osd = TextView(this).apply {
             textSize = 15f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -351,8 +342,8 @@ class PlayerActivity : AppCompatActivity() {
         if (uri == null) { finish(); return }
         video.setVideoURI(uri)
         if (resumePos > 0) video.seekTo(resumePos)
-        // v1.7.17: restore-paused (wasPlaying=false + resumePos>0) must show the
-        // PLAY glyph — the old code always painted pause on a paused screen.
+        // Restore-paused (wasPlaying=false + resumePos>0) must show the PLAY
+        // glyph — the old code always painted pause on a paused screen.
         val starting = wasPlaying || resumePos == 0
         if (starting) video.start()
         val ic = if (starting) R.drawable.ic_player_pause else R.drawable.ic_player_play
@@ -367,7 +358,7 @@ class PlayerActivity : AppCompatActivity() {
         requestAudioFocus()
         vidW = mp.videoWidth
         vidH = mp.videoHeight
-        // v1.7.17: seekbar range + aspect need the prepared size/duration
+        // Seekbar range + aspect need the prepared size/duration
         try {
             val d = video.duration
             if (d > 0) {
@@ -408,7 +399,7 @@ class PlayerActivity : AppCompatActivity() {
         android.os.Handler(mainLooper).postDelayed({ finish() }, 3000)
     }
 
-    // ---------------- v1.7.17: speed / aspect / rotate ----------------
+    // Speed / aspect / rotate ----------------
 
     private fun showSpeedDialog() {
         try {
@@ -458,13 +449,12 @@ class PlayerActivity : AppCompatActivity() {
         })
     }
 
-    /** VideoView letterboxes the content inside its bounds — v1.7.18 FIX (user:
-     *  «при повороте видео не по центру, попадает в самый край со стороны
-     *  панели строки состояния»): the old view-SCALE hacks are replaced by an
-     *  EXACT frame (size + Gravity.CENTER): the VideoView gets precisely the
-     *  computed display rect, so it centers in BOTH orientations regardless of
-     *  cutout/inset quirks. fit = largest centered rect, crop = uniform max
-     *  (overflows the stage), stretch = independent x/y. */
+    /** VideoView letterboxes the content inside its bounds — FIX: the old
+     *  view-SCALE hacks are replaced by an EXACT frame (size +
+     *  Gravity.CENTER): the VideoView gets precisely the computed display
+     *  rect, so it centers in BOTH orientations regardless of cutout/inset
+     *  quirks. fit = largest centered rect, crop = uniform max (overflows the
+     *  stage), stretch = independent x/y. */
     private fun applyAspect() {
         try {
             video.scaleX = 1f
@@ -527,11 +517,9 @@ class PlayerActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    // ---------------- v1.7.18: ⋮ menu / share / info ----------------
+    // ⋮ menu / share / info ----------------
 
-    /** The ⋮ overflow menu (user: «сделай кнопку три точки и там сделаем меню
-     *  поделится информация итд ИТП»): Поделиться, Информация, Скорость,
-     *  Формат кадра. */
+    /** The ⋮ overflow menu: Share, Info, Speed, Aspect ratio. */
     private fun showPlayerMenu() {
         try {
             if (!::menuBtn.isInitialized) return
@@ -605,7 +593,7 @@ class PlayerActivity : AppCompatActivity() {
         stage.post { applyAspect() }
     }
 
-    // ---------------- v1.7.17: gestures + OSD ----------------
+    // Gestures + OSD ----------------
 
     private fun buildTapDetector() {
         tapDet = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -767,7 +755,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        // v1.7.12: dialogs/PiP churn can resurrect the bars — re-assert immersive.
+        // Dialogs/PiP churn can resurrect the bars — re-assert immersive.
         if (hasFocus && !isFinishing) {
             try {
                 val c = WindowInsetsControllerCompat(window, window.decorView)
@@ -938,7 +926,7 @@ class PlayerActivity : AppCompatActivity() {
         } catch (_: Exception) { getString(R.string.pl_title_default) }
     }
 
-    /** v1.7.17: thin white progress over a translucent track — a 3dp
+    /** Thin white progress over a translucent track — a 3dp
      *  layer-list built programmatically (the ids must match what ProgressBar
      *  looks up: android.R.id.background / progress). */
     private fun seekTrackDrawable(): android.graphics.drawable.LayerDrawable {

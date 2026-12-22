@@ -18,6 +18,7 @@ import com.zephyr.browser.TabManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -25,8 +26,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * v1.9.27 (user: «пусть наш ИИ создаёт расширения под любые нужды»): what a
- * userscript can ask of the browser — the Tampermonkey API beyond the page.
+ * What a userscript can ask of the browser — the Tampermonkey API beyond
+ * the page.
  *
  *  - storage of its own (GmStore), the same on every site;
  *  - GM_xmlhttpRequest made BY THE BROWSER: no CORS, but only to the hosts the
@@ -57,6 +58,10 @@ class GmBridge(
 
     private fun script(token: String?) = ScriptInjector.scriptForToken(token)
 
+    /** Whether the script of [token] runs on [url] (its @match / @include / @exclude and site list). */
+    @JavascriptInterface
+    fun runs(token: String?, url: String?): Boolean = ScriptInjector.runsOn(token, url.orEmpty())
+
     @JavascriptInterface
     fun get(token: String?, key: String?): String? {
         val s = script(token) ?: return null
@@ -86,20 +91,16 @@ class GmBridge(
     fun xhr(token: String?, detailsJson: String?, cb: String?) {
         val s = script(token) ?: return
         val pageUrl = tab.pageUrlSnapshot
+        val pageOrigin = com.zephyr.browser.Urls.originOf(pageUrl)
         io.launch {
             val result = try {
                 val d = JSONObject(detailsJson ?: "{}")
-                val url = URL(d.getString("url"))
-                if (url.protocol != "http" && url.protocol != "https") error("http(s) only")
-                val meta = UserScriptMeta.parse(s.code)
-                if (!connectAllowed(meta.connects, url.host, pageUrl)) {
-                    JSONObject().put("error", "Zephyr: ${url.host} is not in this script's @connect")
-                        .put("status", 0).put("readyState", 4).put("finalUrl", url.toString())
-                } else request(url, d)
+                val connects = UserScriptMeta.parse(s.code).connects
+                request(URL(d.getString("url")), d) { connectAllowed(connects, it.host, pageUrl) }
             } catch (t: Throwable) {
-                JSONObject().put("error", t.message ?: t.javaClass.simpleName).put("status", 0).put("readyState", 4)
+                failure(t.message ?: t.javaClass.simpleName, null)
             }
-            deliver(cb, result.toString(), keep = false)
+            deliver(cb, result.toString(), keep = false, forOrigin = pageOrigin)
         }
     }
 
@@ -147,59 +148,106 @@ class GmBridge(
         main.post { activity.openTabFromScript(u, background) }
     }
 
-    /** Runs the callback [cb] the script registered (window.__zgmCb, see [BOOT]). */
-    private fun deliver(cb: String?, json: String?, keep: Boolean) {
+    /**
+     * Runs the callback [cb] the script registered (window.__zgmCb, see [BOOT]).
+     * [forOrigin]: the page the answer belongs to; when the tab has moved on to
+     * another site meanwhile, the answer is dropped rather than handed to it.
+     */
+    private fun deliver(cb: String?, json: String?, keep: Boolean, forOrigin: String? = null) {
         if (cb.isNullOrBlank()) return
         val js = "window.__zgmCb&&window.__zgmCb(" + JSONObject.quote(cb) + "," +
             (if (json == null) "null" else JSONObject.quote(json)) + "," + keep + ")"
-        main.post { try { webView.evaluateJavascript(js, null) } catch (_: Exception) {} }
+        main.post {
+            if (disposed) return@post
+            if (forOrigin != null && com.zephyr.browser.Urls.originOf(webView.url) != forOrigin) return@post
+            try { webView.evaluateJavascript(js, null) } catch (_: Exception) {}
+        }
+    }
+
+    @Volatile private var disposed = false
+
+    /** The tab's WebView is gone: requests in flight are cancelled and nothing more is delivered. */
+    fun dispose() {
+        disposed = true
+        io.cancel()
     }
 
     /** A menu command tapped in the browser menu. */
     fun fire(command: Command) = deliver(command.id, null, keep = true)
 
-    private fun request(url: URL, d: JSONObject): JSONObject {
-        val c = url.openConnection() as HttpURLConnection
-        try {
-            c.requestMethod = d.optString("method", "GET").uppercase().ifBlank { "GET" }
-            val timeout = d.optInt("timeout", 0).takeIf { it in 1..60_000 } ?: 30_000
-            c.connectTimeout = timeout
-            c.readTimeout = timeout
-            c.instanceFollowRedirects = true
-            d.optJSONObject("headers")?.let { h -> for (k in h.keys()) c.setRequestProperty(k, h.optString(k)) }
-            if (!d.optBoolean("anonymous", false)) {
-                CookieManager.getInstance().getCookie(url.toString())?.let { c.setRequestProperty("Cookie", it) }
-            }
-            val body = if (d.isNull("data")) null else d.optString("data")
-            if (body != null && c.requestMethod != "GET" && c.requestMethod != "HEAD") {
-                c.doOutput = true
-                c.outputStream.use { it.write(body.toByteArray()) }
-            }
-            val status = c.responseCode
-            val stream = if (status >= 400) c.errorStream else c.inputStream
-            val text = stream?.use { input ->
-                val buf = java.io.ByteArrayOutputStream()
-                val chunk = ByteArray(16 * 1024)
-                while (buf.size() < MAX_RESPONSE) {
-                    val n = input.read(chunk)
-                    if (n < 0) break
-                    buf.write(chunk, 0, n)
+    private fun failure(message: String, url: URL?): JSONObject =
+        JSONObject().put("error", message).put("status", 0).put("readyState", 4)
+            .also { if (url != null) it.put("finalUrl", url.toString()) }
+
+    /**
+     * Makes the request, following redirects by hand: each hop must pass [allowed]
+     * (the script's @connect) and gets the cookies of its own host. Followed
+     * automatically, a redirect from an allowed host could lead anywhere.
+     */
+    private fun request(start: URL, d: JSONObject, allowed: (URL) -> Boolean): JSONObject {
+        var url = start
+        var method = d.optString("method", "GET").uppercase().ifBlank { "GET" }
+        var body = if (d.isNull("data")) null else d.optString("data")
+        for (hop in 0..MAX_REDIRECTS) {
+            if (url.protocol != "http" && url.protocol != "https") return failure("Zephyr: http(s) only", url)
+            if (!allowed(url)) return failure("Zephyr: ${url.host} is not in this script's @connect", url)
+            val c = open(url, method, body, d)
+            try {
+                val status = c.responseCode
+                val location = c.getHeaderField("Location")
+                if (status in 300..399 && location != null) {
+                    url = URL(url, location)
+                    if (status == 303 || (status in 301..302 && method == "POST")) { method = "GET"; body = null }
+                    continue
                 }
-                buf.toString(charsetOf(c.contentType))
-            }.orEmpty()
-            val headers = StringBuilder()
-            for ((k, v) in c.headerFields) if (k != null) headers.append(k).append(": ").append(v.joinToString(", ")).append("\r\n")
-            return JSONObject()
-                .put("status", status)
-                .put("statusText", c.responseMessage ?: "")
-                .put("readyState", 4)
-                .put("responseText", text)
-                .put("response", text)
-                .put("responseHeaders", headers.toString())
-                .put("finalUrl", c.url.toString())
-        } finally {
-            c.disconnect()
+                return response(c, status)
+            } finally {
+                c.disconnect()
+            }
         }
+        return failure("Zephyr: too many redirects", url)
+    }
+
+    private fun open(url: URL, method: String, body: String?, d: JSONObject): HttpURLConnection {
+        val c = com.zephyr.browser.Net.open(url)
+        c.requestMethod = method
+        val timeout = d.optInt("timeout", 0).takeIf { it in 1..60_000 } ?: 30_000
+        c.connectTimeout = timeout
+        c.readTimeout = timeout
+        c.instanceFollowRedirects = false
+        d.optJSONObject("headers")?.let { h -> for (k in h.keys()) c.setRequestProperty(k, h.optString(k)) }
+        if (!d.optBoolean("anonymous", false)) {
+            CookieManager.getInstance().getCookie(url.toString())?.let { c.setRequestProperty("Cookie", it) }
+        }
+        if (body != null && method != "GET" && method != "HEAD") {
+            c.doOutput = true
+            c.outputStream.use { it.write(body.toByteArray()) }
+        }
+        return c
+    }
+
+    private fun response(c: HttpURLConnection, status: Int): JSONObject {
+        val stream = if (status >= 400) c.errorStream else c.inputStream
+        val text = stream?.use { input ->
+            val buf = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(16 * 1024)
+            while (buf.size() < MAX_RESPONSE) {
+                val n = input.read(chunk)
+                if (n < 0) break
+                buf.write(chunk, 0, n)
+            }
+            buf.toString(charsetOf(c.contentType))
+        }.orEmpty()
+        val headers = StringBuilder()
+        for ((k, v) in c.headerFields) if (k != null) headers.append(k).append(": ").append(v.joinToString(", ")).append("\r\n")
+        return JSONObject()
+            .put("status", status)
+            .put("statusText", c.responseMessage ?: "")
+            .put("readyState", 4)
+            .put("responseText", text)
+            .put("response", text)
+            .put("responseHeaders", headers.toString())
+            .put("finalUrl", c.url.toString())
     }
 
     private fun charsetOf(contentType: String?): String =
@@ -228,6 +276,7 @@ class GmBridge(
         private const val CHANNEL = "userscripts"
         private const val NOTIFY_BASE = 47000
         private const val MAX_RESPONSE = 5 * 1024 * 1024
+        private const val MAX_REDIRECTS = 10
         private val lastNotify = java.util.concurrent.ConcurrentHashMap<Long, Long>()
 
         /**
@@ -260,7 +309,7 @@ class GmBridge(
 var b=window.ZephyrGM;if(!b||window.__zgm)return;
 var bind=Function.prototype.bind,cbs={},n=0,rnd=Math.random,now=Date.now;
 function m(k){return bind.call(b[k],b);}
-var api={get:m('get'),set:m('set'),del:m('del'),list:m('list'),xhr:m('xhr'),menu:m('menu'),
+var api={runs:m('runs'),get:m('get'),set:m('set'),del:m('del'),list:m('list'),xhr:m('xhr'),menu:m('menu'),
 unmenu:m('unmenu'),notify:m('notify'),clip:m('clip'),open:m('open'),
 reg:function(f){var id='c'+(++n)+'_'+rnd().toString(36).slice(2)+now().toString(36);cbs[id]=f;return id;}};
 Object.freeze(api);

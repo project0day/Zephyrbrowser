@@ -24,13 +24,12 @@ import com.zephyr.browser.ai.AgentPairSheet
 import com.zephyr.browser.ai.AiModels
 
 /**
- * v1.7.36: agent pairing as a REAL settings screen.
+ * Agent pairing as a REAL settings screen.
  *
  * It started life as a bottom sheet and outgrew it immediately — the content no
  * longer fitted, the scroll fought the sheet, and the accent button ended up
- * under the gesture bar (user: «окно испортилось… предлагаю сделать обычное
- * окно, это же как настройка»). Right call: this is configuration, so it now
- * lives in the same scrolling, grouped-card screen as everything else.
+ * under the gesture bar. Right call: this is configuration, so it now lives in
+ * the same scrolling, grouped-card screen as everything else.
  */
 class AgentPrefsFragment : Fragment() {
 
@@ -154,7 +153,7 @@ class AgentPrefsFragment : Fragment() {
     private fun buildStatus(ctx: Context): View {
         val (color, label) = when (AgentLink.state) {
             AgentLink.State.ONLINE -> 0xFF10B981.toInt() to
-                getString(R.string.agent_state_online, AgentLink.agentName.ifBlank { "агент" })
+                getString(R.string.agent_state_online, AgentLink.agentName.ifBlank { getString(R.string.agent_default_name) })
             AgentLink.State.LISTENING -> 0xFFF59E0B.toInt() to getString(R.string.agent_state_waiting)
             else -> 0xFF9CA3AF.toInt() to getString(R.string.agent_state_off)
         }

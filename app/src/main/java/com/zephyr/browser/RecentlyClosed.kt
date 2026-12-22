@@ -7,8 +7,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * v1.9.27 (user: «добавь Недавние вкладки»): the tabs the user closed, newest
- * first, as Chrome keeps them.
+ * The tabs the user closed, newest first, as Chrome keeps them.
  *
  * Each entry holds the page and the tab's place (position, group, desktop
  * mode). While the process lives it also holds the WebView's saved state, so a
@@ -35,7 +34,7 @@ object RecentlyClosed {
         val state: Bundle?,
     )
 
-    /** The entry the «Недавно закрытые» panel asked to reopen. The browser takes
+    /** The entry the "Recently closed" panel asked to reopen. The browser takes
      *  it in onResume — like every panel open, only while its window is visible
      *  (a WebView attached in a stopped activity may never render). */
     @Volatile var pendingReopen: Long? = null

@@ -6,5 +6,7 @@
     <string name="dl_cancel">Cancelar descarga</string>
     <string name="dl_cancelled">Descarga cancelada</string>
     <string name="ai_act_run_js">Ejecutar un script en la página</string>
+    <string name="ai_act_send_out">El asistente quiere enviar una solicitud</string>
+    <string name="ai_act_send_out_msg">Ha leído tus datos y texto de páginas o archivos, que puede contener instrucciones de otros. Se enviará:\n\n%1$s\n\nPermítelo solo si lo has pedido.</string>
     <string name="bk_password_required">Las contraseñas y las tarjetas solo se incluyen si estableces una contraseña de archivo; la copia se cifra entonces con AES-256. Si dejas el campo vacío, se exporta todo lo demás igualmente.</string>
 </resources>

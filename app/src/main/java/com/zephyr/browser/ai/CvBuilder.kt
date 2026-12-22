@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * v1.7.68: build the CV from DATA, not from generated markup.
+ * Build the CV from DATA, not from generated markup.
  *
  * Two failures pushed this: the assistant took a long time (it had to emit two
  * hundred lines of HTML before anything happened) and the result sometimes did
@@ -71,9 +71,9 @@ object CvBuilder {
      * not.
      */
     fun build(template: String, accentName: String, data: JSONObject, lang: String = ""): String {
-        // v1.7.88: the headings follow the DOCUMENT's language, not the app's —
-        // a French devis written from a Russian interface must say "Expérience",
-        // not "Опыт работы". See DocLang.
+        // The headings follow the DOCUMENT's language, not the app's — a French
+        // devis written from a Russian interface must say "Expérience", not
+        // "Work experience" in Russian. See DocLang.
         val w = DocLang.words(lang)
         val accent = accentOf(accentName)
         val name = data.optString("name").ifBlank { w.fullName }
@@ -145,7 +145,7 @@ object CvBuilder {
             "<img class=\"photo\" src=\"" + photo + "\" alt=\"\">"
         } else ""
         val skillHtml = skills.joinToString("") { s ->
-            // "навык|80" gives the bar a level; without it the bar is skipped
+            // "skill|80" gives the bar a level; without it the bar is skipped
             val parts = s.split("|")
             val label = esc(parts[0].trim())
             val pct = parts.getOrNull(1)?.trim()?.toIntOrNull()

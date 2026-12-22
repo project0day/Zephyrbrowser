@@ -35,8 +35,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * v1.7.9 «Данные сайтов» (user: «Кэш-менеджер — сколько занимает каждый сайт,
- * очистка выборочно»):
+ * "Site data":
  *  - teal gradient HERO at the top: total per-site storage + total requests
  *    (updated in place on every rebuild);
  *  - GLOBAL BROWSER CACHE card: live on-disk size of cacheDir + codeCacheDir
@@ -69,7 +68,7 @@ class CachePrefsFragment : Fragment() {
     private val FIRST_CHUNK = 25
 
     /**
-     * v1.7.69: how many sites the list asks for at all.
+     * How many sites the list asks for at all.
      *
      * The screen is a "which sites are heaviest, clear them" tool — nobody
      * scrolls to site nine hundred. The totals still describe everything,
@@ -101,13 +100,11 @@ class CachePrefsFragment : Fragment() {
         }
         col.addView(sections)
 
-        // v1.7.69 (user: «всё ещё открывается трудно»).
-        //
-        // v1.7.58 read the table synchronously here so the entrance animation
-        // would carry a finished screen. That assumed a handful of domains —
-        // but site_data gains a row for every domain ever requested, so on a
-        // real phone it is thousands, and a blocking read of all of them on the
-        // main thread is precisely the stall it was meant to remove.
+        // Read the table synchronously here so the entrance animation would
+        // carry a finished screen. That assumed a handful of domains — but
+        // site_data gains a row for every domain ever requested, so on a real
+        // phone it is thousands, and a blocking read of all of them on the main
+        // thread is precisely the stall it was meant to remove.
         //
         // The screen never shows more than the heaviest few dozen, so that is
         // now all it asks the database for, and it asks off the main thread.
@@ -278,11 +275,10 @@ class CachePrefsFragment : Fragment() {
         }
         // 34dp rounded favicon tile.
         //
-        // v1.7.57 FIX (user: «окно Данные сайтов открывается очень плохо — на
-        // половину, застрянет, потом появится»). FaviconLoader.load() stats a
-        // file and runs BitmapFactory.decodeFile — per row, on the MAIN thread,
-        // while the screen was mid-entrance. Thirty sites meant thirty disk
-        // reads and thirty decodes before the first frame could land.
+        // . FaviconLoader.load() stats a file and runs BitmapFactory.decodeFile
+        // — per row, on the MAIN thread, while the screen was mid-entrance.
+        // Thirty sites meant thirty disk reads and thirty decodes before the
+        // first frame could land.
         //
         // The letter avatar is pure arithmetic, so it is drawn at once and the
         // real icon replaces it when the disk answers.
@@ -362,10 +358,10 @@ class CachePrefsFragment : Fragment() {
             try { AppDb.get(ctx.applicationContext).siteDataDao().deleteDomain(domain) } catch (_: Exception) {}
             withContext(Dispatchers.Main) {
                 if (!isAdded) return@withContext
-                // v1.9.16 (user: «данные сайтов при очистке не очищаются»): the list
-                // shows the host WITHOUT "www." and folds sub-domains, but only the bare
-                // https/http origin was deleted — real data under www./m./accounts.
-                // stayed. Now every stored origin of the domain is removed.
+                // The list shows the host WITHOUT "www." and folds sub-domains, but only
+                // the bare https/http origin was deleted — real data under
+                // www./m./accounts. stayed. Now every stored origin of the domain is
+                // removed.
                 com.zephyr.browser.SiteDataCleaner.clear(domain)
                 Toast.makeText(ctx, R.string.cache_cleared, Toast.LENGTH_SHORT).show()
                 // WebStorage deletes asynchronously — refreshing at once re-read the
@@ -380,9 +376,7 @@ class CachePrefsFragment : Fragment() {
     // =====================================================================
 
     /**
-     * v1.7.25c LAG FIX (user: «при тапе по „Данные сайтов" какая-то поломанная
-     * пустая страница пытается открыться, и только потом открывается окно»):
-     * two things stuttered the screen's entrance animation.
+     * Two things stuttered the screen's entrance animation.
      *  1. [enrichFromWebStorage] touches `WebStorage.getInstance()`, and that
      *     first touch inside SettingsActivity boots the whole WebView provider
      *     ON THE MAIN THREAD — hundreds of milliseconds right while the
@@ -395,10 +389,10 @@ class CachePrefsFragment : Fragment() {
 
     private fun refresh() {
         val ctx = context ?: return
-        // v1.7.57: the list no longer waits on the cache measurement. Walking
-        // cacheDir recursively can take a while on a full cache, and it used to
-        // sit between "screen opened" and "rows drawn" for no reason — the two
-        // have nothing to do with each other.
+        // The list no longer waits on the cache measurement. Walking cacheDir
+        // recursively can take a while on a full cache, and it used to sit
+        // between "screen opened" and "rows drawn" for no reason — the two have
+        // nothing to do with each other.
         io.launch {
             val dao = try { AppDb.get(ctx.applicationContext).siteDataDao() } catch (_: Exception) { null }
             // the heaviest few dozen, plus the totals — computed by SQLite over
@@ -476,12 +470,12 @@ class CachePrefsFragment : Fragment() {
                                 val row = dao.byDomain(host) ?: SiteDataEntity(domain = host)
                                 dao.upsert(row.copy(storageBytes = bytes, cookies = cookieCount(host)))
                             }
-                            // v1.7.69: cookie counts are refreshed only for the
-                            // rows this screen actually shows. The old loop
-                            // walked the WHOLE table and issued one cookie
-                            // lookup and one write per domain — thousands of
-                            // round trips to keep a number nobody was looking
-                            // at up to date.
+                            // Cookie counts are refreshed only for the rows
+                            // this screen actually shows. The old loop walked
+                            // the WHOLE table and issued one cookie lookup and
+                            // one write per domain — thousands of round trips
+                            // to keep a number nobody was looking at up to
+                            // date.
                             for (row in dao.top(TOP_LIMIT)) {
                                 if (row.domain !in usage) {
                                     val c = cookieCount(row.domain)

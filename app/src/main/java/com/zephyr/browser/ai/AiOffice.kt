@@ -7,8 +7,6 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 /**
- * v1.7.62 (user: «а exel word итд файлы тоже может или нет?»).
- *
  * They can, and without another library. A .docx, .xlsx or .pptx is a ZIP of
  * XML files — the format was designed to be opened by anything — and the
  * browser already zips and unzips. So this is a few hundred lines of plain
@@ -51,11 +49,11 @@ object AiOffice {
     fun read(file: File): Doc {
         val kind = kindOf(file)
         if (kind == Kind.LEGACY) throw IllegalArgumentException(
-            "Старый формат " + file.extension + " (до 2007 года) не поддерживается. " +
-                "Пересохраните файл как .docx или .xlsx — их я читаю."
+            "The old " + file.extension + " format (before 2007) is not supported. " +
+                "Save the file again as .docx or .xlsx, which can be read."
         )
         if (kind == Kind.OTHER) throw IllegalArgumentException(
-            "Это не документ Office: " + file.name
+            "Not an Office document: " + file.name
         )
         ZipFile(file).use { zip ->
             val raw = when (kind) {
@@ -67,7 +65,7 @@ object AiOffice {
                 kind,
                 raw.take(MAX_TEXT).trim(),
                 raw.length > MAX_TEXT,
-                if (raw.isBlank()) "Текста не найдено — возможно, документ состоит из картинок." else null
+                if (raw.isBlank()) "No text found: the document may consist of images." else null
             )
         }
     }
@@ -147,7 +145,7 @@ object AiOffice {
             .sortedBy { it.filter { ch -> ch.isDigit() }.toIntOrNull() ?: 0 }
         for ((i, s) in slides.withIndex()) {
             val xml = entryText(zip, s) ?: continue
-            sb.append("\n--- Слайд ").append(i + 1).append(" ---\n")
+            sb.append("\n--- Slide ").append(i + 1).append(" ---\n")
             for (m in Regex("""<a:t>(.*?)</a:t>""", RegexOption.DOT_MATCHES_ALL).findAll(xml)) {
                 sb.append(unescape(m.groupValues[1])).append('\n')
             }
@@ -172,7 +170,7 @@ object AiOffice {
      */
     fun fillDocx(file: File, values: Map<String, String>, suffix: String = "-filled"): FillResult {
         if (kindOf(file) != Kind.DOCX) throw IllegalArgumentException(
-            "Подстановка работает только с .docx"
+            "Filling in works only with .docx"
         )
         val out = sibling(file, suffix, "docx")
         val replaced = ArrayList<String>()
@@ -263,7 +261,7 @@ object AiOffice {
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$sb</sheetData></worksheet>"""
 
         val workbook = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Лист1" sheetId="1" r:id="rId1"/></sheets></workbook>"""
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>"""
 
         val wbRels = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"""

@@ -10,7 +10,7 @@ object SearchEngines {
         val imageSearchUrl: String,   // page to open for "search by image"
         val aiChatUrl: String,        // engine-consistent AI assistant
         val suggestTemplate: String? = null,
-        /** v1.9.23: search by an image's address (%s = encoded image URL); null → Google Lens */
+        /** Search by an image's address (%s = encoded image URL); null → Google Lens */
         val imageByUrlTemplate: String? = null
     )
 
@@ -62,7 +62,7 @@ object SearchEngines {
 
     fun byId(id: String?): Engine = builtIn.firstOrNull { it.id == id } ?: google
 
-    /** v1.9.27: «search pages» of every built-in engine: (site name, path, query parameter) —
+    /** «search pages» of every built-in engine: (site name, path, query parameter) —
      *  the site name is compared without its country ending (google.ru = google.com). */
     private val resultPages: List<Triple<String, String, String>> by lazy {
         builtIn.mapNotNull { e ->
@@ -77,7 +77,7 @@ object SearchEngines {
     private fun siteName(host: String?): String =
         (host ?: "").lowercase().removePrefix("www.").substringBeforeLast('.')
 
-    /** v1.9.27: the words searched for, when [url] is a search engine's results page
+    /** The words searched for, when [url] is a search engine's results page
      *  (recent searches in the address-bar dropdown are read from history). */
     fun queryOf(url: String): String? {
         if (!url.startsWith("http")) return null
@@ -93,7 +93,7 @@ object SearchEngines {
     fun searchUrl(engineId: String, query: String): String =
         byId(engineId).urlTemplate.replace("%s", java.net.URLEncoder.encode(query, "UTF-8").replace("+", "%20"))
 
-    /** «Найти похожее» for a page image: the engine's own reverse search, or Google Lens;
+    /** "Find similar" for a page image: the engine's own reverse search, or Google Lens;
      *  an image with no public address (data:, blob:) opens the engine's image page. */
     fun imageSearchByUrl(engineId: String, imageUrl: String): String {
         val e = byId(engineId)

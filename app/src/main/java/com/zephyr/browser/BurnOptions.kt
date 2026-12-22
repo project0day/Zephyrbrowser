@@ -11,11 +11,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * v1.7.55 (user: «в настройках эту опцию предварительно настроил бы, создав ей
- * окно, где сам выставил бы галочки, что будет стираться именно при нажатии, и
- * добавить пункты ВСЁ, закладки, история и т.д.; и тумблер, спрашивать ли
- * подтверждение»).
- *
  * Burning used to wipe a fixed list — tabs, cookies, storage, cache, history —
  * and deliberately spared bookmarks, passwords and cards. That default is still
  * right, but it was not a choice: someone who wants the bookmarks gone too had
@@ -23,7 +18,7 @@ import kotlinx.coroutines.launch
  *
  * So the targets are a set the user owns, and the confirmation is a switch.
  * Everything destructive beyond the original five is OFF by default — turning
- * on "пароли" has to be a decision somebody made, never something they inherit
+ * on "passwords" has to be a decision somebody made, never something they inherit
  * from an update.
  */
 object BurnOptions {
@@ -66,7 +61,7 @@ object BurnOptions {
 
     fun selected(): Set<String> = Prefs.burnTargets.ifEmpty { DEFAULTS }
 
-    /** One-line summary for the settings row: "Вкладки, куки, история…" */
+    /** One-line summary for the settings row: "Tabs, cookies, history…" */
     fun summary(ctx: Context): String {
         val on = ALL.filter { it in selected() }
         if (on.isEmpty()) return ctx.getString(R.string.burn_none)
@@ -78,9 +73,6 @@ object BurnOptions {
     // ---------------- the chooser ----------------
 
     /**
-     * v1.7.57 (user: «три кнопки скроллятся в окне — сделай их в ряд, а не в
-     * столбик»).
-     *
      * AlertDialog stacks its three buttons vertically as soon as their labels
      * do not fit side by side, and then the whole thing scrolls with the list.
      * So the dialog carries only the list, and the buttons are our own row
@@ -162,7 +154,7 @@ object BurnOptions {
         root.addView(android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
             setPadding(dp(12), dp(4), dp(12), dp(10))
-            // "всё" ticks the boxes rather than saving and closing: the user can
+            // "all" ticks the boxes rather than saving and closing: the user can
             // still untick the two or three they did not mean
             addView(btn(R.string.burn_pick_all, false) {
                 val turnOn = current.size < ALL.size
@@ -196,7 +188,7 @@ object BurnOptions {
         val app = activity.applicationContext
 
         if ("tabs" in on) try {
-            // v1.9.27: burnt tabs are not «recently closed» — nothing to bring back
+            // Burnt tabs are not «recently closed» — nothing to bring back
             for (t in activity.tabs.tabs.toList()) activity.tabs.closeTab(t, selectReplacement = false, remember = false)
         } catch (_: Throwable) {}
         if ("tabs" in on || "history" in on) RecentlyClosed.clear(activity)
@@ -207,7 +199,7 @@ object BurnOptions {
         } catch (_: Throwable) {}
 
         if ("storage" in on) try { android.webkit.WebStorage.getInstance().deleteAllData() } catch (_: Throwable) {}
-        if ("cookies" in on || "storage" in on) PrivateProfile.clear()   // v1.9.27
+        if ("cookies" in on || "storage" in on) PrivateProfile.clear()
 
         if ("formdata" in on) try {
             android.webkit.WebViewDatabase.getInstance(activity).clearFormData()
@@ -223,7 +215,7 @@ object BurnOptions {
 
         io.launch {
             val db = try { AppDb.get(app) } catch (_: Throwable) { return@launch }
-            if ("history" in on) try { db.historyDao().clear(); SitePreviews.clearAll() } catch (_: Throwable) {}   // v1.9.21: snapshots are history too
+            if ("history" in on) try { db.historyDao().clear(); SitePreviews.clearAll() } catch (_: Throwable) {}   // Snapshots are history too
             if ("sitedata" in on) try { db.siteDataDao().clear() } catch (_: Throwable) {}
             if ("cache" in on) try { app.cacheDir.listFiles()?.forEach { it.deleteRecursively() } } catch (_: Throwable) {}
             if ("downloads" in on) try {
@@ -245,9 +237,9 @@ object BurnOptions {
                     com.zephyr.browser.tasks.Reminders.cancel(app, t.id)
                     db.reminderDao().delete(t)
                 }
-                // v1.9.14: burning the tasks must clear them off the home
-                // screen too — a widget still listing what was just wiped is
-                // the one place the data was supposed to be gone from
+                // Burning the tasks must clear them off the home screen too
+                // — a widget still listing what was just wiped is the one
+                // place the data was supposed to be gone from
                 com.zephyr.browser.widget.TasksWidgetProvider.refreshAll(app)
             } catch (_: Throwable) {}
         }

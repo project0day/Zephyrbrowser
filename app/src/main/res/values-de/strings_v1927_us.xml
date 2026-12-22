@@ -14,6 +14,7 @@
     <string name="us_done">„%s“ installiert</string>
     <string name="us_require_failed">Die Bibliotheken des Skripts konnten nicht geladen werden – es wurde nicht installiert</string>
     <string name="us_updated_n">Skripte aktualisiert: %d</string>
+    <string name="us_update_wider">Dieses Update verlangt mehr als die installierte Version: mehr Seiten, Hosts oder Bibliotheken (siehe unten). Nur aktualisieren, wenn Sie dem Autor vertrauen.</string>
     <string name="set_script_update">Skripte automatisch aktualisieren</string>
     <string name="h_script_update">Einmal täglich installierte Benutzerskripte (Greasy Fork u. a.) auf neue Versionen prüfen</string>
 </resources>

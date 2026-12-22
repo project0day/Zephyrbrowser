@@ -1,11 +1,10 @@
 package com.zephyr.browser
 
 /**
- * v1.9.22 (setting «Панель в цвет сайта»): the color a site declares for the
- * browser chrome — `<meta name="theme-color">`, honoring its `media` (light/dark)
- * — reported to the app by the top frame of every document, and again whenever a
- * single-page site changes it. An empty report means "no color": the chrome goes
- * back to the theme.
+ * The color a site declares for the browser chrome — `<meta name="theme-color">`,
+ * honoring its `media` (light/dark) — reported to the app by the top frame of
+ * every document, and again whenever a single-page site changes it. An empty
+ * report means "no color": the chrome goes back to the theme.
  */
 object SiteColor {
 
@@ -33,7 +32,7 @@ object SiteColor {
     if (c) c = norm(c);
     if (c !== last) {
       last = c;
-      try { window.Zephyr.onThemeColor(c); } catch (e) {}
+      try { window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'themeColor',c:String(c)})); } catch (e) {}
     }
   }
   function start(){

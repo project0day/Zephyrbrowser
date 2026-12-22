@@ -6,8 +6,7 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.9.23 (user: «добавь возможность сделать градиент фона в Главном экране»):
- * the home screen's own color background, plain or a two-color gradient. One
+ * The home screen's own color background, plain or a two-color gradient. One
  * place builds it, so the home screen and the settings preview always agree.
  *
  * A gradient is on when both [Prefs.homeBgColor] and [Prefs.homeBgColor2] are
@@ -36,7 +35,14 @@ object HomeBackground {
         0xFFF97316.toInt() to 0xFFDB2777.toInt(),   // sunset
         0xFF064E3B.toInt() to 0xFF0F766E.toInt(),   // forest
         0xFF0F172A.toInt() to 0xFF1E3A8A.toInt(),   // ocean
-        0xFF151023.toInt() to 0xFF3B1E6E.toInt())   // night
+        0xFF151023.toInt() to 0xFF3B1E6E.toInt(),   // night
+        0xFFF5A524.toInt() to 0xFFE5484D.toInt())   // lava
+
+    /** Plain colors offered in Settings: two light, two dark, then saturated hues. */
+    val COLORS: IntArray = intArrayOf(
+        0xFFFFFFFF.toInt(), 0xFFE9ECF2.toInt(), 0xFF3A3D46.toInt(), 0xFF121218.toInt(), 0xFFEBDDC6.toInt(),
+        0xFFE5484D.toInt(), 0xFFFF7A59.toInt(), 0xFFF5A524.toInt(), 0xFF8BC34A.toInt(), 0xFF2E9E5B.toInt(),
+        0xFF14A3A3.toInt(), 0xFF2D9CDB.toInt(), 0xFF2F6BEA.toInt(), 0xFF5B3FD9.toInt(), 0xFFB23BBF.toInt())
 
     val isGradient: Boolean get() = Prefs.homeBgColor != 0 && Prefs.homeBgColor2 != 0
 

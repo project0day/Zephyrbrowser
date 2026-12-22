@@ -16,6 +16,8 @@
     <string name="ai_err_rounds_done">The task needed more steps than one answer allows (%1$d). What it managed to do: %2$s. Ask it to carry on from there.</string>
     <string name="ai_err_rounds">The task needed more steps than one answer allows (%1$d). Some of the work may have been done — check, and ask it to carry on from there.</string>
     <string name="ai_err_no_text">The model returned no text. Try another model, or send the request again.</string>
+    <string name="ai_err_out_of_room">The answer did not fit in %1$d tokens. Raise the answer limit in AI settings, or ask for something shorter.</string>
+    <string name="ai_st_more_room">Needs more room, asking again…</string>
     <string name="ai_err_timeout">⏱ The model "%1$s" did not answer in time.\nHeavy models can think for several minutes — try again, or pick a lighter one.</string>
     <string name="ai_err_offline">⚠️ No connection to the AI service.\n%1$s</string>
     <string name="ai_err_empty">The model returned an empty reply.</string>

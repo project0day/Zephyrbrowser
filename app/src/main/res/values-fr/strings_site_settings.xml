@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Site settings and the site sheet (SiteSetting). -->
+<resources>
+    <string name="ss_location">Position</string>
+    <string name="ss_camera">Caméra</string>
+    <string name="ss_mic">Micro</string>
+    <string name="ss_motion">Capteurs de mouvement</string>
+    <string name="ss_clipboard">Presse-papiers</string>
+    <string name="ss_sound">Son</string>
+    <string name="ss_downloads">Téléchargements automatiques</string>
+    <string name="ss_protected">Contenu protégé</string>
+    <string name="ss_js">JavaScript</string>
+    <string name="ss_images">Images</string>
+    <string name="ss_popups">Pop-ups et redirections</string>
+    <string name="ss_cookies">Cookies</string>
+    <string name="ss_desktop">Version ordinateur</string>
+    <string name="ss_location_about">Les sites demandent avant d\u2019utiliser votre position. Choisissez s\u2019ils peuvent le demander.</string>
+    <string name="ss_camera_about">Les sites demandent avant d\u2019utiliser la caméra, pour les appels vidéo par exemple.</string>
+    <string name="ss_mic_about">Les sites demandent avant d\u2019utiliser le micro, pour les appels et la dictée par exemple.</string>
+    <string name="ss_motion_about">Les sites peuvent lire les capteurs de mouvement et d\u2019orientation, pour les jeux et les cartes par exemple. Les bloquer empêche aussi le suivi par les mouvements de l\u2019appareil.</string>
+    <string name="ss_clipboard_about">Les sites peuvent lire et écrire le presse-papiers par leurs scripts. Votre propre copier-coller fonctionne toujours.</string>
+    <string name="ss_sound_about">Les sites peuvent jouer du son. Sur un site muet, les médias sont lus sans son.</string>
+    <string name="ss_downloads_about">Ce qui se passe quand un site lance un téléchargement : demander, télécharger aussitôt ou refuser.</string>
+    <string name="ss_protected_about">Vidéos et musique sous licence (DRM). Leur lecture permet au site d\u2019identifier cet appareil.</string>
+    <string name="ss_js_about">La plupart des sites ont besoin de JavaScript. Sans lui, les pages sont plus rapides et plus sûres, mais souvent cassées.</string>
+    <string name="ss_images_about">Afficher les images des pages. Sans elles, vous économisez des données.</string>
+    <string name="ss_popups_about">Les sites peuvent ouvrir des fenêtres et vous rediriger. Les bloquer arrête la plupart des publicités gênantes.</string>
+    <string name="ss_cookies_about">Les sites peuvent garder des cookies : connexions, paniers, réglages. Sans eux, vous êtes déconnecté de la plupart des sites.</string>
+    <string name="ss_desktop_about">Demander la version ordinateur des pages au lieu de la version mobile.</string>
+    <string name="st_ask">Demander</string>
+    <string name="st_allow">Autorisé</string>
+    <string name="st_block">Bloqué</string>
+    <string name="st_muted">Muet</string>
+    <string name="st_on">Activé</string>
+    <string name="st_off">Désactivé</string>
+    <string name="st_default">Par défaut : %1$s</string>
+    <string name="ss_group_permissions">Autorisations</string>
+    <string name="ss_group_content">Contenu</string>
+    <string name="ss_all_sites">Tous les sites</string>
+    <string name="ss_default_title">Par défaut pour tous les sites</string>
+    <string name="ss_exceptions">Exceptions par site</string>
+    <string name="ss_no_exceptions">Aucun site n\u2019a ici de réglage propre. Modifiez un site depuis le cadenas de la barre d\u2019adresse ou ajoutez-le ci-dessous.</string>
+    <string name="ss_add_site">Ajouter un site</string>
+    <string name="ss_remove">Retirer</string>
+    <string name="ss_reset_site">Réinitialiser les réglages du site</string>
+    <string name="ss_reset_all">Réinitialiser tous les sites</string>
+    <string name="ss_reset_all_msg">Tous les sites utiliseront à nouveau les valeurs par défaut.</string>
+    <string name="ss_unsupported">Les notifications, NFC, USB, Bluetooth et la synchronisation en arrière-plan n\u2019existent pas dans Android WebView : aucun site ne peut les utiliser dans ce navigateur.</string>
+    <string name="ss_download_blocked">%1$s n\u2019est pas autorisé à télécharger des fichiers</string>
+    <string name="ss_security_sum">Caméra, micro, position, son et plus, pour chaque site</string>
+    <string name="ss_all_settings">Tous les réglages des sites</string>
+    <plurals name="ss_sites_count">
+        <item quantity="one">%d site avec ses propres réglages</item>
+        <item quantity="other">%d sites avec leurs propres réglages</item>
+    </plurals>
+</resources>

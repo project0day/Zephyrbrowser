@@ -18,15 +18,15 @@ import com.zephyr.browser.VaultCrypto
 import java.security.SecureRandom
 
 /**
- * v1.5.0 vault gate — ONE shared lock system for the whole app
- * (the user complained the PIN/biometrics options were scattered and disconnected).
+ * Vault gate — ONE shared lock system for the whole app (the user complained the
+ * PIN/biometrics options were scattered and disconnected).
  *
  * - [VaultSession] holds the process-wide unlock window + failed-attempt counter.
  * - [VaultGate.showGate] unlocks the vault with a biometric prompt when available,
- *   otherwise with the PIN dialog. v1.7.2 optional finish-on-cancel mode: the
- *   passwords panel passes it so cancelling CLOSES the host screen instead of
- *   leaving a dead empty background; in-screen verification callers (Security
- *   settings) keep the default stay-locked behavior.
+ *   otherwise with the PIN dialog. Optional finish-on-cancel mode: the passwords
+ *   panel passes it so cancelling CLOSES the host screen instead of leaving a dead
+ *   empty background; in-screen verification callers (Security settings) keep the
+ *   default stay-locked behavior.
  * - [VaultGate.setupPinDialog] is the shared two-step (enter → confirm) PIN setup
  *   used by the passwords panel first-run offer and by Security settings.
  */
@@ -60,10 +60,10 @@ object VaultGate {
     fun canUseBiometrics(activity: FragmentActivity): Boolean {
         if (!Prefs.useBiometrics || Prefs.pinHash.isEmpty()) return false
         return try {
-            // v1.5.0 fix: Authenticators.DEVICE_CREDENTIAL is the correct constant in
+            // Fix: Authenticators.DEVICE_CREDENTIAL is the correct constant in
             // androidx.biometric 1.1.0 (BIOMETRIC_DEVICE_CREDENTIAL does not exist).
-            // Combining DEVICE_CREDENTIAL with biometrics is only supported on API 30+,
-            // so below that we probe BIOMETRIC_WEAK only (the PIN dialog is the fallback).
+            // Combining DEVICE_CREDENTIAL with biometrics is only supported on API 30+, so
+            // below that we probe BIOMETRIC_WEAK only (the PIN dialog is the fallback).
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 BiometricManager.from(activity).canAuthenticate(
                     BiometricManager.Authenticators.BIOMETRIC_WEAK or
@@ -81,11 +81,10 @@ object VaultGate {
      * Show the unlock gate: biometric prompt when available, otherwise the PIN dialog.
      * [onUnlocked] runs on the main thread after successful authentication.
      *
-     * v1.7.2 [finishOnCancel] (user report: «нажимаю Отмена в паролях — и фон остаётся
-     * пустым, логичнее закрыть окно»): cancelling the gate — PIN dialog «Отмена» or a
-     * user-initiated biometric cancel (back press / negative button) — finishes the
-     * host activity. Hardware errors and lockouts still fall back to the PIN dialog
-     * so the user can retry. Default false = old stay-locked behavior.
+     * [finishOnCancel]: cancelling the gate — PIN dialog "Cancel" or a user-initiated
+     * biometric cancel (back press / negative button) — finishes the host activity.
+     * Hardware errors and lockouts still fall back to the PIN dialog so the user can
+     * retry. Default false = old stay-locked behavior.
      */
     fun showGate(activity: FragmentActivity, finishOnCancel: Boolean = false, onUnlocked: () -> Unit) {
         if (Prefs.pinHash.isEmpty()) {              // nothing to unlock against
@@ -109,9 +108,9 @@ object VaultGate {
                         }
 
                         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                            // v1.7.2: user-initiated cancel (back press / «Отмена» in the system
-                            // prompt) + finishOnCancel → close the host screen directly, no PIN
-                            // fallback; hardware errors and retries still get the PIN dialog.
+                            // User-initiated cancel + finishOnCancel → close the host screen
+                            // directly, no PIN fallback; hardware errors and retries still get
+                            // the PIN dialog.
                             val userCancelled =
                                 errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
                                 errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
@@ -138,7 +137,7 @@ object VaultGate {
 
     /**
      * PIN unlock dialog (number-password field, non-cancelable except the negative
-     * button). Up to [MAX_ATTEMPTS] wrong tries. v1.7.2: with [finishOnCancel] the
+     * button). Up to [MAX_ATTEMPTS] wrong tries. With [finishOnCancel] the
      * negative button (and the 5th wrong try) CLOSES the host activity instead of
      * leaving it locked on an empty background.
      */
@@ -183,8 +182,7 @@ object VaultGate {
                         }
                     }
                 }
-                // v1.7.2 (user: «нажимаю Отмена — фон остаётся пустым, окно должно
-                // закрыться»): with finishOnCancel the whole host screen closes.
+                // With finishOnCancel the whole host screen closes.
                 .setNegativeButton(R.string.cancel) { _, _ ->
                     if (finishOnCancel) finishHost(activity)
                 }
@@ -194,9 +192,9 @@ object VaultGate {
     }
 
     /**
-     * v1.7.2: closes the host screen of a cancelled vault gate. Posted to the main
-     * thread (dialog and biometric callbacks already run there, but an explicit post
-     * also covers coroutine resumption and lets the dialog auto-dismiss first).
+     * Closes the host screen of a cancelled vault gate. Posted to the main thread
+     * (dialog and biometric callbacks already run there, but an explicit post also
+     * covers coroutine resumption and lets the dialog auto-dismiss first).
      */
     private fun finishHost(activity: FragmentActivity) {
         try {
@@ -265,7 +263,7 @@ object VaultGate {
         }
 
     // ------------------------------------------------------------------
-    // One-time «Установить PIN?» offer state (shared between the passwords
+    // One-time "Set a PIN?" offer state (shared between the passwords
     // panel and Security settings, kept out of Prefs.kt on purpose).
     // ------------------------------------------------------------------
 

@@ -8,7 +8,7 @@ import java.net.InetAddress
 import java.net.URL
 
 /**
- * v1.9.22: where things are, for the VPN screen's map.
+ * Where things are, for the VPN screen's map.
  *
  *  - a profile's server: its Endpoint host → IP → place;
  *  - "you": this device's public address → place, looked up while NO tunnel is
@@ -24,7 +24,7 @@ import java.net.URL
  */
 object VpnGeo {
 
-    /** [ip]: the address the place was looked up for (empty in caches older than v1.9.23). */
+    /** [ip]: the address the place was looked up for (empty in caches older than). */
     data class Place(val lat: Double, val lon: Double, val city: String, val cc: String, val ip: String = "")
 
     private const val PREFS = "vpn_geo"
@@ -69,10 +69,10 @@ object VpnGeo {
     /**
      * Where sites see this device now, through the tunnel ([profile] keys the cache).
      *
-     * v1.9.23 (user: a Canadian profile showed "you" as the exit). Two ways the
-     * answer came from OUTSIDE the tunnel: the "you" lookup's kept-alive socket was
-     * reused after the tunnel came up (an open TCP connection keeps its old route),
-     * and the engine reports UP before the first handshake. So: no socket reuse
+     * (user: a Canadian profile showed "you" as the exit). Two ways the answer came
+     * from OUTSIDE the tunnel: the "you" lookup's kept-alive socket was reused
+     * after the tunnel came up (an open TCP connection keeps its old route), and
+     * the engine reports UP before the first handshake. So: no socket reuse
      * ([lookup]), wait for a handshake, and an answer equal to your own address is
      * not an exit at all — it is neither returned nor cached.
      */
@@ -104,7 +104,7 @@ object VpnGeo {
     }
 
     private fun lookup(url: String): Place? = try {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = com.zephyr.browser.Net.open(url)
         c.connectTimeout = 6000; c.readTimeout = 6000
         c.setRequestProperty("Accept", "application/json")
         // never pooled: a socket opened before the tunnel keeps its old route

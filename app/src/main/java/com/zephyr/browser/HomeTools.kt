@@ -20,14 +20,12 @@ import com.zephyr.browser.settings.SettingsUi
 import com.zephyr.browser.ui.MenuSheets
 
 /**
- * Tools that can sit on the hub home screen (Settings → Главный экран → Инструменты).
+ * Tools that can sit on the hub home screen (Settings → Home screen → Tools).
  * The user picks which ones and in what order; ids are stored as CSV in [Prefs.homeTools].
  *
- * v1.9.23 (user: «почему в Инструменты на главной нет возможности другие
- * существующие инструменты внести?»): the catalog is grouped and larger, and
- * the editor shows every available tool at once (see [HomeToolsEditor]).
- * Page actions (translate, reader, find…) stay out: on the home screen there
- * is no page for them to act on.
+ * The catalog is grouped and larger, and the editor shows every available
+ * tool at once (see [HomeToolsEditor]). Page actions (translate, reader,
+ * find…) stay out: on the home screen there is no page for them to act on.
  */
 object HomeTools {
 
@@ -42,7 +40,7 @@ object HomeTools {
         Tool("newtab", R.drawable.im_newtab, R.string.menu_new_tab, 0),
         Tool("private", R.drawable.im_private, R.string.menu_new_private, 0),
         Tool("history", R.drawable.im_history, R.string.menu_history, 0),
-        Tool("recent", R.drawable.im_recent, R.string.menu_recent_closed, 0),   // v1.9.27
+        Tool("recent", R.drawable.im_recent, R.string.menu_recent_closed, 0),
         Tool("bookmarks", R.drawable.im_bookmarks, R.string.menu_bookmarks, 0),
         Tool("downloads", R.drawable.im_downloads, R.string.menu_downloads, 0),
         Tool("files", R.drawable.im_files, R.string.files_title, 0),
@@ -123,10 +121,10 @@ object HomeTools {
 }
 
 /**
- * v1.9.23: the tools editor as a bottom sheet. The old dialog listed the chosen
- * tools and then the rest in one long switch list — what was not chosen sat
- * below the fold, out of sight. Now:
- *  - «На главной»: the chosen tools in order, ▲▼ to move, ✕ to remove;
+ * The tools editor as a bottom sheet. The old dialog listed the chosen tools
+ * and then the rest in one long switch list — what was not chosen sat below the
+ * fold, out of sight. Now:
+ *  - "On home": the chosen tools in order, ▲▼ to move, ✕ to remove;
  *  - every other tool below in a grid by group — one tap adds it.
  * Every change is saved at once and the home screen redraws behind the sheet.
  */

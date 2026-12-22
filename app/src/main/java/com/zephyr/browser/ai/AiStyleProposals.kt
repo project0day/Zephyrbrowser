@@ -7,14 +7,10 @@ import com.zephyr.browser.ui.HomeBackground
 import org.json.JSONObject
 
 /**
- * v1.9.23 (user: «подключи ИИ-агента, чтобы по моему запросу собирал тему под
- * мой вкус — скажу „в стиле Kiwi“, он соберёт, она будет в темах, и в диалоге
- * придёт карточка: применить или отмена»; «и фон тоже»).
- *
  * What the assistant designs is a PROPOSAL: an app theme (four colours, saved
  * to the theme gallery straight away), a home-screen background (a colour or
  * a two-colour gradient), or both. Nothing changes on screen until the user
- * taps «Применить» on the card under the answer.
+ * taps "Apply" on the card under the answer.
  *
  * The card is tied to the answer by a marker, [[zephyr-style:<id>]], that the
  * chat appends to the assistant's text when the turn ends ([attachMarkers]) —
@@ -130,7 +126,7 @@ object AiStyleProposals {
         return themeChanged
     }
 
-    /** «Отмена»: the card closes; a theme that was never applied leaves the gallery. */
+    /** "Cancel": the card closes; a theme that was never applied leaves the gallery. */
     fun dismiss(ctx: Context, p: Proposal) {
         if (p.hasTheme && ThemePalette.activeId(ctx) != p.themeId) ThemePalette.delete(ctx, p.themeId)
         put(ctx, p.copy(state = DISMISSED))

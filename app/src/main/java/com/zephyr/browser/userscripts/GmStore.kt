@@ -3,8 +3,8 @@ package com.zephyr.browser.userscripts
 import android.content.Context
 
 /**
- * v1.9.27: GM_getValue / GM_setValue storage of a userscript, kept by the
- * browser (one private preferences file per script, keyed by its database id).
+ * GM_getValue / GM_setValue storage of a userscript, kept by the browser (one
+ * private preferences file per script, keyed by its database id).
  *
  * It used to live in the PAGE's localStorage: the site could read and wipe it,
  * and a script saw different values on every site. Here a value is the script's

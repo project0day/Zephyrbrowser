@@ -3,7 +3,7 @@ package com.zephyr.browser
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** User-defined menu items (Settings → Меню): a link or a small JavaScript snippet. */
+/** User-defined menu items (Settings → Menu): a link or a small JavaScript snippet. */
 object MenuCustom {
 
     data class Item(val title: String, val kind: String, val value: String, val icon: String) {

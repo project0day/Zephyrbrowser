@@ -16,6 +16,8 @@
     <string name="ai_err_rounds_done">La richiesta ha richiesto più passaggi di quanti ne consenta una risposta (%1$d). Cosa è riuscito a fare: %2$s. Chiedigli di riprendere da lì.</string>
     <string name="ai_err_rounds">La richiesta ha richiesto più passaggi di quanti ne consenta una risposta (%1$d). Parte del lavoro potrebbe essere già fatta: controlla e chiedigli di riprendere da lì.</string>
     <string name="ai_err_no_text">Il modello non ha restituito alcun testo. Prova un altro modello o invia di nuovo la richiesta.</string>
+    <string name="ai_err_out_of_room">La risposta non stava in %1$d token. Aumenta il limite di risposta nelle impostazioni IA o chiedi qualcosa di più breve.</string>
+    <string name="ai_st_more_room">Serve più spazio, richiedo…</string>
     <string name="ai_err_timeout">⏱ Il modello «%1$s» non ha risposto in tempo.\nI modelli pesanti possono pensare per diversi minuti: riprova o scegline uno più leggero.</string>
     <string name="ai_err_offline">⚠️ Nessuna connessione al servizio IA.\n%1$s</string>
     <string name="ai_err_empty">Il modello ha restituito una risposta vuota.</string>

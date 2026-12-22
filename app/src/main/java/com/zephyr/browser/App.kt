@@ -19,8 +19,8 @@ class App : Application() {
 
     companion object {
         /**
-         * v1.7.86: the application context, for the handful of singletons that
-         * need to read a string resource but are not handed a Context.
+         * The application context, for the handful of singletons that need to
+         * read a string resource but are not handed a Context.
          *
          * [AiClient] is the reason: it is an `object` that formats the status
          * and error text the user reads in the chat, and until now that text was
@@ -32,39 +32,53 @@ class App : Application() {
         @JvmStatic
         var ctx: Context? = null
             private set
+
+        /** A string resource for code that holds no Context; "" before the app is created. */
+        @JvmStatic
+        fun str(res: Int, vararg args: Any): String = try {
+            val c = ctx
+            if (c == null) "" else if (args.isEmpty()) c.getString(res) else c.getString(res, *args)
+        } catch (_: Throwable) { "" }
     }
 
     override fun onCreate() {
         super.onCreate()
         ctx = applicationContext
-        // v1.7.10: crash telemetry must be armed FIRST, before any other init
-        // can fail — see the Files screen crash report («файлы не открываются!»).
+        // Crash telemetry must be armed FIRST, before any other init can fail —
+        // see the Files screen crash report.
         installCrashLogger()
-        Prefs.init(this)
-        // v1.9.22: the VPN's app-wide owner (widget, screen, kill-switch, journal)
-        com.zephyr.browser.proxy.VpnController.init(this)
-        // v1.7.0: warm up the vault crypto (keystore key + file-fallback key location)
-        // so password/card encryption never races a background insert.
+        // the vault crypto first: Prefs opens the credentials it holds with it (SecretStore)
         VaultCrypto.init(this)
+        Prefs.init(this)
+        dropAiHomePages()
+        Net.init(this)
+        SitePermissionStore.preload(this)
+        // userscripts are ready before the first tab's first document
+        com.zephyr.browser.userscripts.ScriptInjector.ensureLoaded(this)
+        SpeedEngine.warmUp(this)
+        // the home's sites and feeds are read before the first home draws
+        com.zephyr.browser.ui.HomeData.warmUp(this)
+        // The VPN's app-wide owner (widget, screen, kill-switch, journal)
+        com.zephyr.browser.proxy.VpnController.init(this)
         registerSystemDownloadReceiver()
-        // v1.7.6: keep the weekly auto-backup alarm armed (app start re-schedule —
-        // the alarm is a self-perpetuating one-shot; this covers OS alarm wipes).
+        // Keep the weekly auto-backup alarm armed (app start re-schedule — the
+        // alarm is a self-perpetuating one-shot; this covers OS alarm wipes).
         try { BackupScheduler.rescheduleFromLastBackup(this) } catch (_: Exception) {}
     }
 
-    // v1.7.10: crash telemetry — full stack trace to filesDir/last_crash.txt so the
-    // user can share the exact cause of device-specific crashes (Files screen report).
+    // Crash telemetry — full stack trace to filesDir/last_crash.txt so the user can
+    // share the exact cause of device-specific crashes (Files screen report).
     private fun installCrashLogger() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            CrashRecovery.markCrashed(this)   // v1.9.22: next start offers the tabs back
+            CrashRecovery.markCrashed(this)   // Next start offers the tabs back
             try {
                 val file = File(filesDir, "last_crash.txt")
                 file.writeText(buildString {
                     append("time: ").append(System.currentTimeMillis())
-                    // v1.7.86: was the literal "1.7.17 (31)". Every crash report
-                    // sent since that release named a version dozens of builds
-                    // old, which makes a stack trace far harder to place.
+                    // Was the literal "1.7.17 (31)". Every crash report sent
+                    // since that release named a version dozens of builds old,
+                    // which makes a stack trace far harder to place.
                     append("\nversion: ").append(versionLabel())
                     append("\nthread: ").append(t.name)
                     append("\n\n")
@@ -95,7 +109,7 @@ class App : Application() {
     }
 
     /**
-     * v1.7.6: system-DownloadManager completions finalize the fallback rows in the
+     * System-DownloadManager completions finalize the fallback rows in the
      * Downloads panel (path "dm:<id>" → real local URI + done/failed status), so
      * files the system downloader fetched still show up in OUR downloads list.
      */
@@ -119,12 +133,12 @@ class App : Application() {
         }
     }
 
-    /** v1.7.6: turns the "dm:<id>" journal row into a finished Downloads-panel entry.
-     *  v1.7.7 (user: «фото скачено моим менеджером скачивания андроид»): the system
-     *  download is now SILENT (VISIBILITY_HIDDEN) — this receiver is the one that
-     *  tells the user, with a proper ZEPHYR notification. Image/video results are
-     *  also copied into their real media collections (Pictures/Movies/Zephyr), so
-     *  the fallback path delivers files exactly like the native engine does. */
+    /** Turns the "dm:<id>" journal row into a finished Downloads-panel entry.
+     *  The system download is now SILENT (VISIBILITY_HIDDEN) — this receiver is the
+     *  one that tells the user, with a proper ZEPHYR notification. Image/video
+     *  results are also copied into their real media collections
+     *  (Pictures/Movies/Zephyr), so the fallback path delivers files exactly like
+     *  the native engine does. */
     private suspend fun finalizeSystemDownload(context: Context, id: Long) {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
         val cursor: Cursor = dm.query(android.app.DownloadManager.Query().setFilterById(id)) ?: return
@@ -144,7 +158,7 @@ class App : Application() {
             // row is journaled with path "dm:<id>" by MainActivity.downloadViaSystem
             val row = db.downloadDao().allOnce().firstOrNull { it.path == "dm:$id" } ?: return
             var finalName = row.fileName
-            // v1.7.7: images/videos → their proper public collection (Pictures/Movies/Zephyr)
+            // Images/videos → their proper public collection (Pictures/Movies/Zephyr)
             if (ok && path.isNotEmpty()) {
                 try {
                     val mime = row.mime.ifEmpty { DownloadEngine.guessMime(finalName) }
@@ -156,8 +170,8 @@ class App : Application() {
                             put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, finalName)
                             put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
                             put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "$rel/Zephyr")
-                            // v1.7.12: NO SIZE column — the DownloadManager cursor's
-                            // reported size can differ from the real bytes (gzip/deflate
+                            // NO SIZE column — the DownloadManager cursor's reported
+                            // size can differ from the real bytes (gzip/deflate
                             // transfers), and the declared-size mismatch made the
                             // openOutputStream write throw on many OEMs.
                         }
@@ -177,9 +191,9 @@ class App : Application() {
                                 path = outUri.toString()
                                 try { src.delete() } catch (_: Exception) {}
                             } else {
-                                // v1.7.12: stream unusable or the copy threw — delete
-                                // the half-written orphan row (best-effort) and keep
-                                // the dm file path as this download's result.
+                                // Stream unusable or the copy threw — delete the
+                                // half-written orphan row (best-effort) and keep the
+                                // dm file path as this download's result.
                                 try { context.contentResolver.delete(outUri, null, null) } catch (_: Throwable) {}
                             }
                         }
@@ -187,8 +201,8 @@ class App : Application() {
                 } catch (_: Exception) {}
             }
             db.downloadDao().update(row.id, if (ok) 1 else 2, size, path, row.mime, finalName)
-            // v1.7.7: the user-facing verdict — a ZEPHYR notification (the system
-            // one is hidden), tappable to open the file.
+            // The user-facing verdict — a ZEPHYR notification (the system one is
+            // hidden), tappable to open the file.
             if (ok) DownloadEngine.notifySystemDone(context, row.id, finalName, path)
             else DownloadEngine.notifySystemFailed(context, row.id, finalName)
         } finally {
@@ -221,5 +235,19 @@ class App : Application() {
         } catch (_: Exception) {
             base
         }
+    }
+
+    /**
+     * Home pages written by the assistant's home designer, which was removed: the
+     * home must not open one as a local file, so it goes back to a built-in style.
+     */
+    private fun dropAiHomePages() {
+        val dir = java.io.File(filesDir, "ai_home")
+        if (!dir.exists()) return
+        if (Prefs.homeCustomUrl.removePrefix("file://").startsWith(dir.path)) {
+            Prefs.setHomeCustomUrl("")
+            Prefs.setHomeVariant(HomeStyle.AURORA)
+        }
+        dir.deleteRecursively()
     }
 }

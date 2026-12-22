@@ -6,5 +6,7 @@
     <string name="dl_cancel">Cancel download</string>
     <string name="dl_cancelled">Download cancelled</string>
     <string name="ai_act_run_js">Run a script on the page</string>
+    <string name="ai_act_send_out">The assistant wants to send a request</string>
+    <string name="ai_act_send_out_msg">It has read your data and text from pages or files, which can contain instructions written by others. It is about to send:\n\n%1$s\n\nAllow only if you asked for this.</string>
     <string name="bk_password_required">Passwords and cards are only included when you set a file password — the copy is then encrypted with AES-256. Leave it empty and everything else is still exported.</string>
 </resources>

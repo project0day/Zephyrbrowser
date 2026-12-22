@@ -21,7 +21,7 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
 
     companion object {
         const val EXTRA_PANEL = "panel"
-        /** v1.5.0 FIX 5: true → purple incognito chrome (sent by MainActivity.openPanel). */
+        /** True → purple incognito chrome (sent by MainActivity.openPanel). */
         const val EXTRA_INCOGNITO = "incognito"
         const val RC_IMPORT = 700
     }
@@ -32,7 +32,7 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
         super.onCreate(savedInstanceState)
 
         val panel = intent.getStringExtra(EXTRA_PANEL) ?: "bookmarks"
-        // v1.5.0 FIX 5: purple chrome when opened from an incognito tab
+        // Purple chrome when opened from an incognito tab
         val incognito = intent.getBooleanExtra(EXTRA_INCOGNITO, false)
 
         // adblock panel lives in Settings — forward
@@ -82,22 +82,22 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
 
         val fragment: Fragment = when (panel) {
             "history" -> HistoryPanelFragment().also { title.setText(R.string.panel_history) }
-            "recent" -> RecentlyClosedPanelFragment().also { title.setText(R.string.menu_recent_closed) }   // v1.9.27
+            "recent" -> RecentlyClosedPanelFragment().also { title.setText(R.string.menu_recent_closed) }
             "downloads" -> DownloadsPanelFragment().also { title.setText(R.string.panel_downloads) }
             "passwords" -> PasswordsPanelFragment().also { title.setText(R.string.panel_passwords) }
             "scripts" -> ScriptsPanelFragment().also { title.setText(R.string.panel_scripts) }
             "autofill" -> AutofillPanelFragment().also { title.setText(R.string.panel_autofill) }
             "payments" -> PaymentsPanelFragment().also { title.setText(R.string.panel_payments) }
             "offline" -> OfflinePanelFragment().also { title.setText(R.string.set_offline) }
-            // v1.7.54: tasks, rendezvous and their alarms
+            // Tasks, rendezvous and their alarms
             "tasks" -> TasksPanelFragment().also { title.setText(R.string.panel_tasks) }
-            // v1.7.57: the assistant workspace, browsable at last
+            // The assistant workspace, browsable at last
             "workspace" -> WorkspacePanelFragment().also { title.setText(R.string.panel_workspace) }
-            // v1.7.61: the user own saved commands
+            // The user own saved commands
             "workflows" -> WorkflowsPanelFragment().also { title.setText(R.string.panel_workflows) }
-            // v1.7.70: documents the user sends again and again
+            // Documents the user sends again and again
             "templates" -> TemplatesPanelFragment().also { title.setText(R.string.panel_templates) }
-            // v1.7.7: Reader library — saved clean articles, offline premium reader
+            // Reader library — saved clean articles, offline premium reader
             "library" -> ReaderLibraryFragment().also { title.setText(R.string.reader_lib_title) }
             else -> BookmarksPanelFragment().also { title.setText(R.string.panel_bookmarks) }
         }
@@ -105,8 +105,8 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
         val containerId = View.generateViewId()
         val container = LinearLayout(this).apply {
             id = containerId
-            // v1.4.1 "half screen" ROOT CAUSE FIX: LinearLayout defaults to HORIZONTAL —
-            // the fragment view then received WRAP_CONTENT width and squeezed to ~half screen
+            // "half screen" ROOT CAUSE FIX: LinearLayout defaults to HORIZONTAL — the
+            // fragment view then received WRAP_CONTENT width and squeezed to ~half screen
             // (bookmarks / downloads / history / passwords / autofill all shared this bug).
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -116,27 +116,27 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
         setContentView(root)
 
         if (incognito) {
-            // v1.5.0 FIX 5: full incognito chrome — gradient root + purple system bars
-            // (was: grey theme bars even for incognito-opened panels).
+            // Full incognito chrome — gradient root + purple system bars (was: grey
+            // theme bars even for incognito-opened panels).
             window.statusBarColor = 0xFF2E1E4F.toInt()
             window.navigationBarColor = 0xFF1F1740.toInt()
             root.setBackgroundResource(R.drawable.bg_incognito_root)
             setLightStatusIcons(false)
-            // v1.6.0: the NAV bar icons too — the activity theme may be a LIGHT one
-            // (dark icons), which is invisible on the dark purple nav bar.
+            // The NAV bar icons too — the activity theme may be a LIGHT one (dark
+            // icons), which is invisible on the dark purple nav bar.
             setLightNavIcons(false)
         } else {
-            // v1.6.0: match the THEME's nav-bar icon appearance (the base theme now
+            // Match the THEME's nav-bar icon appearance (the base theme now
             // declares windowLightNavigationBar; this keeps activities consistent
-            // even if the theme was resolved before the attr existed).
-            // v1.9.22: one color for the page and both system bars (the user
-            // theme's too) — icons follow that color
+            // even if the theme was resolved before the attr existed). One color
+            // for the page and both system bars (the user theme's too) — icons
+            // follow that color
             val c = com.zephyr.browser.ThemePalette.color(this, android.R.attr.colorBackground, 0xFFFFFFFF.toInt())
             root.setBackgroundColor(c)
             com.zephyr.browser.ThemePalette.applyWindow(this, c)
         }
 
-        // v1.5.0 FIX 7: the panel slides up over the browser
+        // The panel slides up over the browser
         Anim.slideUp(root, distanceDp = 24f, duration = 240)
 
         if (savedInstanceState == null) {
@@ -144,7 +144,7 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
         }
     }
 
-    /** v1.9.23: the panel's own toolbar actions sit level with the back button. */
+    /** The panel's own toolbar actions sit level with the back button. */
     override val actionSlot: LinearLayout by lazy {
         LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -154,11 +154,11 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
 
     override fun finish() {
         super.finish()
-        // v1.5.0 FIX 7: exit animation mirroring the slide-up entrance
-        @Suppress("DEPRECATION") overridePendingTransition(R.anim.hold, R.anim.panel_out)
+        // leaves the way it came in: down as a panel, to the right as a screen
+        com.zephyr.browser.ui.ScreenTransition.finish(this)
     }
 
-    /** v1.5.0: white status bar icons for the dark incognito chrome (min API 24 safe). */
+    /** White status bar icons for the dark incognito chrome (min API 24 safe). */
     private fun setLightStatusIcons(light: Boolean) {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = light
@@ -173,7 +173,7 @@ class PanelsActivity : AppCompatActivity(), PanelHost {
         }
     }
 
-    /** v1.6.0: navigation bar icon appearance (API 26+). */
+    /** Navigation bar icon appearance (API 26+). */
     private fun setLightNavIcons(light: Boolean) {
         if (Build.VERSION.SDK_INT >= 26) {
             if (Build.VERSION.SDK_INT >= 30) {

@@ -60,7 +60,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 /**
- * Downloads panel, v1.7.2 premium redesign:
+ * Downloads panel, premium redesign:
  * - every download is its own rounded surface card with a REAL 10dp gap below it
  *   (root cause of the "rows glued together" bug: the swipe wrapper re-added the
  *   card with fresh FrameLayout params and silently dropped its bottom margin —
@@ -79,12 +79,12 @@ import kotlin.math.abs
  *   from a one-time HEAD request per entry, because DownloadEngine only writes
  *   the size to Room when the transfer finishes);
  * - periodic refresh tick (1s while something is running, 4s idle otherwise);
- * - row menu anchored to the dot-dot-dot button with Gravity.END (v1.7.1 fix kept),
- *   top actions "clear finished" and "delete all" with confirm dialogs,
- *   swipe-to-delete, failed rows show an error chip, empty state with icon;
- * - v1.7.3: legacy rows with a generic mime (pre-fix engine wrote whatever the
- *   server handed over) are self-repaired from the stored file — ContentResolver
- *   type for MediaStore rows, the shared 64-byte magic sniff for plain files —
+ * - Row menu anchored to the dot-dot-dot button with Gravity.END, top actions
+ *   "clear finished" and "delete all" with confirm dialogs, swipe-to-delete, failed
+ *   rows show an error chip, empty state with icon;
+ * - Legacy rows with a generic mime (pre-fix engine wrote whatever the server
+ *   handed over) are self-repaired from the stored file — ContentResolver type
+ *   for MediaStore rows, the shared 64-byte magic sniff for plain files —
  *   persisted via DownloadDao.updateMime and re-filed under the right chip; file
  *   rows with an unknown type still get an image decode attempt so photo previews
  *   show even when the type could not be recovered.
@@ -165,7 +165,7 @@ class DownloadsPanelFragment : Fragment() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
         }
 
-        // v1.9.23 top bar: «Выбрать» + overflow (clear finished / delete all / open in Files)
+        // Top bar: "Select" + overflow (clear finished / delete all / open in Files)
         selectBtn = TextView(ctx).apply {
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
@@ -201,14 +201,14 @@ class DownloadsPanelFragment : Fragment() {
         }
         styleSelectBtn()
 
-        // v1.7.8: dismissable explanation banner (user: «нет пояснений во многих опциях»)
+        // Dismissable explanation banner
         PanelUi.hintBanner(ctx, "downloads_hint", R.drawable.ic_download,
             ctx.getString(R.string.downloads_hint_title), ctx.getString(R.string.downloads_hint_body))
             ?.let { root.addView(it) }
 
-        // the list itself (summary, active transfers, chips and day groups all live in it)
-        // v1.9.23: no backdrop of its own — the page keeps the window color, which
-        // the status and navigation bars share (PanelsActivity.applyWindow)
+        // The list itself (summary, active transfers, chips and day groups all live in it)
+        // no backdrop of its own — the page keeps the window color, which the status and
+        // navigation bars share (PanelsActivity.applyWindow)
         val scroll = ScrollView(ctx)
         list = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -265,7 +265,7 @@ class DownloadsPanelFragment : Fragment() {
             val fresh = try {
                 AppDb.get(appCtx).downloadDao().all().first()
             } catch (_: Exception) { emptyList() }
-            // v1.7.3: recover the real type of legacy generic-mime rows before rendering
+            // Recover the real type of legacy generic-mime rows before rendering
             val rows = repairMimes(appCtx, fresh)
             val live = HashMap<Long, Live>()
             for (d in rows) {
@@ -304,12 +304,11 @@ class DownloadsPanelFragment : Fragment() {
     /**
      * Bytes written so far for a running download.
      *
-     * v1.8.3 (user: «идёт непонятная анимация, линия постоянно заполняется
-     * слева направо»). That sweep is what a progress bar shows when it has no
-     * total, and it had none because this screen was working the figure out by
-     * itself: find the .part file, then fire a HEAD request at the URL and hope.
-     * The HEAD frequently fails — redirects, cookies, servers that refuse it —
-     * and the bar swept forever.
+     * . That sweep is what a progress bar shows when it has no total, and it had
+     * none because this screen was working the figure out by itself: find the
+     * .part file, then fire a HEAD request at the URL and hope. The HEAD
+     * frequently fails — redirects, cookies, servers that refuse it — and the
+     * bar swept forever.
      *
      * The engine already has the real number: it read the Content-Length when
      * it opened the stream. Ask it first, and only fall back to guessing.
@@ -344,7 +343,7 @@ class DownloadsPanelFragment : Fragment() {
     private fun fetchTotal(url: String): Long = try {
         if (!url.startsWith("http")) -1L
         else {
-            val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            val conn = com.zephyr.browser.Net.open(url)
             conn.connectTimeout = 8000
             conn.readTimeout = 8000
             conn.requestMethod = "HEAD"
@@ -362,10 +361,10 @@ class DownloadsPanelFragment : Fragment() {
     }
 
     // =====================================================================
-    // legacy mime repair (v1.7.3)
+    // legacy mime repair
     // =====================================================================
 
-    /** Rows written before v1.7.3 often carry a generic mime (servers answer photo
+    /** Rows written often carry a generic mime (servers answer photo
      *  requests with a binary type and the WebView sometimes hands over an empty one),
      *  which filed pictures under the Files chip and broke their previews. For finished
      *  rows the real type is recovered from the stored file — ContentResolver.getType
@@ -484,9 +483,9 @@ class DownloadsPanelFragment : Fragment() {
                         isImage(d) -> decodeImageFile(f)
                         isVideo(d) -> decodeVideoFile(f)
                         isAudio(d) -> decodeAudioArt(appCtx, f.absolutePath, null)
-                        // v1.7.3: generic-mime rows may still be pictures (no repairable
-                        // source or the sniff failed) — decodeImageFile safely returns
-                        // null for anything that is not an image
+                        // Generic-mime rows may still be pictures (no repairable source
+                        // or the sniff failed) — decodeImageFile safely returns null for
+                        // anything that is not an image
                         MimeType.isGeneric(d.mime) -> decodeImageFile(f)
                         else -> null
                     }
@@ -637,10 +636,9 @@ class DownloadsPanelFragment : Fragment() {
     // =====================================================================
 
     /**
-     * v1.9.23 layout (user approved the mock-up «Загрузки — новый экран»):
-     * space summary → transfers in progress, as big cards → filter chips with
-     * counts → finished files grouped by day inside rounded group cards.
-     * The summary and the day grouping each have a switch in Settings → Downloads.
+     * Layout: space summary → transfers in progress, as big cards → filter chips
+     * with counts → finished files grouped by day inside rounded group cards. The
+     * summary and the day grouping each have a switch in Settings → Downloads.
      */
     private fun rebuild() {
         val ctx = context ?: return
@@ -1263,7 +1261,7 @@ class DownloadsPanelFragment : Fragment() {
     }
 
     private fun subtitleText(ctx: Context, d: DownloadEntry, live: Live?): String {
-        // v1.9.23: the day is already the group's title — today and yesterday show the time
+        // The day is already the group's title — today and yesterday show the time
         val at = java.util.Date(d.addedAt)
         val date = if (Prefs.dlGroupDays && dayBucket(d.addedAt) <= 1) DateFormat.getTimeFormat(ctx).format(at)
                    else DateFormat.getDateFormat(ctx).format(at)
@@ -1282,15 +1280,13 @@ class DownloadsPanelFragment : Fragment() {
     }
 
     /**
-     * v1.8.2 (user: «надо добавить процент и МБ сколько скачало из скольки»).
-     *
      * The megabytes were here; the percentage was not, and the two answer
      * different questions — one is "how much of my data has this spent", the
      * other "how much longer". The row now reads the same as the notification,
      * so a glance at either gives the same answer.
      *
      * Android's own `Formatter` is used for the sizes rather than a private
-     * one: it already says "Мо" in French and "МБ" in Russian.
+     * one: it already says "Мо" in French and the Cyrillic MB in Russian.
      */
     private fun runningSizeLabel(ctx: Context, live: Live?): String {
         if (live == null || live.downloaded <= 0L) return getString(R.string.dl_in_progress)
@@ -1554,9 +1550,8 @@ class DownloadsPanelFragment : Fragment() {
     /**
      * Stop a transfer, whichever engine is actually carrying it.
      *
-     * v1.8.4 (user, after two failed attempts: «всё без изменений, файл всё
-     * равно скачался»). Both earlier fixes worked on `DownloadEngine`, and for
-     * this download there was nothing there to stop.
+     * . Both earlier fixes worked on `DownloadEngine`, and for this download
+     * there was nothing there to stop.
      *
      * A file the browser cannot fetch itself is handed to Android's own
      * `DownloadManager` (`MainActivity.downloadViaSystem`), and the row is
@@ -1594,9 +1589,6 @@ class DownloadsPanelFragment : Fragment() {
     private fun deleteEntry(d: DownloadEntry, notify: Boolean) {
         val ctx = context ?: return
         totals.remove(d.id)
-        // v1.8.2 (user: «удалил загрузку, очистил, но она не прекратилась и
-        // файл всё равно скачался»).
-        //
         // Deleting removed the row and the file but never stopped the transfer,
         // so the coroutine carried on and wrote the finished file afterwards.
         // The order made it certain: the file was deleted WHILE the download
@@ -1632,16 +1624,16 @@ class DownloadsPanelFragment : Fragment() {
     private fun entryMenu(d: DownloadEntry, anchor: View) {
         val ctx = context ?: return
         if (Prefs.actionSheets) { entrySheet(ctx, d); return }
-        // anchored to the dot-dot-dot button itself, right-aligned (v1.7.1 fix kept)
+        // Anchored to the dot-dot-dot button itself, right-aligned
         val menu = android.widget.PopupMenu(ctx, anchor, Gravity.END)
         menu.menu.add(0, 1, 0, getString(R.string.dl_open))
         if (isPlayableMedia(d) && d.status == 1) menu.menu.add(0, 2, 0, getString(R.string.dl_play))
         menu.menu.add(0, 3, 0, getString(R.string.dl_share))
         menu.menu.add(0, 4, 0, getString(R.string.ctx_copy))
-        // v1.8.4: cancel also lives here, not only on the inline button. Two
-        // attempts at this went out without the user finding a way to stop a
-        // transfer, and a menu entry is a path that cannot be squeezed off the
-        // edge of a row by a long file name.
+        // Cancel also lives here, not only on the inline button. Two attempts
+        // at this went out without the user finding a way to stop a transfer,
+        // and a menu entry is a path that cannot be squeezed off the edge of a
+        // row by a long file name.
         if (d.status == 0) menu.menu.add(0, 6, 0, getString(R.string.dl_cancel))
         menu.menu.add(0, 5, 0, getString(R.string.delete))
         menu.setOnMenuItemClickListener { mi ->
@@ -1658,7 +1650,7 @@ class DownloadsPanelFragment : Fragment() {
         menu.show()
     }
 
-    /** v1.9.23: the row's ⋮ / long-press as the shared [ActionSheet]. */
+    /** The row's ⋮ / long-press as the shared [ActionSheet]. */
     private fun entrySheet(ctx: Context, d: DownloadEntry) {
         val s = com.zephyr.browser.ui.ActionSheet(ctx)
         s.header(d.fileName, subtitleText(ctx, d, null)) { iv ->
@@ -1708,17 +1700,16 @@ class DownloadsPanelFragment : Fragment() {
         val ctx = context ?: return
         try {
             val uri = fileUri(d)
-            // v1.7.15 (user: «выбираю установщик — тишина, не устанавливается»):
             // APKs route through DownloadEngine.installApk — the unknown-sources
-            // gate (REQUEST_INSTALL_PACKAGES, manifest v1.7.15) must come before
-            // any raw ACTION_VIEW, which the system installer silently drops
-            // without the grant. Covers the row tap and the ⋮ «Открыть» item.
+            // gate (REQUEST_INSTALL_PACKAGES, manifest) must come before any raw
+            // ACTION_VIEW, which the system installer silently drops without the
+            // grant. Covers the row tap and the ⋮ "Open" item.
             if (isApk(d)) {
                 DownloadEngine.installApk(requireActivity(), uri, d.fileName)
                 return
             }
-            // v1.7.17: images open in the BUILT-IN photo viewer (zoom, swipe,
-            // info, delete) instead of an external app; videos/audio keep the
+            // Images open in the BUILT-IN photo viewer (zoom, swipe, info,
+            // delete) instead of an external app; videos/audio keep the
             // playEntry path that already routes to PlayerActivity.
             if (isImage(d) && d.status == 1) {
                 startActivity(Intent(ctx, PhotoViewerActivity::class.java).apply {
@@ -1808,7 +1799,7 @@ class DownloadsPanelFragment : Fragment() {
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(16).toFloat()
-            // v1.9.16: no outlines — state is a soft tint over the tonal card
+            // No outlines — state is a soft tint over the tonal card
             val base = PanelUi.tonal(ctx)
             val tint = when {
                 running -> PanelUi.accent(ctx)

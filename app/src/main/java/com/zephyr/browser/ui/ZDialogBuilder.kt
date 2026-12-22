@@ -9,11 +9,11 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.zephyr.browser.Prefs
 
 /**
- * v1.9.22 (user: one theme for every window): the app's single dialog builder.
- * Material dialogs colour their buttons with the XML theme's colorPrimary, which
- * cannot follow a runtime accent (the user's accent or a custom theme's). This
- * builder creates the dialog, then gives its buttons the accent — every dialog
- * of the app goes through it, so none is left in the base-theme colour.
+ * (user: one theme for every window): the app's single dialog builder. Material
+ * dialogs colour their buttons with the XML theme's colorPrimary, which cannot
+ * follow a runtime accent (the user's accent or a custom theme's). This builder
+ * creates the dialog, then gives its buttons the accent — every dialog of the
+ * app goes through it, so none is left in the base-theme colour.
  */
 class ZDialogBuilder(context: Context) : MaterialAlertDialogBuilder(context) {
 

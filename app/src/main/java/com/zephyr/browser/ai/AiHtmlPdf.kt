@@ -13,7 +13,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.7.67: turn HTML into a real PDF, using the browser that is already here.
+ * Turn HTML into a real PDF, using the browser that is already here.
  *
  * The user's complaint was that generated CVs came out as grey text on white.
  * The cause was not the model — it was the tool: [AiDocBuilder] accepts
@@ -56,9 +56,6 @@ object AiHtmlPdf {
 
         activity.runOnUiThread {
             try {
-                // v1.7.68 FIX (user: «вёрстка трижды выдала „не успела
-                // отрисоваться"»).
-                //
                 // A WebView that belongs to no window may never finish laying
                 // out, and its print adapter then never answers. Android's own
                 // documentation says as much. So the view IS added to the
@@ -116,10 +113,10 @@ object AiHtmlPdf {
             }
         }
 
-        if (!done.await(90, TimeUnit.SECONDS)) throw IllegalStateException("Вёрстка не успела отрисоваться.")
+        if (!done.await(90, TimeUnit.SECONDS)) throw IllegalStateException("The layout did not finish rendering in time.")
         error?.let { throw it }
         if (!target.exists() || target.length() < 500) {
-            throw IllegalStateException("PDF не получился — вероятно, в вёрстке ошибка.")
+            throw IllegalStateException("The PDF could not be produced: the layout probably has an error.")
         }
         return Result(target, htmlFile, pages)
     }
@@ -154,10 +151,10 @@ object AiHtmlPdf {
             }
         }
 
-        // v1.7.68: the print framework ALWAYS calls onStart first, and
-        // WebView's adapter prepares the page for printing inside it. Skipping
-        // it left onLayout with nothing to measure — which is why every render
-        // timed out instead of failing loudly.
+        // The print framework ALWAYS calls onStart first, and WebView's
+        // adapter prepares the page for printing inside it. Skipping it left
+        // onLayout with nothing to measure — which is why every render timed
+        // out instead of failing loudly.
         try { adapter.onStart() } catch (_: Throwable) {}
 
         adapter.onLayout(null, attrs, CancellationSignal(),

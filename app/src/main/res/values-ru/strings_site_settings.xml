@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Site settings and the site sheet (SiteSetting). -->
+<resources>
+    <string name="ss_location">Геоданные</string>
+    <string name="ss_camera">Камера</string>
+    <string name="ss_mic">Микрофон</string>
+    <string name="ss_motion">Датчики движения</string>
+    <string name="ss_clipboard">Буфер обмена</string>
+    <string name="ss_sound">Звук</string>
+    <string name="ss_downloads">Автоматическое скачивание</string>
+    <string name="ss_protected">Защищённый контент</string>
+    <string name="ss_js">JavaScript</string>
+    <string name="ss_images">Картинки</string>
+    <string name="ss_popups">Всплывающие окна и переадресация</string>
+    <string name="ss_cookies">Файлы cookie</string>
+    <string name="ss_desktop">Версия для ПК</string>
+    <string name="ss_location_about">Сайты спрашивают, прежде чем узнать ваше местоположение. Выберите, могут ли они вообще спрашивать.</string>
+    <string name="ss_camera_about">Сайты спрашивают, прежде чем включить камеру, например для видеозвонков.</string>
+    <string name="ss_mic_about">Сайты спрашивают, прежде чем включить микрофон, например для звонков и голосового ввода.</string>
+    <string name="ss_motion_about">Сайты могут читать датчики движения и положения, например в играх и картах. Блокировка также мешает отслеживать вас по движению телефона.</string>
+    <string name="ss_clipboard_about">Сайты могут читать и менять буфер обмена своими скриптами. Ваше собственное копирование и вставка работают всегда.</string>
+    <string name="ss_sound_about">Сайты могут воспроизводить звук. На сайте без звука видео и музыка играют беззвучно.</string>
+    <string name="ss_downloads_about">Что делать, когда сайт начинает скачивание: спросить, скачать сразу или запретить.</string>
+    <string name="ss_protected_about">Лицензионное видео и музыка (DRM). Их воспроизведение позволяет сайту опознать это устройство.</string>
+    <string name="ss_js_about">Большинству сайтов нужен JavaScript. Без него страницы быстрее и безопаснее, но часто не работают.</string>
+    <string name="ss_images_about">Показывать картинки на страницах. Без них меньше трафика.</string>
+    <string name="ss_popups_about">Сайты могут открывать новые окна и перенаправлять вас. Блокировка убирает большую часть навязчивой рекламы и переадресаций.</string>
+    <string name="ss_cookies_about">Сайты могут хранить cookie: входы, корзины, настройки. Без них вы выйдете из большинства аккаунтов.</string>
+    <string name="ss_desktop_about">Запрашивать компьютерную версию страниц вместо мобильной.</string>
+    <string name="st_ask">Спрашивать</string>
+    <string name="st_allow">Разрешено</string>
+    <string name="st_block">Заблокировано</string>
+    <string name="st_muted">Без звука</string>
+    <string name="st_on">Вкл</string>
+    <string name="st_off">Выкл</string>
+    <string name="st_default">По умолчанию: %1$s</string>
+    <string name="ss_group_permissions">Разрешения</string>
+    <string name="ss_group_content">Содержимое</string>
+    <string name="ss_all_sites">Все сайты</string>
+    <string name="ss_default_title">По умолчанию для всех сайтов</string>
+    <string name="ss_exceptions">Исключения для сайтов</string>
+    <string name="ss_no_exceptions">Здесь у сайтов нет своих настроек. Настройте сайт через замочек в адресной строке или добавьте его ниже.</string>
+    <string name="ss_add_site">Добавить сайт</string>
+    <string name="ss_remove">Убрать</string>
+    <string name="ss_reset_site">Сбросить настройки сайта</string>
+    <string name="ss_reset_all">Сбросить все сайты</string>
+    <string name="ss_reset_all_msg">Все сайты снова будут использовать значения по умолчанию.</string>
+    <string name="ss_unsupported">Уведомлений, NFC, USB, Bluetooth и фоновой синхронизации нет в Android WebView: ни один сайт не может их использовать в этом браузере.</string>
+    <string name="ss_download_blocked">Сайту %1$s запрещено скачивать файлы</string>
+    <string name="ss_security_sum">Камера, микрофон, геоданные, звук и другое для каждого сайта</string>
+    <string name="ss_all_settings">Все настройки сайтов</string>
+    <plurals name="ss_sites_count">
+        <item quantity="one">%d сайт со своими настройками</item>
+        <item quantity="few">%d сайта со своими настройками</item>
+        <item quantity="many">%d сайтов со своими настройками</item>
+        <item quantity="other">%d сайта со своими настройками</item>
+    </plurals>
+</resources>

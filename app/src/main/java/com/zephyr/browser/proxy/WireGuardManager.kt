@@ -5,20 +5,19 @@ import com.zephyr.browser.R
 import java.io.File
 
 /**
- * v1.7.0: WireGuard protocol support built on the official embeddable tunnel
- * library (com.wireguard.android:tunnel — GoBackend + libwg-go natives).
+ * WireGuard protocol support built on the official embeddable tunnel library
+ * (com.wireguard.android:tunnel — GoBackend + libwg-go natives).
  *
- * v1.7.2 DUAL-BACKEND REWRITE — AmneziaWG is now REAL:
- *  - configs carrying Amnezia obfuscation keys (Jc/Jmin/Jmax/S1..S4/H1..H4/I1..I5/
+ * AmneziaWG is now REAL:
+ *  - Configs carrying Amnezia obfuscation keys (Jc/Jmin/Jmax/S1..S4/H1..H4/I1..I5/
  *    HeaderProtectionKey/…) are brought up by the vendored org.amnezia.awg engine
  *    (libawg-go.so built from amnezia-wg v3 sources for all 4 ABIs) — the
- *    obfuscation parameters are APPLIED, not dropped. v1.7.1 silently connected
- *    them as vanilla WireGuard, which obfuscated servers reject → "амнезия не
- *    работает!";
+ *    obfuscation parameters are APPLIED, not dropped. Silently connected them as
+ *    vanilla WireGuard, which obfuscated servers reject → "Amnezia does not work!";
  *  - vanilla .conf files keep using the official (fast) WireGuard backend;
  *  - the engine is chosen automatically at connect() by re-parsing the config.
  *
- * v1.7.1 tolerant parsing is kept for both engines: unknown keys are skipped
+ * Tolerant parsing is kept for both engines: unknown keys are skipped
  * (counted), section/key names are case-insensitive, CRLF/BOM/inline `#`
  * comments are handled.
  *
@@ -26,8 +25,8 @@ import java.io.File
  *  - both GoBackends spin up their LIBRARY's own VpnService in THIS process; we
  *    keep the process alive with TunnelHoldService ACTION_HOLD;
  *  - only ONE tunnel kind may own the TUN device at a time (mutual exclusion);
- *  - handshake watchdog (v1.7.1): UP-without-handshake black-holes get torn down
- *    after 40 s with a clear error.
+ *  - Handshake watchdog: UP-without-handshake black-holes get torn down after 40
+ *    s with a clear error.
  */
 object WireGuardManager {
 
@@ -44,11 +43,11 @@ object WireGuardManager {
             if (changed) try { onStateChanged?.invoke(v) } catch (_: Throwable) {}
         }
 
-    /** v1.9.22: told about every state change, on the thread that made it
+    /** Told about every state change, on the thread that made it
      *  (VpnController moves it to the main thread: widget, screen, kill-switch). */
     @Volatile var onStateChanged: ((String) -> Unit)? = null
 
-    /** v1.9.22: when the tunnel came up (0 = not up) — the screen's "online" timer. */
+    /** When the tunnel came up (0 = not up) — the screen's "online" timer. */
     val upSince: Long get() = if (state == STATE_CONNECTED) connectedAt else 0L
     @Volatile var lastError: String? = null
         private set
@@ -60,7 +59,7 @@ object WireGuardManager {
         private set
     @Volatile var handshakeAgoMs: Long = -1
 
-    /** v1.7.2: which engine owns the current tunnel (true = AmneziaWG). */
+    /** Which engine owns the current tunnel (true = AmneziaWG). */
     @Volatile var usingAmnezia: Boolean = false
         private set
 
@@ -72,14 +71,13 @@ object WireGuardManager {
     private var watchdog: Thread? = null
 
     /**
-     * v1.9.23 (user: «при переключении VPN вылет из браузера»): every call into
-     * a Go engine goes through this lock. The stats poller (VPN screen, 1 s),
-     * the handshake watchdog and the exit-IP lookup read the tunnel from their
-     * own threads while a profile switch turns it off and on on [exec]; the
-     * engine then read a tunnel it had just freed and the process died with
-     * SIGSEGV inside libawg-go. Turning on, turning off and reading stats now
-     * never overlap; the poller only TRIES the lock, so it never waits on a
-     * connect (which blocks on DNS) from the main thread.
+     * Every call into a Go engine goes through this lock. The stats poller (VPN
+     * screen, 1 s), the handshake watchdog and the exit-IP lookup read the
+     * tunnel from their own threads while a profile switch turns it off and on
+     * on [exec]; the engine then read a tunnel it had just freed and the
+     * process died with SIGSEGV inside libawg-go. Turning on, turning off and
+     * reading stats now never overlap; the poller only TRIES the lock, so it
+     * never waits on a connect (which blocks on DNS) from the main thread.
      */
     private val engine = java.util.concurrent.locks.ReentrantLock()
 
@@ -158,12 +156,12 @@ object WireGuardManager {
         val app = context.applicationContext
         var section = 0            // 0 = none, 1 = [Interface], 2 = [Peer]
         val ib = com.wireguard.config.Interface.Builder()
-        // v1.9.22: «only the browser» — the tunnel carries just the listed apps
+        // «only the browser» — the tunnel carries just the listed apps
         // (WireGuard refuses included and excluded together: included wins)
         if (includedApps.isNotEmpty()) {
             try { ib.parseIncludedApplications(includedApps.joinToString("\n")) } catch (_: Throwable) {}
         } else if (excludedApps.isNotEmpty()) {
-            // v1.7.2: split tunneling — apps listed here BYPASS the tunnel
+            // Split tunneling — apps listed here BYPASS the tunnel
             try { ib.parseExcludedApplications(excludedApps.joinToString("\n")) } catch (_: Throwable) {}
         }
         val peerBuilders = mutableListOf<com.wireguard.config.Peer.Builder>()
@@ -232,8 +230,8 @@ object WireGuardManager {
     }
 
     /**
-     * v1.7.2: tolerant parse into the AMNEZIA engine's [org.amnezia.awg.config.Config]
-     * with ALL obfuscation parameters REALLY applied (Jc/Jmin/Jmax/S1..S4/H1..H4/
+     * Tolerant parse into the AMNEZIA engine's [org.amnezia.awg.config.Config] with
+     * ALL obfuscation parameters REALLY applied (Jc/Jmin/Jmax/S1..S4/H1..H4/
      * I1..I5/HeaderProtectionKey/…) — this is what makes obfuscated servers accept us.
      */
     fun parseTolerantAwg(context: Context, text: String, excludedApps: List<String> = emptyList(),
@@ -241,11 +239,11 @@ object WireGuardManager {
         val app = context.applicationContext
         var section = 0
         val ib = org.amnezia.awg.config.Interface.Builder()
-        // v1.9.22: «only the browser» (see parseTolerant)
+        // «only the browser» (see parseTolerant)
         if (includedApps.isNotEmpty()) {
             try { ib.parseIncludedApplications(includedApps.joinToString("\n")) } catch (_: Throwable) {}
         } else if (excludedApps.isNotEmpty()) {
-            // v1.7.2: split tunneling — apps listed here BYPASS the tunnel
+            // Split tunneling — apps listed here BYPASS the tunnel
             try { ib.parseExcludedApplications(excludedApps.joinToString("\n")) } catch (_: Throwable) {}
         }
         val peerBuilders = mutableListOf<org.amnezia.awg.config.Peer.Builder>()
@@ -334,8 +332,8 @@ object WireGuardManager {
 
     /** Parse-validate a .conf without connecting; null error = usable. */
     fun validate(context: Context, file: File): ValidateResult = try {
-        // v1.7.2: validate with the engine that will actually serve the config —
-        // Amnezia configs must pass through the amnezia parser (params now applied).
+        // Validate with the engine that will actually serve the config — Amnezia
+        // configs must pass through the amnezia parser (params now applied).
         val text = file.readText()
         val amnezia = text.lines().any { l ->
             val t = l.trim().lowercase()
@@ -369,15 +367,15 @@ object WireGuardManager {
     // ------------------------------------------------------------------
 
     /**
-     * v1.7.2: apps whose traffic BYPASSES the tunnel (split tunneling) — read from
-     * the same "vpn_ui" SharedPreferences the VPN screen writes to.
+     * Apps whose traffic BYPASSES the tunnel (split tunneling) — read from the
+     * same "vpn_ui" SharedPreferences the VPN screen writes to.
      */
     private fun excludedApps(ctx: Context): List<String> =
         ctx.getSharedPreferences("vpn_ui", android.content.Context.MODE_PRIVATE)
             .getStringSet("vpn_excluded_apps", emptySet())
             ?.filter { it.isNotBlank() } ?: emptyList()
 
-    /** v1.9.22: «only the browser» — the switch on the VPN screen (pref "browser_only"
+    /** «only the browser» — the switch on the VPN screen (pref "browser_only"
      *  was stored since v1.7 but never reached the tunnel). */
     private fun includedApps(ctx: Context): List<String> =
         if (ctx.getSharedPreferences("vpn_ui", android.content.Context.MODE_PRIVATE)
@@ -400,12 +398,12 @@ object WireGuardManager {
             Thread.sleep(150)   // let the old TUN close (establish() would fail otherwise)
 
             val text = confFile.readText()
-            // v1.9.23: ONE engine for every profile — AmneziaWG. Each engine is a
-            // separate Go runtime (libwg-go / libawg-go), and Go supports only one
-            // runtime per process: switching from a plain profile to an Amnezia one
-            // loaded the second and could bring the whole browser down. AmneziaWG
-            // without obfuscation keys speaks plain WireGuard, so vanilla servers
-            // are served exactly as before.
+            // ONE engine for every profile — AmneziaWG. Each engine is a separate
+            // Go runtime (libwg-go / libawg-go), and Go supports only one runtime
+            // per process: switching from a plain profile to an Amnezia one loaded
+            // the second and could bring the whole browser down. AmneziaWG without
+            // obfuscation keys speaks plain WireGuard, so vanilla servers are
+            // served exactly as before.
             usingAmnezia = true
 
             // foreground hold: keeps THIS process (and the library's VpnService in it) alive
@@ -470,7 +468,7 @@ object WireGuardManager {
                         wg.setState(wgTunnel, com.wireguard.android.backend.Tunnel.State.DOWN, null)
                     }
                 } catch (_: Throwable) {}
-                // v1.7.2: make sure BOTH engines are down (engine switch leftovers)
+                // Make sure BOTH engines are down (engine switch leftovers)
                 try { if (awg != null) awg.setState(awgTunnel, org.amnezia.awg.backend.Tunnel.State.DOWN, null) } catch (_: Throwable) {}
                 try { if (wg != null) wg.setState(wgTunnel, com.wireguard.android.backend.Tunnel.State.DOWN, null) } catch (_: Throwable) {}
                 state = STATE_DISCONNECTED
@@ -480,10 +478,10 @@ object WireGuardManager {
     }
 
     /**
-     * v1.7.1: GoBackend marks the tunnel UP the moment the interface exists — a
+     * GoBackend marks the tunnel UP the moment the interface exists — a
      * dead/unreachable endpoint then black-holes ALL device traffic forever with
-     * the UI happily showing "connected". If no peer handshake is seen within
-     * 40 s we tear the tunnel down (internet restored) and surface a clear error.
+     * the UI happily showing "connected". If no peer handshake is seen within 40
+     * s we tear the tunnel down (internet restored) and surface a clear error.
      */
     private fun startHandshakeWatchdog(context: Context) {
         watchdog?.interrupt()
@@ -556,16 +554,16 @@ object WireGuardManager {
             ?.sortedBy { it.name.lowercase() } ?: emptyList()
 
     /** Copy a SAF uri into the wireguard dir with a safe name; validates content.
-     *  v1.9.23: a .zip (the usual export of a provider's or Amnezia's set of
-     *  servers) brings every .conf inside it. */
+     *  A .zip (the usual export of a provider's or Amnezia's set of servers)
+     *  brings every .conf inside it. */
     fun importConfigs(context: Context, uri: android.net.Uri, displayName: String): List<File> {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw java.io.IOException("cannot read")
         val zip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
         if (!zip) {
             val text = bytes.toString(Charsets.UTF_8)
-            // v1.9.27: a Clash/Mihomo .yaml — every WireGuard/AmneziaWG proxy in it
-            // becomes a profile (ClashImport)
+            // A Clash/Mihomo .yaml — every WireGuard/AmneziaWG proxy in it becomes
+            // a profile (ClashImport)
             if (ClashImport.looksLikeClash(text)) {
                 val confs = ClashImport.toConfs(text)
                 if (confs.isEmpty()) throw WgException(context.getString(R.string.vpn_wg_notwg))
@@ -602,7 +600,7 @@ object WireGuardManager {
             !text.contains("[Peer]", ignoreCase = true)) {
             throw WgException(context.getString(R.string.vpn_wg_notwg))
         }
-        // v1.9.27: letters of any script stay (a «КИБЕРПОРТАЛ 1» profile was «_________ 1»)
+        // Letters of any script stay
         val base = displayName.replace(Regex("[^\\p{L}\\p{N}._ ()\\-\\[\\]]"), "_")
         val safe = (if (base.contains('.')) base.substringBeforeLast('.') else base) + ".conf"
         var target = File(wgDir(context), safe)

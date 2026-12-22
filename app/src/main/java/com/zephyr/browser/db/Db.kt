@@ -78,7 +78,7 @@ data class DownloadEntry(
     val size: Long = 0,
     val status: Int = 0,           // 0 running/waiting 1 done 2 failed 3 paused 4 cancelled
     val addedAt: Long = System.currentTimeMillis(),
-    // v1.7.8 download-manager columns: resume bookkeeping + queue priority + the
+    // Download-manager columns: resume bookkeeping + queue priority + the
     // request headers (UA/cookies/referer) needed to re-issue a paused download.
     val totalBytes: Long = 0,
     val downloaded: Long = 0,
@@ -104,8 +104,8 @@ data class DomainSettingsEntity(
     val images: Boolean? = null,
     val popups: Boolean? = null,
     val desktop: Boolean? = null,
-    // v1.7.5: PER-SITE page appearance override (0 system … 5 contrast),
-    // null = no override → the global page-appearance pref applies.
+    // PER-SITE page appearance override (0 system … 5 contrast), null =
+    // no override → the global page-appearance pref applies.
     val appearance: Int? = null
 )
 
@@ -119,9 +119,15 @@ data class AutofillEntity(
 @Entity(tableName = "site_permissions")
 data class SitePermissionEntity(
     @PrimaryKey val origin: String,
-    val location: Int? = null,   // 0 deny 1 allow
+    val location: Int? = null,   // 0 block, 1 allow, null ask
     val camera: Int? = null,
-    val mic: Int? = null
+    val mic: Int? = null,
+    /** Protected (DRM) media: licensed video and music. */
+    val protectedMedia: Int? = null,
+    val motion: Int? = null,
+    val clipboard: Int? = null,
+    val sound: Int? = null,
+    val downloads: Int? = null,
 )
 
 /** Payment method (bank card / PayPal) for quick & secret form filling. */
@@ -139,7 +145,7 @@ data class PaymentEntity(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-/** v1.7.6: page saved for offline reading (WebView web-archive .mht snapshot). */
+/** Page saved for offline reading (WebView web-archive .mht snapshot). */
 @Entity(tableName = "offline_pages")
 data class OfflinePageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -149,7 +155,7 @@ data class OfflinePageEntity(
     val savedAt: Long = System.currentTimeMillis()
 )
 
-/** v1.7.7: Stylus-like user CSS theme applied to every page of a domain. */
+/** Stylus-like user CSS theme applied to every page of a domain. */
 @Entity(tableName = "site_styles")
 data class SiteStyleEntity(
     @PrimaryKey val domain: String,
@@ -158,7 +164,7 @@ data class SiteStyleEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
-/** v1.7.7: Reader-library article — the EXTRACTED clean article (not an .mht),
+/** Reader-library article — the EXTRACTED clean article (not an .mht),
  *  rendered by the offline reader with its own typography. */
 @Entity(tableName = "reader_articles")
 data class ReaderArticleEntity(
@@ -215,7 +221,7 @@ interface HistoryDao {
     suspend fun recentSince(since: Long, limit: Int): List<HistoryEntity>
     @Query("SELECT * FROM history WHERE title LIKE '%' || :q || '%' OR url LIKE '%' || :q || '%' ORDER BY visitedAt DESC")
     suspend fun search(q: String): List<HistoryEntity>
-    /** v1.9.16: paged history for the panel (no more loading the whole period at once). */
+    /** Paged history for the panel (no more loading the whole period at once). */
     @Query("SELECT * FROM history ORDER BY visitedAt DESC LIMIT :limit OFFSET :offset")
     suspend fun page(limit: Int, offset: Int): List<HistoryEntity>
     @Query("SELECT * FROM history WHERE title LIKE '%' || :q || '%' OR url LIKE '%' || :q || '%' ORDER BY visitedAt DESC LIMIT :limit")
@@ -226,12 +232,12 @@ interface HistoryDao {
     suspend fun insert(h: HistoryEntity)
     @Query("DELETE FROM history WHERE id = :id")
     suspend fun delete(id: Long)
-    /** v1.9.23: every visit of one page (the home «Recent» card's «Delete»). */
+    /** Every visit of one page (the home «Recent» card's «Delete»). */
     @Query("DELETE FROM history WHERE url = :url")
     suspend fun deleteUrl(url: String)
     @Query("DELETE FROM history WHERE visitedAt >= :from AND visitedAt <= :to")
     suspend fun deleteRange(from: Long, to: Long)
-    // v1.7.5: Clear Data time ranges — delete everything NEWER than a timestamp.
+    // Clear Data time ranges — delete everything NEWER than a timestamp.
     @Query("DELETE FROM history WHERE visitedAt >= :since")
     suspend fun deleteSince(since: Long)
     @Query("SELECT COUNT(*) FROM history WHERE visitedAt >= :since")
@@ -257,7 +263,7 @@ interface PasswordDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(p: PasswordEntity): Long
     @Update
-    suspend fun update(p: PasswordEntity)   // v1.4.2 FIX 7: password rotation updates in place
+    suspend fun update(p: PasswordEntity)   // Password rotation updates in place
     @Delete
     suspend fun delete(p: PasswordEntity)
     @Query("DELETE FROM passwords")
@@ -288,7 +294,7 @@ interface QuickSiteDao {
     fun all(): Flow<List<QuickSiteEntity>>
     @Query("SELECT * FROM quick_sites ORDER BY position")
     suspend fun allOnce(): List<QuickSiteEntity>
-    /** v1.7.3: duplicate guard for the "add to quick access" site-menu action. */
+    /** Duplicate guard for the "add to quick access" site-menu action. */
     @Query("SELECT * FROM quick_sites WHERE url = :url LIMIT 1")
     suspend fun byUrl(url: String): QuickSiteEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -297,7 +303,7 @@ interface QuickSiteDao {
     suspend fun delete(q: QuickSiteEntity)
     @Query("UPDATE quick_sites SET position = :pos WHERE id = :id")
     suspend fun updatePosition(id: Long, pos: Int)
-    /** v1.7.3: "Clear data" → quick-access tiles category. */
+    /** "Clear data" → quick-access tiles category. */
     @Query("DELETE FROM quick_sites")
     suspend fun clear()
 }
@@ -310,13 +316,13 @@ interface DownloadDao {
     suspend fun allOnce(): List<DownloadEntry>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(d: DownloadEntry): Long
-    /** v1.7.3: also persists the resolved mime and the final (extension-repaired) file name. */
+    /** Also persists the resolved mime and the final (extension-repaired) file name. */
     @Query("UPDATE downloads SET status = :status, size = :size, path = :path, mime = :mime, fileName = :name WHERE id = :id")
     suspend fun update(id: Long, status: Int, size: Long, path: String, mime: String, name: String)
-    /** v1.7.3: repairs the mime of legacy rows without touching anything else (schema unchanged). */
+    /** Repairs the mime of legacy rows without touching anything else (schema unchanged). */
     @Query("UPDATE downloads SET mime = :mime WHERE id = :id")
     suspend fun updateMime(id: Long, mime: String)
-    // v1.7.8 download manager: live progress + status/priority writes
+    // Download manager: live progress + status/priority writes
     @Query("UPDATE downloads SET downloaded = :downloaded, totalBytes = :total WHERE id = :id")
     suspend fun updateProgress(id: Long, downloaded: Long, total: Long)
     @Query("UPDATE downloads SET status = :status WHERE id = :id")
@@ -333,7 +339,7 @@ interface DownloadDao {
     suspend fun delete(d: DownloadEntry)
     @Query("DELETE FROM downloads WHERE status = 0")
     suspend fun clearRunning()
-    // v1.7.5: Clear Data time ranges — journal rows newer than a timestamp.
+    // Clear Data time ranges — journal rows newer than a timestamp.
     @Query("DELETE FROM downloads WHERE addedAt >= :since")
     suspend fun deleteSince(since: Long)
     @Query("SELECT COUNT(*) FROM downloads WHERE addedAt >= :since")
@@ -390,6 +396,8 @@ interface SitePermissionDao {
     suspend fun insert(p: SitePermissionEntity)
     @Query("DELETE FROM site_permissions WHERE origin = :origin")
     suspend fun clear(origin: String)
+    @Query("DELETE FROM site_permissions")
+    suspend fun clearAll()
 }
 
 @Dao
@@ -454,7 +462,7 @@ interface PaymentDao {
     suspend fun clear()
 }
 
-// ---------------- v1.7.9: Trash (30-day soft delete) ----------------
+// Trash (30-day soft delete) ----------------
 
 /** A file/folder moved to the Zephyr trash (Files app). The payload lives in
  *  getExternalFilesDir("trash")/<id> — SAME volume as external storage, so a
@@ -490,11 +498,11 @@ interface TrashDao {
     suspend fun clear()
 }
 
-// ---------------- v1.7.9: per-site data (cache manager) ----------------
+// Per-site data (cache manager) ----------------
 
 /** Per-site footprint snapshot: localStorage/IndexedDB bytes (WebStorage),
  *  cookie count, intercepted-request counter + last visit — powers the
- *  «Данные сайтов» manager with selective cleanup. */
+ *  "Site data" manager with selective cleanup. */
 @Entity(tableName = "site_data")
 data class SiteDataEntity(
     @PrimaryKey val domain: String,
@@ -511,10 +519,9 @@ interface SiteDataDao {
     @Query("SELECT * FROM site_data ORDER BY storageBytes DESC, requests DESC")
     suspend fun allOnce(): List<SiteDataEntity>
     /**
-     * v1.7.69 (user: «Данные сайтов всё ещё открывается трудно — может, потому
-     * что там тысячи строк»). Exactly that: the table grows by one row per
-     * domain ever visited, and every query above reads all of them. The screen
-     * only ever shows the heaviest few, so it asks for the heaviest few.
+     * . Exactly that: the table grows by one row per domain ever visited, and
+     * every query above reads all of them. The screen only ever shows the
+     * heaviest few, so it asks for the heaviest few.
      */
     @Query("SELECT * FROM site_data ORDER BY storageBytes DESC, requests DESC LIMIT :limit")
     suspend fun top(limit: Int): List<SiteDataEntity>
@@ -536,12 +543,9 @@ interface SiteDataDao {
     suspend fun clear()
 }
 
-// ---------------- v1.7.54: tasks & reminders (Дела) ----------------
+// Tasks & reminders (Tasks) ----------------
 
 /**
- * v1.7.54 (user: «внутреннее напоминание дел, рандеву, чтобы бот мог создавать
- * и работал бы будильник — уведомление в определённое время»).
- *
  * One row = one thing to do at a time. [dueAt] is absolute epoch-ms, so a
  * reminder survives a timezone change as the instant it was set for.
  *
@@ -563,10 +567,10 @@ data class ReminderEntity(
     /** true → alarm-style (heads-up + vibration), false → quiet notification. */
     val alarm: Boolean = true,
     /**
-     * v1.7.57: the page this is about, if any. Tapping the reminder opens it
-     * instead of the task list — «напомни про эту страницу в четверг» is the
-     * common case, and a reminder that cannot take you back to what it is about
-     * makes you search for it again.
+     * The page this is about, if any. Tapping the reminder opens it instead of
+     * the task list — "remind me about this page on Thursday" is the common case,
+     * and a reminder that cannot take you back to what it is about makes you
+     * search for it again.
      */
     val url: String = "",
     /** Where it came from: "" user, "ai" created by the assistant. */
@@ -612,7 +616,7 @@ interface ReminderDao {
         OfflinePageEntity::class, SiteStyleEntity::class, ReaderArticleEntity::class,
         TrashEntry::class, SiteDataEntity::class, ReminderEntity::class
     ],
-    version = 9,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDb : RoomDatabase() {
@@ -643,26 +647,26 @@ abstract class AppDb : RoomDatabase() {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `payments` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `label` TEXT NOT NULL, `numberEnc` TEXT NOT NULL, `holder` TEXT NOT NULL, `expMonth` INTEGER NOT NULL, `expYear` INTEGER NOT NULL, `cvvEnc` TEXT NOT NULL, `billingZip` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
             }
         }
-        /** v2 → v3 (v1.7.5): per-site page appearance column. Additive. */
+        /** V2 → v3: per-site page appearance column. Additive. */
         private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `domain_settings` ADD COLUMN `appearance` INTEGER")
             }
         }
-        /** v3 → v4 (v1.7.6): offline reading pages. Additive. */
+        /** V3 → v4: offline reading pages. Additive. */
         private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `offline_pages` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `url` TEXT NOT NULL, `path` TEXT NOT NULL, `savedAt` INTEGER NOT NULL)")
             }
         }
-        /** v4 → v5 (v1.7.7): Stylus-like site styles + reader library. Additive. */
+        /** V4 → v5: Stylus-like site styles + reader library. Additive. */
         private val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `site_styles` (`domain` TEXT NOT NULL PRIMARY KEY, `css` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `reader_articles` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `byline` TEXT NOT NULL, `site` TEXT NOT NULL, `url` TEXT NOT NULL, `html` TEXT NOT NULL, `savedAt` INTEGER NOT NULL)")
             }
         }
-        /** v5 → v6 (v1.7.8): download-manager bookkeeping. Additive. */
+        /** V5 → v6: download-manager bookkeeping. Additive. */
         private val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `downloads` ADD COLUMN `totalBytes` INTEGER NOT NULL DEFAULT 0")
@@ -671,36 +675,51 @@ abstract class AppDb : RoomDatabase() {
                 db.execSQL("ALTER TABLE `downloads` ADD COLUMN `headers` TEXT NOT NULL DEFAULT ''")
             }
         }
-        /** v6 → v7 (v1.7.9): trash (30-day soft delete) + per-site data. Additive. */
+        /** V6 → v7: trash (30-day soft delete) + per-site data. Additive. */
         private val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `trash` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `originalPath` TEXT NOT NULL, `fileName` TEXT NOT NULL, `storedPath` TEXT NOT NULL, `isDir` INTEGER NOT NULL, `size` INTEGER NOT NULL, `deletedAt` INTEGER NOT NULL)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `site_data` (`domain` TEXT NOT NULL PRIMARY KEY, `storageBytes` INTEGER NOT NULL, `cookies` INTEGER NOT NULL, `requests` INTEGER NOT NULL, `lastUsed` INTEGER NOT NULL)")
             }
         }
-        /** v7 → v8 (v1.7.54): tasks & reminders. Additive. */
+        /** V7 → v8: tasks & reminders. Additive. */
         private val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `reminders` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `notes` TEXT NOT NULL, `dueAt` INTEGER NOT NULL, `repeat` INTEGER NOT NULL, `done` INTEGER NOT NULL, `alarm` INTEGER NOT NULL, `source` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
             }
         }
-        /** v8 → v9 (v1.7.57): a page attached to a reminder. Additive. */
+        /** V8 → v9: a page attached to a reminder. Additive. */
         private val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `reminders` ADD COLUMN `url` TEXT NOT NULL DEFAULT ''")
             }
         }
+        /** v9 → v10: protected media permission per site. Additive. */
+        private val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `site_permissions` ADD COLUMN `protectedMedia` INTEGER")
+            }
+        }
+        private val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                for (c in listOf("motion", "clipboard", "sound", "downloads"))
+                    db.execSQL("ALTER TABLE `site_permissions` ADD COLUMN `" + c + "` INTEGER")
+            }
+        }
         @Volatile private var instance: AppDb? = null
         fun get(context: Context): AppDb = instance ?: synchronized(this) {
-            // allowMainThreadQueries: v1.2.1 parity — all DBs are tiny local SQLite tables
+            // AllowMainThreadQueries: parity — all DBs are tiny local SQLite tables
             // (bookmarks/history/passwords), sync UI reads are sub-millisecond. Losing this flag
-            // in the v1.3.0 rewrite caused IllegalStateException on every sync DAO call:
-            // wrapped calls failed silently (empty bookmarks/home/suggestions) and unwrapped
-            // ones crashed panels & settings screens.
+            // in the rewrite caused IllegalStateException on every sync DAO call: wrapped calls
+            // failed silently (empty bookmarks/home/suggestions) and unwrapped ones crashed
+            // panels & settings screens.
             instance ?: Room.databaseBuilder(context.applicationContext, AppDb::class.java, "zephyr.db")
                 .allowMainThreadQueries()
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
-                .fallbackToDestructiveMigration()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                // Never wipe the user's data because an upgrade path is missing: that must
+                // fail loudly and be fixed. Only a downgrade (a newer schema an older
+                // version cannot read) starts over.
+                .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
                 .also { instance = it }
         }

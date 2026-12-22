@@ -16,7 +16,7 @@ import com.zephyr.browser.R
 import com.zephyr.browser.ui.DragCloseTarget
 
 /**
- * v1.7.25b: the minimized AI Assistant — a draggable in-app bubble.
+ * The minimized AI Assistant — a draggable in-app bubble.
  *
  * Closing the chat no longer throws the conversation away: the sheet collapses
  * into this bubble, the dialogue stays in [AiChatStore], and one tap brings the
@@ -53,8 +53,7 @@ object AiFloatingBubble {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR, intArrayOf(AiUi.ACCENT, AiUi.ACCENT_2)
             ).apply { shape = GradientDrawable.OVAL }
-            // v1.7.26 (user: «у кнопки ИИ взади некрасивая квадратная тень»):
-            // the default outline provider traces the VIEW BOUNDS, so the
+            // The default outline provider traces the VIEW BOUNDS, so the
             // elevation shadow under a circular button was a square. Trace the
             // oval explicitly and clip to it.
             outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -63,7 +62,7 @@ object AiFloatingBubble {
                 }
             }
             clipToOutline = true
-            // v1.7.38: no elevation — the user sees the square shadow, not the glow
+            // No elevation — the user sees the square shadow, not the glow
             elevation = 0f
             layoutParams = FrameLayout.LayoutParams(size, size)
         }
@@ -105,10 +104,8 @@ object AiFloatingBubble {
         var dragging = false
         var downAt = 0L
 
-        // v1.7.28 (user: «сделай плавающей кнопке возможность закрыть её
-        // перетаскиванием в центр снизу, похожая схема как у плавающего
-        // плеера»): the drop target appears the moment a drag starts, arms when
-        // the bubble hovers over it, and swallows the bubble on release.
+        // The drop target appears the moment a drag starts, arms when the
+        // bubble hovers over it, and swallows the bubble on release.
         val closeTarget = DragCloseTarget.attach(ctx, content, bottomMarginDp = 34)
         target = closeTarget
 
@@ -208,8 +205,8 @@ object AiFloatingBubble {
         holder.alpha = 0f
         holder.scaleX = 0.6f; holder.scaleY = 0.6f
         holder.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).withEndAction {
-            // v1.7.26: a short pulse when an answer landed while minimized, so
-            // the badge is not the only thing announcing it
+            // A short pulse when an answer landed while minimized, so the
+            // badge is not the only thing announcing it
             if (unread > 0) {
                 bubble.animate().scaleX(1.18f).scaleY(1.18f).setDuration(220).withEndAction {
                     bubble.animate().scaleX(1f).scaleY(1f).setDuration(220).start()

@@ -9,8 +9,8 @@ import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 
 /**
- * v1.7.25: shared add/edit/pick dialogs for AI model profiles.
- * Used both by the chat window (quick switch) and by Settings → ИИ Помощник.
+ * Shared add/edit/pick dialogs for AI model profiles. Used both by the chat
+ * window (quick switch) and by Settings → AI Assistant.
  */
 object AiModelDialogs {
 
@@ -55,7 +55,7 @@ object AiModelDialogs {
         promptEt.setSingleLine(false)
         promptEt.maxLines = 4
 
-        // v1.7.51: reasoning effort, chosen per model
+        // Reasoning effort, chosen per model
         var think = existing?.thinking ?: "auto"
         val thinkRow = TextView(ctx).apply {
             text = ctx.getString(R.string.think_title) + ": " + thinkLabel(ctx, think)
@@ -132,16 +132,16 @@ object AiModelDialogs {
     }
 
     /**
-     * Model picker. v1.7.25b: the old AlertDialog with a radio list and three
-     * stacked buttons was replaced by [AiModelsSheet] — one tap selects, the
-     * row's pencil edits, one button at the bottom adds.
+     * Model picker. The old AlertDialog with a radio list and three stacked
+     * buttons was replaced by [AiModelsSheet] — one tap selects, the row's
+     * pencil edits, one button at the bottom adds.
      */
     fun pickModel(ctx: Context, onChanged: () -> Unit) = AiModelsSheet.show(ctx, onChanged)
 
     /** Picking and managing live in the same sheet now. */
     fun manage(ctx: Context, onChanged: () -> Unit) = AiModelsSheet.show(ctx, onChanged)
 
-    /** v1.7.51: the reasoning levels, in the order they appear in the picker. */
+    /** The reasoning levels, in the order they appear in the picker. */
     val THINK_MODES = listOf("auto", "off", "low", "medium", "high")
 
     fun thinkLabel(ctx: Context, mode: String): String = ctx.getString(
@@ -167,7 +167,7 @@ object AiModelDialogs {
 
     fun pickThinking(ctx: Context, current: String, model: String, onPick: (String) -> Unit) {
         val labels = THINK_MODES.map { thinkLabel(ctx, it) }.toTypedArray()
-        // v1.7.53: say up front whether this model is likely to honour it
+        // Say up front whether this model is likely to honour it
         val note = when {
             model.isBlank() -> ""
             AiClient.looksLikeReasoningModel(model) ->
@@ -175,8 +175,8 @@ object AiModelDialogs {
             else -> "\n\n" + ctx.getString(R.string.think_unknown, model)
         }
         ZDialogBuilder(ctx)
-            // v1.7.98: same fix as pickNumber — a message would have replaced
-            // the list of depths entirely.
+            // Same fix as pickNumber — a message would have replaced the list
+            // of depths entirely.
             .setCustomTitle(com.zephyr.browser.settings.SettingsUi.dialogTitle(
                 ctx, ctx.getString(R.string.think_title),
                 ctx.getString(R.string.think_hint) + note))

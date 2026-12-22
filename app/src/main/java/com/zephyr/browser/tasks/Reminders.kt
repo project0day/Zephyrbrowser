@@ -23,7 +23,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.54: the alarm side of «Дела» — reminders and rendezvous.
+ * The alarm side of "Tasks" — reminders and rendezvous.
  *
  * One exact alarm per pending reminder, keyed by its row id, so editing or
  * deleting a task re-targets exactly that alarm and nothing else. The
@@ -36,7 +36,7 @@ import java.util.Locale
  *    silently never arriving. [canBeExact] lets the UI say which one the user
  *    is getting rather than promising precision it cannot deliver;
  *  - the notification CARRIES the task, so tapping it opens the list and
- *    "Сделано" completes it without opening anything.
+ *    "Done" completes it without opening anything.
  */
 object Reminders {
 
@@ -168,7 +168,7 @@ object Reminders {
 
     fun timeText(at: Long): String = fmt("HH:mm").format(Date(at))
 
-    /** "Сегодня, 14:30" / "Завтра, 09:00" / "12 марта, 09:00". */
+    /** "Today, 14:30" / "Tomorrow, 09:00" / "12 March, 09:00". */
     fun whenText(ctx: Context, at: Long): String {
         val day = dayKey(at)
         val today = dayKey(System.currentTimeMillis())
@@ -233,10 +233,10 @@ object Reminders {
             ensureChannels(ctx)
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-            // v1.7.57: a reminder about a page opens THAT page; one about a
-            // task opens the list. Landing on a list and having to remember
+            // A reminder about a page opens THAT page; one about a task
+            // opens the list. Landing on a list and having to remember
             // which link it was defeats the point of attaching one.
-            val target = Intent(ctx, MainActivity::class.java)
+            val target = com.zephyr.browser.InternalEntry.intent(ctx)
                 .setAction(Intent.ACTION_VIEW)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             if (r.url.startsWith("http", true)) target.data = android.net.Uri.parse(r.url)
@@ -309,8 +309,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
                     else -> {
                         if (r.done) return@launch
-                        // v1.7.57: a job does the work instead of announcing it.
-                        // Same alarm, same repeats — only the payload differs.
+                        // A job does the work instead of announcing it. Same
+                        // alarm, same repeats — only the payload differs.
                         if (AgentJobs.isJob(r)) AgentJobs.run(app, r)
                         else Reminders.notify(app, r)
                         if (r.repeat != Reminders.ONCE) {
@@ -322,8 +322,6 @@ class ReminderReceiver : BroadcastReceiver() {
                         // alarm is left armed for it
                     }
                 }
-                // v1.9.14 (user: «в виджетах не обновляется инфа и дела»).
-                //
                 // The widget's contract is "whoever changed the list repaints
                 // it" (see tasks_widget_info.xml). This receiver is where a
                 // task is most often finished — the Done and Snooze buttons on

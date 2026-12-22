@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Site permissions: the request dialog, the site sheet and Settings → Site settings. -->
+<resources>
+    <string name="sp_title">Website-Berechtigungen</string>
+    <string name="sp_location">Standort</string>
+    <string name="sp_camera">Kamera</string>
+    <string name="sp_mic">Mikrofon</string>
+    <string name="sp_protected">geschützte Inhalte</string>
+    <string name="sp_request_msg">%1$s möchte verwenden: %2$s</string>
+    <string name="sp_protected_note">Geschützte Inhalte (lizenzierte Videos und Musik) ermöglichen der Website, dieses Gerät zu erkennen.</string>
+    <string name="sp_once">Nur dieses Mal</string>
+    <string name="sp_reset">Zurücksetzen</string>
+</resources>

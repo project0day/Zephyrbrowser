@@ -8,8 +8,7 @@ import java.io.File
 import java.nio.ByteBuffer
 
 /**
- * v1.7.9 (user: «Найденные видео — опция хорошая, но ничего не парсится»):
- * merges the two ADAPTIVE YouTube streams — a video-only file and an
+ * Merges the two ADAPTIVE YouTube streams — a video-only file and an
  * audio-only file — into a single playable .mp4.
  *
  * DownloadEngine.enqueueMuxDownload fetches both streams into cacheDir temp

@@ -13,10 +13,6 @@ import com.zephyr.browser.MainActivity
 import com.zephyr.browser.R
 
 /**
- * v1.7.68 (user: «я не могу смотреть долго, когда ИИ думает — сворачиваю
- * приложение, и работа прерывается; надо, чтобы помощник работал всегда, пока
- * не закончит»).
- *
  * A backgrounded app is not killed immediately, but Android is free to freeze
  * its threads and drop its sockets whenever it needs the memory — and a long
  * answer is exactly when that happens. Nothing in the app told the system that
@@ -98,7 +94,7 @@ class AiKeepAliveService : Service() {
             ensureChannel(ctx)
             val open = PendingIntent.getActivity(
                 ctx, NOTIF_ID,
-                Intent(ctx, MainActivity::class.java)
+                com.zephyr.browser.InternalEntry.intent(ctx)
                     .setAction(Intent.ACTION_VIEW)
                     .putExtra(MainActivity.EXTRA_ACTION, "ai")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),

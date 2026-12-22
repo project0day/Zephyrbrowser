@@ -23,11 +23,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.6 (user: «Резервная копия — отдельное окно в настройках, убери пункт из
- * Основных; в резервную копию будем расширять возможности: история, конфигурация
- * VPN итд»): dedicated screen — WHAT to include (bookmarks / quick tiles /
- * history / settings / VPN configs), weekly AUTO-BACKUP into Downloads/Zephyr
- * with a notification, the last-copy stamp, manual export/import (SAF).
+ * Dedicated screen — WHAT to include (bookmarks / quick tiles / history /
+ * settings / VPN configs), weekly AUTO-BACKUP into Downloads/Zephyr with a
+ * notification, the last-copy stamp, manual export/import (SAF).
  */
 class BackupPrefsFragment : Fragment() {
 
@@ -54,7 +52,7 @@ class BackupPrefsFragment : Fragment() {
         includeRow("history", R.drawable.ic_history, R.string.bk_history)
         includeRow("settings", R.drawable.ic_settings, R.string.bk_settings)
         includeRow("vpn", R.drawable.ic_vpn, R.string.bk_vpn)
-        // v1.7.7 (user: «бэкап паролей в общий JSON»): passwords + cards + autofill
+        // Passwords + cards + autofill
         includeRow("pw", R.drawable.ic_key, R.string.bk_passwords)
 
         // ---- weekly auto-backup ----
@@ -69,20 +67,18 @@ class BackupPrefsFragment : Fragment() {
         // ---- last copy stamp ----
         val lastRow = SettingsUi.clickRow(ctx, R.drawable.ic_info, lastBackupText(), null) { }
         lastRow.isClickable = false
-        // v1.7.80 FIX: child 2 of this row is the chevron, not a label, so the
-        // cast always produced null and the stamp never refreshed after a
-        // backup — it only ever updated when the screen was rebuilt.
+        // Child 2 of this row is the chevron, not a label, so the cast always
+        // produced null and the stamp never refreshed after a backup — it only
+        // ever updated when the screen was rebuilt.
         lastBackupView = firstTextView(lastRow)
         col.addView(lastRow)
 
-        // ---- manual export / import ----
-        // v1.7.80 (user: «два последних пункта надо красиво в две строчки, они
-        // криво расписаны»). They were built with clickRow, whose fourth
-        // argument is the right-hand VALUE slot — a single line, right-aligned,
-        // meant for a short state like «вкл». Two full sentences went in there
-        // and were squeezed against the chevron. clickRowSummary puts the same
-        // text where it belongs: a second line under the title, like every
-        // other described row in Settings.
+        // Manual export / import ----. They were built with clickRow, whose
+        // fourth argument is the right-hand VALUE slot — a single line,
+        // right-aligned, meant for a short state like "on". Two full sentences
+        // went in there and were squeezed against the chevron. clickRowSummary
+        // puts the same text where it belongs: a second line under the title,
+        // like every other described row in Settings.
         col.addView(SettingsUi.sectionHeader(ctx, getString(R.string.set_backup)))
         col.addView(SettingsUi.clickRowSummary(ctx, R.drawable.ic_upload, getString(R.string.bk_now),
             getString(R.string.bk_now_sum)) { pickBackupExport() })
@@ -133,8 +129,8 @@ class BackupPrefsFragment : Fragment() {
 
     private fun doBackupExport(uri: Uri) {
         val ctx = context ?: return
-        // v1.7.7: optional FILE PASSWORD — the whole backup is AES-256-GCM encrypted
-        // (PBKDF2 120k); strongly suggested when passwords are included.
+        // Optional FILE PASSWORD — the whole backup is AES-256-GCM encrypted (PBKDF2
+        // 120k); strongly suggested when passwords are included.
         val wantsPw = "pw" in Prefs.backupInclude
         val input = android.widget.EditText(ctx).apply {
             hint = getString(R.string.bk_file_password_hint)
@@ -142,10 +138,10 @@ class BackupPrefsFragment : Fragment() {
             transformationMethod = android.text.method.PasswordTransformationMethod()
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
-        // v1.8.6 (audit A-005): the password is no longer optional *for the
-        // vault*. Leaving it empty now exports everything except passwords and
-        // cards, instead of writing them in clear — and that has to be said
-        // here, because a section disappearing silently is its own bug.
+        // (audit A-005): the password is no longer optional *for the vault*.
+        // Leaving it empty now exports everything except passwords and cards,
+        // instead of writing them in clear — and that has to be said here,
+        // because a section disappearing silently is its own bug.
         ZDialogBuilder(ctx)
             .setTitle(R.string.bk_file_password)
             .setMessage(if (wantsPw) getString(R.string.bk_password_required) else null)
@@ -172,7 +168,7 @@ class BackupPrefsFragment : Fragment() {
             withContext(Dispatchers.Main) {
                 when {
                     n >= 0 -> Toast.makeText(ctx, getString(R.string.backup_imported_fmt, n), Toast.LENGTH_LONG).show()
-                    // v1.7.7: password-protected file → ask, then retry
+                    // Password-protected file → ask, then retry
                     n == -2 -> askImportPassword(uri)
                     n == -3 -> {
                         Toast.makeText(ctx, R.string.bk_wrong_password, Toast.LENGTH_SHORT).show()

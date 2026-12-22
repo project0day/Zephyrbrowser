@@ -23,11 +23,11 @@ import com.zephyr.browser.R
 import com.zephyr.browser.TabManager
 
 /**
- * Tab switcher (v1.4.1 premium redesign):
- * - NO segmented "Обычные/Приватные" bar — compact ICON tabs live in the HEADER row,
- *   centered, aligned with the «Вкладки» title (user request);
- * - cards are full-bleed page THUMBNAILS with the favicon + title + domain overlaid
- *   INSIDE the card on a bottom scrim (user request: "вся инфа внутри макета");
+ * Tab switcher:
+ * - NO segmented "Regular/Private" bar — compact ICON tabs live in the HEADER row,
+ *   centered, aligned with the "Tabs" title (user request);
+ * - Cards are full-bleed page THUMBNAILS with the favicon + title + domain overlaid
+ *   INSIDE the card on a bottom scrim;
  * - fresh capture on open (MainActivity.captureAllThumbnails) so the current tab
  *   always shows a real screenshot; tabs without a preview get a branded
  *   favicon placeholder instead of the old house icon;
@@ -45,12 +45,12 @@ class TabSwitcherView @JvmOverloads constructor(
     var onNewTab: ((Boolean) -> Unit)? = null
     var onCloseAll: ((Boolean) -> Unit)? = null
 
-    /** v1.7.4: back/exit button in the header — the user reported there was NO
+    /** Back/exit button in the header — the user reported there was NO
      *  visible way out of the tabs screen (only the system back gesture);
      *  wired by MainActivity to closeTabSwitcher(). */
     var onBack: (() -> Unit)? = null
 
-    /** v1.5.0: fired whenever the DISPLAYED section changes (regular ⇄ private) so the
+    /** Fired whenever the DISPLAYED section changes (regular ⇄ private) so the
      *  host activity can re-tint the system bars + toolbar to match (purple while the
      *  user browses the private section, even though the current tab is regular). */
     var onSectionChange: ((Boolean) -> Unit)? = null
@@ -58,9 +58,9 @@ class TabSwitcherView @JvmOverloads constructor(
     /** Which section is displayed (drives the whole palette — leak fix). */
     private var incognitoSection = false
 
-    // v1.7.7: live search over tab titles/urls (empty = show everything)
+    // Live search over tab titles/urls (empty = show everything)
     private var searchQuery = ""
-    // v1.7.7: group names the user collapsed (header chevron)
+    // Group names the user collapsed (header chevron)
     private val collapsedGroups = mutableSetOf<String>()
 
     // chrome
@@ -74,7 +74,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private lateinit var tabPrivateIcon: ImageButton
     private lateinit var tabRegularCount: TextView
     private lateinit var tabPrivateCount: TextView
-    // v1.7.7: search row + create-group action row
+    // Search row + create-group action row
     private lateinit var searchBox: LinearLayout
     private lateinit var searchInput: android.widget.EditText
     private lateinit var btnSearch: ImageButton
@@ -97,8 +97,8 @@ class TabSwitcherView @JvmOverloads constructor(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(10), dp(8), dp(4))
 
-            // v1.7.4: explicit BACK button at the very left — a visible exit from the
-            // tabs screen that does not rely on the system back gesture.
+            // Explicit BACK button at the very left — a visible exit from the tabs
+            // screen that does not rely on the system back gesture.
             addView(ImageButton(context).apply {
                 setImageResource(R.drawable.ic_back)
                 background = circularRipple(0)
@@ -180,7 +180,7 @@ class TabSwitcherView @JvmOverloads constructor(
                 addView(tabPrivate)
             })
 
-            // v1.7.7: SEARCH over open tabs (title/url) — toggles the search row
+            // SEARCH over open tabs (title/url) — toggles the search row
             addView(ImageButton(context).apply {
                 setImageResource(R.drawable.ic_search)
                 background = circularRipple(0)
@@ -210,7 +210,7 @@ class TabSwitcherView @JvmOverloads constructor(
             }.also { btnCloseAll = it })
         })
 
-        // ---- v1.7.7: live search row (GONE until the header search icon is tapped) ----
+        // Live search row (GONE until the header search icon is tapped) ----
         searchBox = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -235,7 +235,7 @@ class TabSwitcherView @JvmOverloads constructor(
         }
         root.addView(searchBox)
 
-        // ---- v1.7.7: «Создать группу» action row (regular section only) ----
+        // "Create group" action row (regular section only) ----
         groupActionRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(14), dp(2), dp(14), dp(4))
@@ -328,14 +328,14 @@ class TabSwitcherView @JvmOverloads constructor(
         setBackgroundColor(sectionBg(incognitoSection))
     }
 
-    /** v1.9.20: set by MainActivity.openTabSwitcher — the next refresh plays the cascade */
+    /** Set by MainActivity.openTabSwitcher — the next refresh plays the cascade */
     var playEntrance = false
 
     fun refresh() {
         val mgr = tabManager() ?: return
         var tabs = if (incognitoSection) mgr.privateTabs() else mgr.regularTabs()
         setBackgroundColor(sectionBg(incognitoSection))
-        // v1.7.7: live search — filter cards by title/url before sectioning
+        // Live search — filter cards by title/url before sectioning
         if (searchQuery.isNotEmpty()) {
             val q = searchQuery.lowercase()
             tabs = tabs.filter {
@@ -344,13 +344,12 @@ class TabSwitcherView @JvmOverloads constructor(
                     it.group.lowercase().contains(q)
             }
         }
-        // v1.7.7: search row + create-group row visibility
+        // Search row + create-group row visibility
         searchBox.visibility = if (searchBox.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         groupActionRow.visibility =
             if (!incognitoSection && searchQuery.isEmpty()) View.VISIBLE else View.GONE
-        // v1.9.20 (user: «закрытие вкладки — чёрное мерцание»): a rebuild keeps
-        // the list height for one layout pass, so the ScrollView does not snap to
-        // the top while the grid is re-created
+        // A rebuild keeps the list height for one layout pass, so the ScrollView
+        // does not snap to the top while the grid is re-created
         if (list.height > 0) {
             list.minimumHeight = list.height
             list.post { list.minimumHeight = 0 }
@@ -360,27 +359,27 @@ class TabSwitcherView @JvmOverloads constructor(
         val currentId = mgr.current?.id
         emptyView.visibility = if (tabs.isEmpty()) View.VISIBLE else View.GONE
 
-        // v1.5.0 FIX 1: TRUE 2-column grid (was 42%-width cards in CENTER_HORIZONTAL rows —
-        // a lone card in the last row floated in the middle of the screen and the whole
-        // grid "wandered" left/right). Each card is exactly half of the row's content
-        // width: (screen - 2*12dp list padding - 10dp gap) / 2; rows are left-aligned so
-        // a single trailing card sits in the LEFT column, like Chrome.
-        // v1.5.0 FIX 2: thumb height 0.72 → 0.62 of the card width (cards were too tall).
-        // Grid math uses the view's own width when measured (window insets in landscape
-        // can make displayMetrics.widthPixels wider than the actual content area).
+        // TRUE 2-column grid (was 42%-width cards in CENTER_HORIZONTAL rows — a lone card
+        // in the last row floated in the middle of the screen and the whole grid "wandered"
+        // left/right). Each card is exactly half of the row's content width: (screen -
+        // 2*12dp list padding - 10dp gap) / 2; rows are left-aligned so a single trailing
+        // card sits in the LEFT column, like Chrome. Thumb height 0.72 → 0.62 of the card
+        // width (cards were too tall). Grid math uses the view's own width when measured
+        // (window insets in landscape can make displayMetrics.widthPixels wider than the
+        // actual content area).
         val sidePad = dp(12)
         val gap = dp(10)
         val hostW = if (width > 0) width else resources.displayMetrics.widthPixels
         val cardW = ((hostW - 2 * sidePad - gap) / 2)
             .coerceAtLeast(dp(96))
-        // v1.9.16 (user: «вкладки сплющенные»): portrait phone → tall Chrome-like
-        // cards that show a real chunk of the page; landscape keeps the low card.
+        // Portrait phone → tall Chrome-like cards that show a real chunk of the
+        // page; landscape keeps the low card.
         val portrait = resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val thumbH = (cardW * if (portrait) 1.25f else 0.62f).toInt()
 
-        // v1.7.6 (user: «Группы вкладок — папки в переключателе»): ungrouped tabs
-        // first, then one section per named group with a folder header. Long-press
-        // a card to (re)assign its group; the header's × closes the whole group.
+        // Ungrouped tabs first, then one section per named group with a folder
+        // header. Long-press a card to (re)assign its group; the header's × closes
+        // the whole group.
         fun renderGrid(group: List<TabManager.Tab>) {
             var row: LinearLayout? = null
             for ((i, tab) in group.withIndex()) {
@@ -409,14 +408,14 @@ class TabSwitcherView @JvmOverloads constructor(
             }
         }
 
-        // v1.7.7: PINNED tabs get their own first section (pin badge, never evicted,
-        // kept by «close all» unless explicitly chosen); then ungrouped; then groups.
+        // PINNED tabs get their own first section (pin badge, never evicted, kept by
+        // «close all» unless explicitly chosen); then ungrouped; then groups.
         val pinned = tabs.filter { it.pinned }
         val unpinned = tabs.filter { !it.pinned }
         val ungrouped = unpinned.filter { it.group.isEmpty() }
         val groups = linkedMapOf<String, MutableList<TabManager.Tab>>()
         for (t in unpinned) if (t.group.isNotEmpty()) groups.getOrPut(t.group) { mutableListOf() }.add(t)
-        // empty-but-registered groups still show (v1.7.7 «Создать группу» button)
+        // Empty-but-registered groups still show
         for (g in mgr.allGroups()) if (!groups.containsKey(g)) groups[g] = mutableListOf()
 
         if (pinned.isNotEmpty()) {
@@ -437,20 +436,19 @@ class TabSwitcherView @JvmOverloads constructor(
 
         styleChrome(tabs.size, mgr.regularTabs().size, mgr.privateTabs().size)
         styleFab()
-        // v1.5.1 motion: cards cascade in as a row-major wave (only when actually on
-        // screen; openTabSwitcher() already plays its own container pop-in).
-        // v1.9.20: only when the switcher OPENS — replaying it after every close
-        // blanked the whole grid and faded it back in (the «black flicker»)
+        // Motion: cards cascade in as a row-major wave (only when actually on
+        // screen; openTabSwitcher() already plays its own container pop-in). Only
+        // when the switcher OPENS — replaying it after every close blanked the whole
+        // grid and faded it back in (the «black flicker»)
         if (playEntrance && com.zephyr.browser.Prefs.tabsOpenAtCurrent) revealOnOpen(currentCard)
         if (isShown && playEntrance) Anim.cascade(list, columns = 2)
         playEntrance = false
     }
 
     /**
-     * v1.9.23 (user: «при открытии вкладок должна открываться последняя, а не
-     * первые — так в Kiwi и Chrome»): the switcher opens scrolled to the tab on
-     * screen (newest tabs are at the end, so that is normally the bottom); when
-     * this section does not hold it (private section, filtered out), to the end.
+     * The switcher opens scrolled to the tab on screen (newest tabs are at the
+     * end, so that is normally the bottom); when this section does not hold it
+     * (private section, filtered out), to the end.
      */
     private fun revealOnOpen(card: View?) {
         androidx.core.view.OneShotPreDrawListener.add(list) {
@@ -465,7 +463,7 @@ class TabSwitcherView @JvmOverloads constructor(
         }
     }
 
-    /** v1.7.7: slim section label row (Закреплённые / Вкладки). */
+    /** Slim section label row (Pinned / Tabs). */
     private fun sectionLabel(iconRes: Int, label: String, count: Int, tint: Int): View {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -494,11 +492,10 @@ class TabSwitcherView @JvmOverloads constructor(
         return row
     }
 
-    /** v1.7.7: «Создать группу» — named-group dialog; groups may stay EMPTY until
-     *  tabs are assigned (they render as an empty folder section).
-     *  v1.7.8 (user: «группы-папки с иконками и цветами — выбор эмодзи/цвета для
-     *  группы вкладок»): the dialog grew an EMOJI strip + a COLOR swatch row —
-     *  the group badge in the switcher uses both. */
+    /** "Create group" — named-group dialog; groups may stay EMPTY until
+     *  Tabs are assigned (they render as an empty folder section). The dialog
+     *  grew an EMOJI strip + a COLOR swatch row — the group badge in the
+     *  switcher uses both. */
     private val GROUP_EMOJIS = listOf(
         "📁", "💼", "🎮", "🛒", "🎬", "🎵", "📚", "✈️", "🍔", "⚽",
         "💻", "🔬", "🎨", "💬", "📷", "🔥", "🌟", "❤️", "🌍", "🚗")
@@ -557,10 +554,10 @@ class TabSwitcherView @JvmOverloads constructor(
         }
         emojiScroll.addView(emojiRow)
         col.addView(emojiScroll)
-        // color swatches — v1.7.10: the row got its own HorizontalScrollView like
-        // the emoji strip above (the 8th swatch used to be clipped on narrow
-        // screens with no way to reach it); swatches shrunk to 30dp with 8dp
-        // gaps so all 8 colors usually fit without scrolling at all.
+        // Color swatches — the row got its own HorizontalScrollView like the
+        // emoji strip above (the 8th swatch used to be clipped on narrow screens
+        // with no way to reach it); swatches shrunk to 30dp with 8dp gaps so all
+        // 8 colors usually fit without scrolling at all.
         col.addView(TextView(ctx).apply {
             text = context.getString(R.string.tg_color)
             textSize = 12f
@@ -617,7 +614,7 @@ class TabSwitcherView @JvmOverloads constructor(
         }
     }
 
-    /** v1.7.7: rename dialog for an existing group (v1.7.8: badge editable too). */
+    /** Rename dialog for an existing group. */
     private fun showRenameGroupDialog(old: String) {
         val mgr = tabManager() ?: return
         val meta = mgr.groupMeta[old]
@@ -634,7 +631,7 @@ class TabSwitcherView @JvmOverloads constructor(
         }
     }
 
-    /** v1.7.7: ⋯ menu on a group header — rename / close / empty (tabs stay). */
+    /** ⋯ menu on a group header — rename / close / empty (tabs stay). */
     private fun showGroupMenu(name: String, count: Int, groupTabs: () -> List<TabManager.Tab>) {
         val mgr = tabManager() ?: return
         val options = listOf(
@@ -663,10 +660,10 @@ class TabSwitcherView @JvmOverloads constructor(
             .show()
     }
 
-    /** v1.7.6: section header for a named tab group with a close-group button.
-     *  v1.7.7: PREMIUM — accent folder badge, collapse chevron (tap header),
-     *  ⋯ menu (rename / empty / close), count pill.
-     *  v1.7.8: the badge shows the group's EMOJI on its chosen COLOR. */
+    /** Section header for a named tab group with a close-group button.
+     *  PREMIUM — accent folder badge, collapse chevron (tap header), ⋯ menu
+     *  (rename / empty / close), count pill. The badge shows the group's
+     *  EMOJI on its chosen COLOR. */
     private fun groupHeader(name: String, count: Int, collapsed: Boolean, groupTabs: () -> List<TabManager.Tab>): View {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -741,11 +738,11 @@ class TabSwitcherView @JvmOverloads constructor(
     }
 
     /**
-     * v1.7.7 PREMIUM long-press sheet (user: «сделай красивую систему групп»):
-     *  - Закрепить / Открепить (pinned section + LRU immunity);
+     * Long-press sheet:
+     *  - Pin / Unpin (pinned section + LRU immunity);
      *  - add to any EXISTING group (one tap, folder rows with counts);
-     *  - Новая группа (name dialog);
-     *  - Убрать из группы / Закрыть вкладку.
+     *  - New group (name dialog);
+     *  - Remove from group / Close tab.
      */
     private fun showGroupDialog(tab: TabManager.Tab) {
         val mgr = tabManager() ?: return
@@ -840,7 +837,7 @@ class TabSwitcherView @JvmOverloads constructor(
             }
         }
         sRow(R.drawable.ic_folder_add, context.getString(R.string.tg_new_group), bold = true) {
-            // v1.7.8: the long-press "new group" path now opens the same premium
+            // The long-press "new group" path now opens the same premium
             // emoji+color editor instead of a bare name input
             showGroupEditor(R.string.tg_new_group, "", "📁", GROUP_COLORS.first()) { name, emoji, color ->
                 if (mgr.createGroup(name, emoji, color)) {
@@ -918,7 +915,7 @@ class TabSwitcherView @JvmOverloads constructor(
 
     // ---------------- card ----------------
 
-    /** v1.9.16: scale the preview to the card width and anchor it to the TOP of the page. */
+    /** Scale the preview to the card width and anchor it to the TOP of the page. */
     private fun topCrop(iv: ImageView, bmp: Bitmap, cardW: Int) {
         iv.scaleType = ImageView.ScaleType.MATRIX
         val s = cardW.toFloat() / bmp.width.coerceAtLeast(1)
@@ -928,7 +925,7 @@ class TabSwitcherView @JvmOverloads constructor(
     private fun tabCard(tab: TabManager.Tab, cardW: Int, thumbH: Int): View {
         val isCurrent = tabManager()?.current?.id == tab.id
         val inc = incognitoSection
-        // v1.9.22: home tabs all show the one shared picture of the home screen
+        // Home tabs all show the one shared picture of the home screen
         val shot: Bitmap? = if (tab.isHome) tabManager()?.homePreviewFor(tab.incognito) else tab.thumbnail
 
         val card = FrameLayout(context).apply {
@@ -938,9 +935,9 @@ class TabSwitcherView @JvmOverloads constructor(
             setOnClickListener { v -> onSelect?.invoke(tab, v) }
         }
 
-        // full-bleed background: rounded + (thumbnail | branded placeholder | home mock)
-        // v1.5.0 FIX 3: home-tab cards sit on the plain theme SURFACE so the mock's
-        // surfaceVariant tiles are visible (incognito: the #241A3D surface family).
+        // Full-bleed background: rounded + (thumbnail | branded placeholder | home mock)
+        // home-tab cards sit on the plain theme SURFACE so the mock's surfaceVariant
+        // tiles are visible (incognito: the #241A3D surface family).
         val bg = GradientDrawable().apply {
             cornerRadius = dp(18).toFloat()
             setColor(if (tab.isHome) {
@@ -951,12 +948,10 @@ class TabSwitcherView @JvmOverloads constructor(
         }
         card.background = bg
         card.clipToOutline = true
-        // v1.7.41 (user: «добавь тонкий контур макетов во вкладках»); v1.7.43
-        // FIX (user: «контуры появляются и тут же пропадают на лету»): the
-        // stroke was on the BACKGROUND, so the screenshot — a MATCH_PARENT
-        // child — painted straight over it the moment it loaded. That is why it
-        // flashed only while the placeholder was up. A foreground outline is
-        // drawn after the children, so it survives.
+        // FIX: the stroke was on the BACKGROUND, so the screenshot — a
+        // MATCH_PARENT child — painted straight over it the moment it loaded.
+        // That is why it flashed only while the placeholder was up. A
+        // foreground outline is drawn after the children, so it survives.
         card.foreground = GradientDrawable().apply {
             cornerRadius = dp(18).toFloat()
             setColor(0x00000000)
@@ -970,9 +965,9 @@ class TabSwitcherView @JvmOverloads constructor(
         }
 
         if (shot != null && !shot.isRecycled) {
-            // v1.5.1 PRIVACY: the PRIVATE section never shows a readable screenshot —
-            // the capture is downscale/upscale-blurred (works on every API level, no
-            // RenderEffect needed) and a branded incognito badge sits on top.
+            // The PRIVATE section never shows a readable screenshot — the capture is
+            // downscale/upscale-blurred (works on every API level, no RenderEffect
+            // needed) and a branded incognito badge sits on top.
             val shown = if (inc) blurredShot(shot) else shot
             card.addView(ImageView(context).apply {
                 setImageBitmap(shown)
@@ -990,9 +985,9 @@ class TabSwitcherView @JvmOverloads constructor(
                 card.addView(incognitoBadge())
             }
         } else {
-            // v1.4.2 FIX 4: evicted/restarted tabs — pull the PERSISTED preview from disk
+            // Evicted/restarted tabs — pull the PERSISTED preview from disk
             // asynchronously; until it lands (or if none) show the branded placeholder,
-            // or — v1.5.0 FIX 3 — the branded HOME MOCK for home tabs.
+            // or — the branded HOME MOCK for home tabs.
             val asyncShot = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 visibility = View.GONE
@@ -1004,13 +999,12 @@ class TabSwitcherView @JvmOverloads constructor(
             card.addView(placeholder)
             val mgr = tabManager()
             if (mgr != null && !tab.isHome) mgr.loadPersistedThumbnail(tab) { bmp ->
-                // the switcher may have been rebuilt/closed meanwhile — only touch a card
-                // that is still attached and whose tab has no newer in-memory preview
-                // v1.9.22 (user: «сменил тему — во вкладках превью пропали, видны
-                // логотипы»): the loader keeps the decoded preview as tab.thumbnail
-                // BEFORE this callback — the old «thumbnail == null» test then turned
-                // the very bitmap away. The card may also not be attached yet (built
-                // during the activity re-creation): a detached ImageView takes it fine.
+                // The switcher may have been rebuilt/closed meanwhile — only touch a card
+                // that is still attached and whose tab has no newer in-memory preview:
+                // the loader keeps the decoded preview as tab.thumbnail BEFORE this
+                // callback — the old «thumbnail == null» test then turned the very bitmap
+                // away. The card may also not be attached yet (built during the activity
+                // re-creation): a detached ImageView takes it fine.
                 val newer = tab.thumbnail?.takeIf { !it.isRecycled && it !== bmp }
                 if (bmp != null && !bmp.isRecycled && newer == null) {
                     asyncShot.setImageBitmap(bmp)
@@ -1042,8 +1036,8 @@ class TabSwitcherView @JvmOverloads constructor(
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }.also { iv ->
                 if (tab.isHome) {
-                    // v1.7.5: home cards carry the Zephyr mark — never a leftover
-                    // site favicon (user: «внизу почему-то логотип Википедии»).
+                    // Home cards carry the Zephyr mark — never a leftover site
+                    // favicon.
                     iv.setImageBitmap(zephyrMark())
                 } else if (shot != null && !shot.isRecycled) {
                     // over a real thumbnail → small bright favicon
@@ -1064,7 +1058,7 @@ class TabSwitcherView @JvmOverloads constructor(
             addView(caption)
         })
 
-        // v1.7.7: PIN badge over the thumbnail (top-left, inside)
+        // PIN badge over the thumbnail (top-left, inside)
         if (tab.pinned) {
             card.addView(ImageView(context).apply {
                 setImageResource(R.drawable.ic_pin)
@@ -1092,8 +1086,8 @@ class TabSwitcherView @JvmOverloads constructor(
             imageTintList = android.content.res.ColorStateList.valueOf(0xFFFFFFFF.toInt())
             elevation = dp(4).toFloat()
             contentDescription = context.getString(R.string.close)
-            // v1.9.20 (user: «вкладка закрывается с чёрным мерцанием»): the card
-            // fades/shrinks away first; the grid is rebuilt only after that
+            // The card fades/shrinks away first; the grid is rebuilt only after
+            // that
             setOnClickListener {
                 isEnabled = false
                 card.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).setDuration(150)
@@ -1109,7 +1103,7 @@ class TabSwitcherView @JvmOverloads constructor(
             } catch (_: Exception) {}
         })
 
-        // current tab marker: accent stroke (v1.5.0: honors the user's custom accent)
+        // Current tab marker: accent stroke
         if (isCurrent) {
             (card.background as GradientDrawable).setStroke(dp(2).coerceAtLeast(2),
                 if (inc) 0xFFA78BFA.toInt() else Prefs.accentOrDefault(accentColor()))
@@ -1120,9 +1114,9 @@ class TabSwitcherView @JvmOverloads constructor(
     // ---------------- card content placeholders ----------------
 
     /**
-     * v1.5.1: heavy pixel-blur of a screenshot — downscale to ~18px and upscale back
-     * with bilinear filtering (classic trick, identical visual result to a Gaussian
-     * blur at card size, works on API 24+ without RenderEffect).
+     * Heavy pixel-blur of a screenshot — downscale to ~18px and upscale back with
+     * bilinear filtering (classic trick, identical visual result to a Gaussian blur
+     * at card size, works on API 24+ without RenderEffect).
      */
     private fun blurredShot(src: Bitmap): Bitmap = try {
         val w = 18
@@ -1132,8 +1126,8 @@ class TabSwitcherView @JvmOverloads constructor(
     } catch (_: Exception) { src }
 
     /**
-     * v1.5.1: the unique Zephyr incognito badge drawn over blurred private previews —
-     * a violet gradient disc with the hat-and-glasses mark and a soft glow ring.
+     * The unique Zephyr incognito badge drawn over blurred private previews — a
+     * violet gradient disc with the hat-and-glasses mark and a soft glow ring.
      */
     private fun incognitoBadge(): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -1176,25 +1170,24 @@ class TabSwitcherView @JvmOverloads constructor(
             gravity = Gravity.CENTER
             maxLines = 1
             setPadding(dp(10), dp(8), dp(10), dp(4))
-            // its own width — a default (match-parent) child of this wrap-content
-            // column was cut to the 74dp ring above it («Прива»)
+            // Its own width — a default (match-parent) child of this wrap-content
+            // column was cut to the 74dp ring above it
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         })
     }
 
     /**
-     * v1.5.0 FIX 3: branded HOME MOCK rendered inside a home-tab card when no live
-     * screenshot exists (the CURRENT home tab gets a real capture — see
-     * MainActivity.openTabSwitcher / TabManager.captureHomeThumbnail).
-     * A search pill up top + a 2×3 grid of rounded quick-access tiles — reads as the
-     * Zephyr home page at thumbnail size. The bottom scrim caption draws on top of it.
+     * Branded HOME MOCK rendered inside a home-tab card when no live screenshot exists
+     * (the CURRENT home tab gets a real capture — see MainActivity.openTabSwitcher /
+     * TabManager.captureHomeThumbnail). A search pill up top + a 2×3 grid of rounded
+     * quick-access tiles — reads as the Zephyr home page at thumbnail size. The bottom
+     * scrim caption draws on top of it.
      */
     private fun homeMock(inc: Boolean, cardW: Int): View {
-        // v1.7.5 (user: «у главной сплошной фон — сделай отрисовку пунктов»): the
-        // mock now READS as the real home — search pill up top, round Zephyr mark,
-        // a row of recent-site circles and two recent-item bars (the user's home
-        // shows the recents section).
+        // The mock now READS as the real home — search pill up top, round Zephyr
+        // mark, a row of recent-site circles and two recent-item bars (the user's
+        // home shows the recents section).
         val tileFill = if (inc) 0xCC3B2B5E.toInt()
         else (cardSurface() and 0x00FFFFFF) or (0x80 shl 24)
         val pillFill = if (inc) 0xFF3B2B5E.toInt()
@@ -1290,7 +1283,7 @@ class TabSwitcherView @JvmOverloads constructor(
         }
     }
 
-    /** v1.7.5: tiny branded bitmap for the home card caption / placeholders. */
+    /** Tiny branded bitmap for the home card caption / placeholders. */
     private fun zephyrMark(): Bitmap {
         val s = 40
         val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
@@ -1345,10 +1338,10 @@ class TabSwitcherView @JvmOverloads constructor(
         hdrTitle.setTextColor(headerFg)
         hdrCount.text = context.getString(R.string.ts_count_fmt, shown)
         hdrCount.setTextColor(sub)
-        // v1.7.4: the header back arrow follows the section palette like the title
+        // The header back arrow follows the section palette like the title
         btnBack.imageTintList = android.content.res.ColorStateList.valueOf(headerFg)
         btnCloseAll.imageTintList = android.content.res.ColorStateList.valueOf(sub)
-        // v1.7.7: search + create-group controls follow the section palette
+        // Search + create-group controls follow the section palette
         btnSearch.imageTintList = android.content.res.ColorStateList.valueOf(sub)
         (groupActionRow.getChildAt(0) as? LinearLayout)?.let { pill ->
             (pill.getChildAt(0) as? ImageView)?.imageTintList =
@@ -1368,7 +1361,7 @@ class TabSwitcherView @JvmOverloads constructor(
         }
         styleTab(tabRegular, tabRegularIcon, tabRegularCount, !inc)
         styleTab(tabPrivate, tabPrivateIcon, tabPrivateCount, inc)
-        // v1.5.0: section switch accessibility labels
+        // Section switch accessibility labels
         tabRegular.contentDescription = context.getString(R.string.ts_section_regular)
         tabPrivate.contentDescription = context.getString(R.string.ts_section_private)
         tabRegularCount.text = regularCount.toString()
@@ -1384,7 +1377,7 @@ class TabSwitcherView @JvmOverloads constructor(
         fab.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             orientation = GradientDrawable.Orientation.TL_BR
-            // v1.5.0: custom accent (Prefs) drives the regular-section FAB gradient
+            // Custom accent (Prefs) drives the regular-section FAB gradient
             colors = if (incognitoSection) intArrayOf(0xFF6D28D9.toInt(), 0xFFA78BFA.toInt())
             else {
                 val acc = Prefs.accentOrDefault(accentColor())

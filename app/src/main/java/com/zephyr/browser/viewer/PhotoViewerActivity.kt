@@ -43,8 +43,8 @@ import kotlin.math.ceil
 import kotlin.math.hypot
 
 /**
- * v1.7.17: built-in fullscreen PHOTO VIEWER (user: «смотри фото прямо в
- * Zephyr»). Replaces the old one-off openImagePreview dialog from Files.
+ * Built-in fullscreen PHOTO VIEWER. Replaces the old one-off
+ * openImagePreview dialog from Files.
  *
  * Intent contract (started from FilesActivity / the Downloads panel):
  *  - putStringArrayListExtra("uris",  …)  content:// or file-provider URIs
@@ -54,11 +54,11 @@ import kotlin.math.hypot
  *    string when unknown; used for the Info sheet and file deletion)
  *  - putExtra(Intent.EXTRA_TITLE, name)   for the transition
  *
- * Features: v1.7.19 rigid pinch zoom 1x–8x (absolute span ratio, image glued
- * to the fingers, spring-back on release), double-tap 1x ↔ 2.5x,
- * horizontal swipe/fling switches photos with a slide animation (only at
- * scale 1), single tap toggles the top bar, Info bottom sheet (dimensions /
- * size / path / date), share, delete (MediaStore row or real file) with
+ * Features: rigid pinch zoom 1x–8x (absolute span ratio, image glued to the
+ * fingers, spring-back on release), double-tap 1x ↔ 2.5x, horizontal
+ * swipe/fling switches photos with a slide animation (only at scale 1),
+ * single tap toggles the top bar, Info bottom sheet (dimensions / size /
+ * path / date), share, delete (MediaStore row or real file) with
  * neighbor-follow, animated GIF/WebP via ImageDecoder on API 28+, sampled
  * bitmap decode ≤2048px elsewhere, keep-screen-on, and the house armor
  * convention — nothing in this screen may crash the process.
@@ -97,8 +97,8 @@ class PhotoViewerActivity : AppCompatActivity() {
             finish()
             return
         }
-        // v1.7.17 armor convention: ANY failure in the build path degrades to
-        // a toast + finish instead of an uncaught crash.
+        // Armor convention: ANY failure in the build path degrades to a toast
+        // + finish instead of an uncaught crash.
         try {
             buildUi(savedInstanceState)
         } catch (t: Throwable) {
@@ -165,8 +165,8 @@ class PhotoViewerActivity : AppCompatActivity() {
             background = gradientScrim()
             elevation = dp(6).toFloat()
         }
-        // v1.7.18: proper BACK arrow — the old ic_player_back was a skip-to-
-        // previous glyph and looked like «отмотать» (user bug report)
+        // Proper BACK arrow — the old ic_player_back was a skip-to- previous
+        // glyph and looked like "rewind" (user bug report)
         topBar.addView(ImageButton(this).apply {
             setImageResource(R.drawable.ic_arrow_back)
             background = null
@@ -277,13 +277,12 @@ class PhotoViewerActivity : AppCompatActivity() {
 
     private fun decode(uri: Uri): Dec? {
         // API 28+: ImageDecoder — the ONLY way to get animated GIF/WebP into a
-        // plain ImageView; sampled to ≤2048px so 50MP shots stay in memory.
-        // v1.7.20 FIX (user: «при де-зуме фото разделяется на две и улетают в
-        // разные края»): decodeDrawable defaults to a HARDWARE bitmap, and on a
-        // number of GPUs a heavily scaled hardware bitmap (view zoom up to 8x →
-        // a >16k px quad) is tiled by the driver — the tiles get misplaced and
-        // the photo visibly tears into fragments / duplicates. ALLOCATOR_SOFTWARE
-        // forces an ordinary bitmap: one texture, one quad, nothing to tear.
+        // plain ImageView; sampled to ≤2048px so 50MP shots stay in memory. FIX:
+        // decodeDrawable defaults to a HARDWARE bitmap, and on a number of GPUs a
+        // heavily scaled hardware bitmap (view zoom up to 8x → a >16k px quad) is
+        // tiled by the driver — the tiles get misplaced and the photo visibly
+        // tears into fragments / duplicates. ALLOCATOR_SOFTWARE forces an
+        // ordinary bitmap: one texture, one quad, nothing to tear.
         if (Build.VERSION.SDK_INT >= 28) {
             try {
                 val src = android.graphics.ImageDecoder.createSource(contentResolver, uri)
@@ -403,8 +402,8 @@ class PhotoViewerActivity : AppCompatActivity() {
 
     private fun confirmDelete() {
         try {
-            // v1.7.18: the dialog window hides the system bars too — its focus
-            // must not resurrect them over the photo (the sheet-shift fix).
+            // The dialog window hides the system bars too — its focus must not
+            // resurrect them over the photo (the sheet-shift fix).
             val dlg = ZDialogBuilder(this)
                 .setTitle(R.string.pv_delete_q)
                 .setPositiveButton(R.string.delete) { _, _ -> deleteCurrent() }
@@ -500,11 +499,10 @@ class PhotoViewerActivity : AppCompatActivity() {
             val uri = Uri.parse(uris[index])
             val name = names.getOrNull(index) ?: ""
             val sheet = BottomSheetDialog(this)
-            // v1.7.18 FIX (user: «при выезде окна sheets фото на заднем плане
-            // поднимается на чуть-чуть»): the DIALOG window is not immersive, so
-            // the status bar reappeared while the sheet had focus and the
-            // activity window re-inset — the photo jumped. The sheet's own
-            // window hides the system bars too → no re-layout, no shift.
+            // The DIALOG window is not immersive, so the status bar reappeared
+            // while the sheet had focus and the activity window re-inset — the
+            // photo jumped. The sheet's own window hides the system bars too →
+            // no re-layout, no shift.
             sheet.setOnShowListener { d -> goImmersive((d as? BottomSheetDialog)?.window) }
             val scroll = NestedScrollView(this)
             val col = LinearLayout(this).apply {
@@ -542,7 +540,7 @@ class PhotoViewerActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------- chrome helper
 
-    /** v1.7.18: hides the system bars on a SECONDARY window (bottom sheet,
+    /** Hides the system bars on a SECONDARY window (bottom sheet,
      *  dialog) so their focus never resurrects the bars over the photo. */
     private fun goImmersive(win: android.view.Window?) {
         try {
@@ -568,7 +566,7 @@ class PhotoViewerActivity : AppCompatActivity() {
     // ------------------------------------------------------------- zoomable view
 
     /**
-     * Zoomable photo view — v1.7.19: gesture layer fully REWRITTEN.
+     * Zoomable photo view — gesture layer fully REWRITTEN.
      *
      * Why: 1.7.18 still sat on ScaleGestureDetector. Its zoom is incremental
      * (scale × scaleFactor every tick → finger wobble accumulates into a
@@ -618,7 +616,7 @@ class PhotoViewerActivity : AppCompatActivity() {
         /** image point (in 1x view coords) that stays glued to the midpoint */
         private var anchorX = 0f
         private var anchorY = 0f
-        /** v1.7.20: smoothed gesture inputs — two-finger midpoints/spans are
+        /** Smoothed gesture inputs — two-finger midpoints/spans are
          *  noisier than single-finger ones (the digitizer interpolates both
          *  contacts); following them 1:1 trembles the image. Light exp filter
          *  (α≈0.55, ≈1 frame of lag) + per-frame averaging of the historical
@@ -630,8 +628,8 @@ class PhotoViewerActivity : AppCompatActivity() {
         private val velocity = VelocityTracker.obtain()
         private val scroller = OverScroller(ctx)
 
-        // v1.7.22: gesture-start point — animation cancels during MOVE are now
-        // GATED on real movement away from it (a 1px jitter must not kill the
+        // Gesture-start point — animation cancels during MOVE are now GATED on
+        // real movement away from it (a 1px jitter must not kill the
         // double-tap animation a few ms after it started)
         private var gDownX = 0f
         private var gDownY = 0f
@@ -639,7 +637,7 @@ class PhotoViewerActivity : AppCompatActivity() {
          *  the second tap must not run the micro-zoom settle over it */
         private var dtAnimUntil = 0L
 
-        /** v1.7.22: SELF-DRIVEN fling loop. The old implementation relied on
+        /** SELF-DRIVEN fling loop. The old implementation relied on
          *  computeScroll() being invoked by the framework's draw plumbing; on
          *  some shells that never happens for a plain View → the fling did
          *  nothing and the user had to swipe 2-3 times to cross the photo.
@@ -666,11 +664,11 @@ class PhotoViewerActivity : AppCompatActivity() {
                 // the old code yanked the photo to 2.5x here (one of the
                 // "vibration" sources the user saw)
                 if (twoFingers || SystemClock.uptimeMillis() - pinchEndAt < 400) return true
-                // v1.7.22: mark the animation window — the UP of THIS tap used
-                // to run the «micro-zoom → settle at 1x» branch while scaleX was
-                // still ≈1.0 (the zoom-in had just started) and immediately
-                // reversed it. That (plus the DOWN cancel-kill below) is why the
-                // double-tap zoom had «disappeared».
+                // Mark the animation window — the UP of THIS tap used to run the
+                // «micro-zoom → settle at 1x» branch while scaleX was still ≈1.0
+                // (the zoom-in had just started) and immediately reversed it.
+                // That (plus the DOWN cancel-kill below) is why the double-tap
+                // zoom had «disappeared».
                 dtAnimUntil = SystemClock.uptimeMillis() + 260
                 if (scaleX > 1.05f) animateTo(1f, width / 2f, height / 2f)
                 else animateTo(2.5f, e.x, e.y)
@@ -797,10 +795,10 @@ class PhotoViewerActivity : AppCompatActivity() {
                     }
                 }
             }
-            // v1.7.22: the gesture detector runs AFTER the when-block now. It
-            // used to run FIRST — onDoubleTap fired mid-call, started animateTo(),
-            // and the ACTION_DOWN branch right below cancelled that animation in
-            // the SAME call (animate().cancel()) → double-tap zoom was dead.
+            // The gesture detector runs AFTER the when-block now. It used to run
+            // FIRST — onDoubleTap fired mid-call, started animateTo(), and the
+            // ACTION_DOWN branch right below cancelled that animation in the SAME
+            // call (animate().cancel()) → double-tap zoom was dead.
             try { tapDet.onTouchEvent(ev) } catch (_: Exception) {}
             return true
         }
@@ -829,14 +827,13 @@ class PhotoViewerActivity : AppCompatActivity() {
         }
 
         /** Rigid two-finger move: scale from the ABSOLUTE (smoothed) span ratio
-         *  and keep the anchored image point under the moving midpoint.
-         *  v1.7.20: span inputs are averaged over the whole event batch and
-         *  exp-smoothed; below 1x the translation is damped toward the center.
-         *  v1.7.21 (user: «при зуме фото тяжело двигается влево/вправо»): the
-         *  MIDPOINT no longer goes through the batch average — that added 1-2
-         *  frames of lag on top of the filter, and panning while zoomed felt
-         *  heavy. The endpoint IS where the fingers are; a faster α=0.75 keeps
-         *  the tremor filter while the pan follows the fingers almost 1:1. */
+         *  And keep the anchored image point under the moving midpoint. Span
+         *  inputs are averaged over the whole event batch and exp-smoothed;
+         *  below 1x the translation is damped toward the center. The MIDPOINT
+         *  no longer goes through the batch average — that added 1-2 frames of
+         *  lag on top of the filter, and panning while zoomed felt heavy. The
+         *  endpoint IS where the fingers are; a faster α=0.75 keeps the tremor
+         *  filter while the pan follows the fingers almost 1:1. */
         private fun pinchMove(ev: MotionEvent, ia: Int, ib: Int) {
             // ---- span: batch average (current sample + historical samples) ----
             var rawSpan = 0f; var n = 0
@@ -849,7 +846,7 @@ class PhotoViewerActivity : AppCompatActivity() {
             rawSpan += hypot((ev.getX(ib) - ev.getX(ia)).toDouble(),
                 (ev.getY(ib) - ev.getY(ia)).toDouble()).toFloat()
             rawSpan = (rawSpan / (n + 1)).coerceAtLeast(1f)
-            // ---- midpoint: ENDPOINT ONLY (v1.7.21 — zero batch lag) ----
+            // Midpoint: ENDPOINT ONLY ----
             val rawMidX = (ev.getX(ia) + ev.getX(ib)) / 2f
             val rawMidY = (ev.getY(ia) + ev.getY(ib)) / 2f
             if (abs(rawSpan - span0) > dp(5)) pinched = true
@@ -878,7 +875,7 @@ class PhotoViewerActivity : AppCompatActivity() {
             val cy = height / 2f
             val tx = fx - cx - (fx - cx - translationX) * k
             val ty = fy - cy - (fy - cy - translationY) * k
-            // v1.7.21: bounds honor the DRAWN image size (FIT_CENTER), not the view
+            // Bounds honor the DRAWN image size (FIT_CENTER), not the view
             val (bmx, bmy) = panBoundsFor(ns)
             animate().scaleX(ns).scaleY(ns)
                 .translationX(tx.coerceIn(-bmx, bmx))
@@ -888,7 +885,7 @@ class PhotoViewerActivity : AppCompatActivity() {
                 .start()
         }
 
-        /** v1.7.21: free-pan range on each axis for view scale [s], honoring
+        /** Free-pan range on each axis for view scale [s], honoring
          *  FIT_CENTER — the DRAWN content size defines the overshoot, not the
          *  view size. The old width*(s-1)/2 bound was wrong whenever the image
          *  is letterboxed (landscape photo on a portrait screen etc.): the

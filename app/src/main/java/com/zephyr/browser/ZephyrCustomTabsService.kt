@@ -6,9 +6,6 @@ import androidx.browser.customtabs.CustomTabsService
 import androidx.browser.customtabs.CustomTabsSessionToken
 
 /**
- * v1.8.0 (user: «в твиттере ссылка открывается во внутреннем браузере, но
- * открывается Kiwi, хотя браузер по умолчанию Zephyr»).
- *
  * Exactly so, and being the default browser had nothing to do with it. When an
  * app opens a link "inside itself" it is using **Custom Tabs**, and Android
  * offers only those browsers that declare a `CustomTabsService`. Zephyr

@@ -29,9 +29,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * v1.7.0: built-in DNS screen — provider selection (10 presets + custom),
- * transport (plain / DoT / DoH), DNS-leak protection and the private DNS-only
- * VPN mode with a live status/counter card.
+ * Built-in DNS screen — provider selection (10 presets + custom), transport
+ * (plain / DoT / DoH), DNS-leak protection and the private DNS-only VPN mode
+ * with a live status/counter card.
  */
 class DnsPrefsFragment : Fragment() {
 
@@ -71,7 +71,7 @@ class DnsPrefsFragment : Fragment() {
         col.addView(SettingsUi.sectionHeader(ctx, getString(R.string.dns_provider)))
         val current = when {
             Prefs.dnsProvider == DnsCatalog.CUSTOM_ID -> getString(R.string.dns_custom)
-            else -> DnsCatalog.byId(Prefs.dnsProvider)?.name ?: DnsCatalog.SYSTEM.name
+            else -> (DnsCatalog.byId(Prefs.dnsProvider) ?: DnsCatalog.SYSTEM).label(requireContext())
         }
         col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_globe, getString(R.string.dns_provider), current) {
             pickProvider(ctx)
@@ -87,7 +87,7 @@ class DnsPrefsFragment : Fragment() {
             pickProtocol(ctx)
         })
 
-        // ---- v1.7.1: provider health check ("проверьте подключение к интернету…" →
+        // Provider health check ("check your internet connection…" →
         //      now the user can SEE which provider/protocol works from THEIR network) ----
         val testRow = SettingsUi.clickRow(ctx, R.drawable.ic_shield, getString(R.string.dns_test),
             getString(R.string.dns_test_idle)) {
@@ -228,7 +228,7 @@ class DnsPrefsFragment : Fragment() {
         return when {
             Prefs.dnsProvider == DnsCatalog.CUSTOM_ID ->
                 getString(R.string.dns_provider_line, Prefs.dnsCustomIp.ifEmpty { "—" })
-            p != null && p.primary != null -> getString(R.string.dns_provider_line, p.name)
+            p != null && p.primary != null -> getString(R.string.dns_provider_line, p.label(requireContext()))
             else -> getString(R.string.dns_provider_line, getString(R.string.dns_desc_system_title))
         }
     }
@@ -291,7 +291,7 @@ class DnsPrefsFragment : Fragment() {
         }
     }
 
-    // ---------------- v1.7.1: provider health check ----------------
+    // Provider health check ----------------
 
     private fun runProviderTest(ctx: android.content.Context) {
         val provider: DnsCatalog.Provider = when {
@@ -333,7 +333,7 @@ class DnsPrefsFragment : Fragment() {
 
     private fun pickProvider(ctx: android.content.Context) {
         val entries = mutableListOf<String>()
-        for (p in DnsCatalog.ALL) entries.add(p.name)
+        for (p in DnsCatalog.ALL) entries.add(p.label(requireContext()))
         entries.add(getString(R.string.dns_custom))
         val items = entries.toTypedArray()
         val checked = if (Prefs.dnsProvider == DnsCatalog.CUSTOM_ID) DnsCatalog.ALL.size else Prefs.dnsProvider

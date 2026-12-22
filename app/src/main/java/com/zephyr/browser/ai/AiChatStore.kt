@@ -15,12 +15,12 @@ data class AiChat(
 )
 
 /**
- * v1.7.25b: persistent AI conversations.
+ * Persistent AI conversations.
  *
  * The chat used to live only inside the bottom sheet — closing it threw the whole
- * dialogue away (user: «если диалог закрылся с ИИ то история и всё утеряно?»).
- * Everything is now written to `ai_chats.json` in the app's private storage, so
- * a chat survives closing the sheet, leaving the app and rebooting the phone.
+ * dialogue away. Everything is now written to `ai_chats.json` in the app's
+ * private storage, so a chat survives closing the sheet, leaving the app and
+ * rebooting the phone.
  *
  * Attachments are stored with their metadata; the base64 payload of an image is
  * kept only for the newest [IMAGE_KEEP] messages of a chat so the file stays small
@@ -31,9 +31,9 @@ object AiChatStore {
     /**
      * The name a chat carries until its first message supplies one.
      *
-     * v1.7.88: was the literal «Диалог», which is what an English user saw in
-     * their chat list. Resolved on each call rather than cached, because the
-     * app's language can change while the process lives.
+     * Was the literal Russian "Dialog", which is what an English user saw in their
+     * chat list. Resolved on each call rather than cached, because the app's
+     * language can change while the process lives.
      */
     private fun untitled(): String = try {
         com.zephyr.browser.App.ctx?.getString(com.zephyr.browser.R.string.ai_untitled_chat)

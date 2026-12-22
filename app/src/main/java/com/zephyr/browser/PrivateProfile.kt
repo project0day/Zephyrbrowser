@@ -8,8 +8,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
 /**
- * v1.9.27 (user: «вошёл на сайте в обычной вкладке, открыл ту же ссылку в инкогнито —
- * и я там залогинен!»): private tabs live in their OWN WebView profile.
+ * Private tabs live in their OWN WebView profile.
  *
  * Android WebView keeps one cookie jar, one localStorage/IndexedDB and one HTTP cache
  * for the whole app, so a private tab used to see every login of the normal ones.

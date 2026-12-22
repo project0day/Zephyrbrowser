@@ -21,6 +21,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.zephyr.browser.FaviconLoader
 import com.zephyr.browser.DownloadEngine
+import com.zephyr.browser.HomeStyle
 import com.zephyr.browser.HomeTools
 import com.zephyr.browser.HomeToolsEditor
 import com.zephyr.browser.Prefs
@@ -36,27 +37,23 @@ import kotlin.math.abs
 
 /**
  * Home page: search bar (engine/voice/image/AI), quick access grid, recents & bookmarks card grids.
- * Background (color or wallpaper photo) is a dedicated NON-INTERACTIVE layer BEHIND content —
- * it never intercepts touches and never covers UI elements.
- * v1.7.9: the recents/bookmarks feed direction is customizable (Settings → Главный экран):
- * Prefs.homeFeedMode 0 = horizontal swipe rows (default), 1 = vertical grid of wide
- * list-style cards with a "see all" footer that opens the full history/bookmarks panel.
- * v1.7.14: the WHOLE home layout is customizable (Settings → Главный экран →
- * Главная страница) — Prefs.homeVariant: 0 standard (default), 1 minimal (search only),
- * 2 large live clock, 3 large sites grid, 4 custom page — the user's own HTML file
- * (e.g. file:///storage/emulated/0/index.html) or URL rendered in an embedded WebView.
- * v1.7.17 (user: «когда я выбираю допустим страницу с часами там уже нельзя
- * и не накладываются закладки, недавние итд хотя тумблеры включены ты не
- * предусмотрел это!»): the Быстрый доступ / Недавние / Закладки toggles now apply
- * to the clock (2) and sites-grid (3) variants too; variant 1 stays search-only
- * BY DESIGN (the clean look IS the variant).
+ * Background (color or wallpaper photo) is a dedicated NON-INTERACTIVE layer BEHIND content — it
+ * never intercepts touches and never covers UI elements. The recents/bookmarks feed direction is
+ * customizable (Settings → Home screen): Prefs.homeFeedMode 0 = horizontal swipe rows (default),
+ * 1 = vertical grid of wide list-style cards with a "see all" footer that opens the full
+ * history/bookmarks panel. The WHOLE home layout is customizable (Settings → Home screen →
+ * Home page) — Prefs.homeVariant: 0 standard (default), 1 minimal (search only), 2 large
+ * live clock, 3 large sites grid, 4 custom page — the user's own HTML file (e.g.
+ * file:///storage/emulated/0/index.html) or URL rendered in an embedded WebView. The Quick access
+ * / Recent / Bookmarks toggles now apply to the clock (2) and sites-grid (3) variants too; variant
+ * 1 stays search-only BY DESIGN (the clean look IS the variant).
  */
 class HomePageView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
 
     var onNavigate: (String) -> Unit = {}
-    /** v1.9.23: a card's long-press menu → «Open in new tab». */
+    /** A card's long-press menu → «Open in new tab». */
     var onOpenInNewTab: (String) -> Unit = {}
     var onVoice: () -> Unit = {}
     var onImageSearch: () -> Unit = {}
@@ -81,8 +78,8 @@ class HomePageView @JvmOverloads constructor(
         isClickable = false
         isFocusable = false
     }
-    // v1.4.2 FIX 8: readability scrim over photo/HEX backgrounds — soft black gradient
-    // (40% → 0) that sits BEHIND home content so tiles/text stay legible on any photo.
+    // Readability scrim over photo/HEX backgrounds — soft black gradient (40% → 0)
+    // that sits BEHIND home content so tiles/text stay legible on any photo.
     private var scrimView: View = View(context).apply {
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         isClickable = false
@@ -101,7 +98,7 @@ class HomePageView @JvmOverloads constructor(
     private var privateBanner: LinearLayout
     private var privateTitle: TextView
     private var quickSection: LinearLayout
-    private var quickRows: MutableList<LinearLayout> = mutableListOf()   // v1.4.1: grid rows (N columns)
+    private var quickRows: MutableList<LinearLayout> = mutableListOf()   // Grid rows (N columns)
     private var recentsSection: LinearLayout
     private var recentsRow: LinearLayout
     private var recentsSwipe: android.widget.HorizontalScrollView
@@ -114,21 +111,26 @@ class HomePageView @JvmOverloads constructor(
     private var recents: List<com.zephyr.browser.db.HistoryEntity> = emptyList()
     private var bookmarks: List<com.zephyr.browser.db.BookmarkEntity> = emptyList()
 
-    // v1.7.14 home page variants (Settings → Главный экран → Главная страница):
-    // 0 standard (default), 1 minimal, 2 clock, 3 sites grid, 4 custom HTML/URL page.
-    // init{} builds the variant-0 structure, so lastBuiltVariant starts at 0 — the
-    // default layout for existing users is never even touched by the variant logic.
-    private var lastBuiltVariant = 0
+    // The style the column is built for (a HomeStyle id). init{} builds the
+    // standard structure, so it starts at STANDARD.
+    private var lastBuiltVariant = HomeStyle.STANDARD
+    // «Tiles» shows remove badges while editing
+    private var tilesEditing = false
+    // «Control»: the column its panels are rebuilt into
+    private var pultBox: LinearLayout? = null
+    // where «Focus» and «Photo» show the weather
+    private var weatherSlot: LinearLayout? = null
     private var clockTicker: android.os.Handler? = null
-    private var clockBlock: LinearLayout? = null
+    // «Clock» writes the full date; «Focus» and «Photo» a short one
+    private var clockFullDate = true
     private var clockTime: TextView? = null
     private var clockDate: TextView? = null
     private var customWeb: android.webkit.WebView? = null
     private var lastLoadedCustom: String? = null
-    // v1.7.15: load-error card over the custom page (removed by onPageStarted)
+    // Load-error card over the custom page (removed by onPageStarted)
     private var customErrorOverlay: TextView? = null
 
-    /** v1.7.14 variant 2: 30-second clock refresh loop (single ticker, never stacked). */
+    /** The clock styles' 30-second refresh loop (single ticker, never stacked). */
     private val clockTick = object : Runnable {
         override fun run() {
             updateClock()
@@ -140,7 +142,7 @@ class HomePageView @JvmOverloads constructor(
         // layer 0: background color + wallpaper (both non-interactive, behind everything)
         addView(bgColorView)
         addView(bgLayer)
-        // v1.4.2 FIX 8: scrim directly above the background, below the content
+        // Scrim directly above the background, below the content
         addView(scrimView)
 
         // layer 1: content
@@ -162,8 +164,8 @@ class HomePageView @JvmOverloads constructor(
         // private-mode banner
         privateBanner = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            // v1.9.27: hidden until the mode is known — built visible, it flashed
-            // «Приватный режим» on a normal start before setIncognito ran
+            // Hidden until the mode is known — built visible, it flashed
+            // "Private mode" on a normal start before setIncognito ran
             visibility = View.GONE
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(12), dp(16), dp(12), dp(12))
@@ -190,7 +192,7 @@ class HomePageView @JvmOverloads constructor(
         })
         contentColumn.addView(privateBanner)
 
-        // search bar (v1.4.1: hideable via Настройки → Главный экран)
+        // Search bar
         searchPill = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -249,7 +251,7 @@ class HomePageView @JvmOverloads constructor(
         }
         contentColumn.addView(searchPill)
 
-        // sections (v1.4.1: quick = N-column GRID; recents/bookmarks = horizontal SWIPE rows)
+        // Sections ( quick = N-column GRID; recents/bookmarks = horizontal SWIPE rows)
         quickSection = section(R.string.home_quick_access)
         contentColumn.addView(quickSection)
 
@@ -269,9 +271,9 @@ class HomePageView @JvmOverloads constructor(
     }
 
     /**
-     * v1.4.1 STABLE BACKGROUND FIX: the wallpaper layer keeps its FIRST measured size
-     * when the window resizes (soft keyboard). Without this, adjustResize + CENTER_CROP
-     * re-cropped/zoomed the photo on every omnibox tap (user report: "фото уменьшается").
+     * The wallpaper layer keeps its FIRST measured size when the window resizes (soft
+     * keyboard). Without this, adjustResize + CENTER_CROP re-cropped/zoomed the photo on
+     * every omnibox tap.
      */
     private var stableW = -1
     private var stableH = -1
@@ -291,21 +293,21 @@ class HomePageView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        // v1.7.14: a layout change may transiently detach/reattach this view — revive the clock
-        if (lastBuiltVariant == 2) startClockTicker()
-        if (lastBuiltVariant == 5) startDlTicker()
+        // A layout change may transiently detach/reattach this view — revive the clock
+        if (HomeStyle.hasClock(lastBuiltVariant)) startClockTicker()
+        if (HomeStyle.isHub(lastBuiltVariant)) startDlTicker()
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        // v1.7.14: ONLY stop timers here. This view lives for the whole app lifetime
+        // ONLY stop timers here. This view lives for the whole app lifetime
         // (MainActivity's homeView), so the single cached custom WebView is kept —
         // destroying it on a transient detach would blank the custom home page.
         stopClockTicker()
         stopDlTicker()
     }
 
-    /** Horizontally swipeable row (user request: "макеты двигать влево вправо"). */
+    /** Horizontally swipeable row. */
     private fun horizontalSwipeRow(inner: LinearLayout): android.widget.HorizontalScrollView =
         android.widget.HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -326,14 +328,14 @@ class HomePageView @JvmOverloads constructor(
     }
 
     /**
-     * v1.6.0: home CONTENT entrance — the scroll container rises 14dp and fades in
-     * over an ALREADY-OPAQUE home background. This replaces the old whole-view
-     * fadeIn which made the home semi-transparent for its first 120 ms (the page
-     * behind — e.g. YouTube — flashed through right after pressing the home button).
+     * Home CONTENT entrance — the scroll container rises 14dp and fades in over an
+     * ALREADY-OPAQUE home background. This replaces the old whole-view fadeIn which
+     * made the home semi-transparent for its first 120 ms (the page behind — e.g.
+     * YouTube — flashed through right after pressing the home button).
      */
     fun animateContentIn() {
         val dp14 = 14f * resources.displayMetrics.density
-        // v1.7.14: custom page — fade the embedded WebView itself (no native content column)
+        // Custom page — fade the embedded WebView itself (no native content column)
         val custom = customWeb
         if (custom != null && custom.visibility == View.VISIBLE) {
             custom.animate().cancel()
@@ -355,39 +357,39 @@ class HomePageView @JvmOverloads constructor(
 
     fun reload() {
         applyEngineLabel()
-        applyBackground()   // v1.3.2 fix: background state must refresh every time home shows
-        syncVariantStructure()   // v1.7.14: variant switch + custom page refresh (no-op for variant 0)
+        applyBackground()   // Fix: background state must refresh every time home shows
+        syncVariantStructure()   // style switch + custom page refresh
+        // the hub blocks need no database: they draw in this same frame
+        rebuildHub()
+        // the last snapshot draws the sites and feeds at once (with the current
+        // settings); the fresh read redraws them only if the data changed
+        val cached = HomeData.latest
+        if (cached != null) showData(cached) else applySectionToggles()
         io.launch {
-            val db = com.zephyr.browser.db.AppDb.get(context.applicationContext)
-            val q = try { db.quickSiteDao().allOnce() } catch (_: Exception) { emptyList() }
-            val since = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
-            // v1.9.23 (user: «импортировал закладки, а на главной листаются не все»):
-            // the rows held a fixed 10 — now Settings → Home → «Cards in the rows»
-            val r = try { db.historyDao().recentSince(since, Prefs.homeFeedCount) } catch (_: Exception) { emptyList() }
-            val b = try {
-                // v1.5.1: the private bookmark group is GONE — incognito home shows the
-                // same (regular) bookmarks; they are the user's own picks, not history.
-                db.bookmarkDao().regular(if (Prefs.homeFeedMode == 1) Int.MAX_VALUE else Prefs.homeFeedCount)
-            } catch (_: Exception) { emptyList() }
-            withContext(kotlinx.coroutines.Dispatchers.Main) {
-                quickSites = q
-                recents = r
-                bookmarks = b
-                rebuildQuick()
-                rebuildRecents()
-                rebuildBookmarks()
-                applySectionToggles()
-                rebuildHub()
-            }
+            val fresh = HomeData.load(context.applicationContext)
+            withContext(kotlinx.coroutines.Dispatchers.Main) { if (fresh != shownData) showData(fresh) }
         }
+    }
+
+    // the snapshot the sections were last drawn from
+    private var shownData: HomeData.Snapshot? = null
+
+    private fun showData(data: HomeData.Snapshot) {
+        shownData = data
+        quickSites = data.quick
+        recents = data.recents
+        bookmarks = data.bookmarks
+        rebuildQuick()
+        rebuildRecents()
+        rebuildBookmarks()
+        applySectionToggles()
     }
 
     // ---------------- background (BEHIND content, non-interactive) ----------------
 
     private fun applyBackground() {
-        // v1.9.23 (user: «в приватной вкладке моя картинка гор сначала есть, а после
-        // «Домой» пропадает — фиолетовый»): a private home keeps the user's photo
-        // (Settings → Приватность); the purple stays for everything else
+        // A private home keeps the user's photo (Settings → Privacy); the purple
+        // stays for everything else
         val privatePhoto = incognito && Prefs.incognitoWallpaper && Prefs.wallpaperUri.isNotEmpty()
         if (incognito && !privatePhoto) {
             bgColorView.setBackgroundResource(R.drawable.bg_incognito_root)
@@ -402,24 +404,24 @@ class HomePageView @JvmOverloads constructor(
             loadWallpaper(Prefs.wallpaperUri)
             return
         }
-        // v1.9.23: plain color or gradient (HomeBackground), else the theme surface
+        // Plain color or gradient (HomeBackground), else the theme surface
         bgColorView.background = HomeBackground.drawable() ?: android.graphics.drawable.ColorDrawable(surfaceColor())
-        applyAuroraIfHub()   // v1.9.16: «Аврора» background for the hub home
-        // v1.4.2 FIX 8: a photo background → the readability scrim comes on.
-        // v1.9.23 (user: «одиночный цвет идёт с градиентом — сверху тёмный, снизу
-        // мой»): only for a photo. A colour (or gradient) is exactly what the user
-        // picked; the scrim darkened its top and turned one colour into two.
+        // «Photo» needs a picture: its own scene until the user picks one
+        if (currentVariant() == HomeStyle.PHOTO && Prefs.wallpaperUri.isEmpty()) bgColorView.background = HomeStyleKit.defaultScene()
+        applyAuroraIfHub()   // "Aurora" background for the hub home
+        // A photo background → the readability scrim comes on. Only for a photo. A
+        // colour (or gradient) is exactly what the user picked; the scrim darkened
+        // its top and turned one colour into two.
         scrimView.visibility = if (Prefs.wallpaperUri.isNotEmpty()) View.VISIBLE else View.GONE
         val path = Prefs.wallpaperUri
         if (path.isNotEmpty()) loadWallpaper(path) else bgLayer.setImageDrawable(null)
     }
 
-    /** Decodes the photo background off the main thread, from the local copy in filesDir (v1.3.2). */
+    /** Decodes the photo background off the main thread, from the local copy in filesDir. */
     private fun loadWallpaper(path: String) {
         io.launch {
-            // v1.4.1 QUALITY fix: decode at up to 2× screen width — CENTER_CROP consumes
-            // only ~55% of the width for portrait photos, so 1080-target decodes looked
-            // blurry (user report: "качество ухудшается")
+            // Fix: decode at up to 2× screen width — CENTER_CROP consumes only ~55% of
+            // the width for portrait photos, so 1080-target decodes looked blurry
             val target = (resources.displayMetrics.widthPixels * 2).coerceAtLeast(1440)
             val bmp = decodeSampled(path, target)
             withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -457,7 +459,7 @@ class HomePageView @JvmOverloads constructor(
             var bmp: Bitmap? = null
             try {
                 val url = java.net.URL("https://www.google.com/s2/favicons?sz=64&domain=$host")
-                val conn = url.openConnection() as java.net.HttpURLConnection
+                val conn = com.zephyr.browser.Net.open(url)
                     conn.connectTimeout = 5000
                     conn.readTimeout = 5000
                     if (conn.responseCode == 200)
@@ -497,7 +499,7 @@ class HomePageView @JvmOverloads constructor(
             ).apply { bottomMargin = dp(12); leftMargin = dp(2) }
         }
 
-        // v1.9.16 redesign: clean uppercase label (no emoji badge), like the mockups
+        // Redesign: clean uppercase label (no emoji badge), like the mockups
         header.addView(TextView(context).apply {
             text = context.getString(titleRes).uppercase()
             textSize = 12f
@@ -520,15 +522,13 @@ class HomePageView @JvmOverloads constructor(
     }
 
     private fun applySectionToggles() {
-        // v1.7.14: variant-aware visibility. Branch 0 (else) is the ORIGINAL logic
-        // kept byte-for-byte — the default layout for all existing users never changes.
-        // v1.7.17 (user: «когда я выбираю допустим страницу с часами там уже нельзя
-        // и не накладываются закладки, недавние итд хотя тумблеры включены ты не
-        // предусмотрел это!»): the section toggles now apply to EVERY native variant
-        // (0/2/3) — clock and sites-grid homes honor the Быстрый доступ / Недавние /
-        // Закладки switches exactly like the standard home (mirror of branch 0's
-        // semantics). Variant 1 (minimal) keeps its clean search-only look BY DESIGN;
-        // variant 4 is the user's own page (the embedded WebView covers everything).
+        // Variant-aware visibility. Branch 0 (else) is the ORIGINAL logic kept
+        // byte-for-byte — the default layout for all existing users never changes. The
+        // section toggles now apply to EVERY native variant (0/2/3) — clock and
+        // sites-grid homes honor the Quick access / Recent / Bookmarks switches
+        // exactly like the standard home (mirror of branch 0's semantics). Variant 1
+        // (minimal) keeps its clean search-only look BY DESIGN; variant 4 is the user's
+        // own page (the embedded WebView covers everything).
         when (lastBuiltVariant) {
             1 -> {   // minimal: search only — nothing else, not even the private banner
                 quickSection.visibility = View.GONE
@@ -551,6 +551,24 @@ class HomePageView @JvmOverloads constructor(
                 privateBanner.visibility = if (incognito) View.VISIBLE else View.GONE
                 searchPill.visibility = if (Prefs.homeSearchBar) View.VISIBLE else View.GONE
             }
+            HomeStyle.HUB, HomeStyle.TILES -> {   // the feeds follow the toggles; «Tiles» is its sites
+                quickSection.visibility =
+                    if (Prefs.homeQuick || lastBuiltVariant == HomeStyle.TILES) View.VISIBLE else View.GONE
+                recentsSection.visibility = if (Prefs.homeRecents && !incognito) View.VISIBLE else View.GONE
+                bookmarksSection.visibility = if (Prefs.homeBookmarks) View.VISIBLE else View.GONE
+                privateBanner.visibility = if (incognito) View.VISIBLE else View.GONE
+                searchPill.visibility = if (Prefs.homeSearchBar) View.VISIBLE else View.GONE
+            }
+            HomeStyle.PULT -> {   // its panels follow the toggles themselves
+                privateBanner.visibility = if (incognito) View.VISIBLE else View.GONE
+                rebuildPult()
+            }
+            HomeStyle.FOCUS, HomeStyle.PHOTO, HomeStyle.ZEN -> {   // no feeds by design
+                quickSection.visibility = if (Prefs.homeQuick) View.VISIBLE else View.GONE
+                privateBanner.visibility = if (incognito) View.VISIBLE else View.GONE
+                searchPill.visibility = if (Prefs.homeSearchBar) View.VISIBLE else View.GONE
+                rebuildWeatherSlot()
+            }
             4 -> {   // custom page: the embedded WebView covers everything
                 scroll.visibility = View.GONE
                 customWeb?.visibility = View.VISIBLE
@@ -560,49 +578,61 @@ class HomePageView @JvmOverloads constructor(
                 recentsSection.visibility = if (Prefs.homeRecents && !incognito) View.VISIBLE else View.GONE
                 bookmarksSection.visibility = if (Prefs.homeBookmarks) View.VISIBLE else View.GONE
                 privateBanner.visibility = if (incognito) View.VISIBLE else View.GONE
-                // v1.4.1: search bar can be fully hidden (Settings → Главный экран)
+                // Search bar can be fully hidden (Settings → Home screen)
                 searchPill.visibility = if (Prefs.homeSearchBar) View.VISIBLE else View.GONE
             }
         }
     }
 
-    // ---------------- v1.7.14 home page variants ----------------
+    // Home page variants ----------------
 
     /** Effective variant: «custom» with a BLANK target falls back to the standard layout. */
     private fun currentVariant(): Int {
-        val v = Prefs.homeVariant.coerceIn(0, 5)
-        return if (v == 4 && Prefs.homeCustomUrl.isBlank()) 0 else v
+        val v = HomeStyle.migrate(Prefs.homeVariant)
+        return if (v == HomeStyle.CUSTOM && Prefs.homeCustomUrl.isBlank()) HomeStyle.STANDARD else v
     }
 
     /**
-     * v1.7.14: structural switch between the five home layouts. Runs on every reload
-     * but only REBUILDS when the variant actually changed; the custom WebView is
-     * created once and cached forever (no flicker between home shows).
-     * v1.7.15 (user: «опция Главная страница … не открывает окно — жму, выбивает»):
-     * fully armored — ANY device-specific failure rebuilds the STANDARD variant-0
-     * layout and toasts the exception class name, so the home screen itself can
-     * never crash or stay blank. Variants 0/1 render exactly as in v1.7.14.
-     * v1.7.17: variants 2/3 now ALSO stack the recents & bookmarks sections below
-     * the quick sites (toggle-driven visibility via applySectionToggles) — the
-     * sections are single instances re-added after contentColumn.removeAllViews(),
-     * so this can never double-add them.
+     * Structural switch between the five home layouts. Runs on every reload but only
+     * REBUILDS when the variant actually changed; the custom WebView is created once
+     * and cached forever (no flicker between home shows). Fully armored — ANY
+     * device-specific failure rebuilds the STANDARD layout and toasts the
+     * exception class name, so the home screen itself can never crash or stay blank.
+     * Variants 0/1 render exactly as. Variants 2/3 now ALSO stack the recents &
+     * bookmarks sections below the quick sites (toggle-driven visibility via
+     * applySectionToggles) — the sections are single instances re-added after
+     * contentColumn.removeAllViews(), so this can never double-add them.
      */
     private fun syncVariantStructure() {
         try {
             val variant = currentVariant()
-            // staying in variant 4: keep the loaded target fresh (user may edit the path).
-            // v1.7.15: a failed custom page already rebuilt variant 0 — stop right here.
+            // Staying in variant 4: keep the loaded target fresh (user may edit the path).
+            // A failed custom page already rebuilt variant 0 — stop right here.
             if (variant == 4 && !loadCustomHome()) return
             if (variant == lastBuiltVariant) {
                 // revive the clock if a transient detach/reattach killed its ticker
-                if (variant == 2 && clockTicker == null) startClockTicker()
-                if (variant == 5 && dlHandler == null) startDlTicker()
+                if (HomeStyle.hasClock(variant) && clockTicker == null) startClockTicker()
+                if (HomeStyle.isHub(variant) && dlHandler == null) startDlTicker()
                 return
             }
             stopClockTicker()
             // detach everything, then re-attach only what the new variant shows
             contentColumn.removeAllViews()
-            contentColumn.setPadding(dp(16), dp(if (variant == 1) 72 else 24), dp(16), dp(28))
+            contentColumn.gravity = if (variant == HomeStyle.FOCUS) Gravity.CENTER_VERTICAL else Gravity.TOP
+            contentColumn.setPadding(dp(16), dp(when (variant) {
+                HomeStyle.MINIMAL -> 72
+                HomeStyle.PHOTO -> 40
+                HomeStyle.PULT -> 16
+                else -> 24
+            }), dp(16), dp(28))
+            weatherSlot = null
+            setSearchTopMargin(0)
+            // the styles that title their sites sit them closer to what is above
+            (quickSection.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(when (variant) {
+                HomeStyle.TILES -> 4
+                HomeStyle.PHOTO, HomeStyle.ZEN -> 0
+                else -> 24
+            })
             when (variant) {
                 1 -> {   // minimal: wordmark + search only — clean and airy
                     contentColumn.addView(homeWordmark())
@@ -613,43 +643,83 @@ class HomePageView @JvmOverloads constructor(
                     contentColumn.addView(clockBlock())
                     contentColumn.addView(searchPill)
                     contentColumn.addView(quickSection)
-                    // v1.7.17: feeds stack below the clock too — visibility comes
-                    // from applySectionToggles() (Быстрый доступ / Недавние / Закладки)
+                    // Feeds stack below the clock too — visibility comes from
+                    // applySectionToggles() (Quick access / Recent / Bookmarks)
                     contentColumn.addView(recentsSection)
                     contentColumn.addView(bookmarksSection)
-                    startClockTicker()
                 }
                 3 -> {   // sites grid: search + LARGE grid of ALL quick sites + feeds
                     contentColumn.addView(privateBanner)
                     contentColumn.addView(searchPill)
                     contentColumn.addView(quickSection)
-                    // v1.7.17: feeds below the big grid — toggle-driven, same as variant 0
+                    // Feeds below the big grid — toggle-driven, same as variant 0
                     contentColumn.addView(recentsSection)
                     contentColumn.addView(bookmarksSection)
                 }
                 4 -> {   // custom page: the embedded WebView replaces the native column
                     scroll.visibility = View.GONE
-                    customWeb?.visibility = View.VISIBLE   // v1.7.15: self-consistent even after a fallback
+                    customWeb?.visibility = View.VISIBLE   // Self-consistent even after a fallback
                 }
                 5 -> {   // hub: continue card + chosen tools + live download + feeds
-                    addHubViews()
+                    addHubViews(withSearch = false)
+                }
+                HomeStyle.HUB -> addHubViews(withSearch = true)
+                HomeStyle.FOCUS -> {   // big clock, search and a few sites, centred
+                    contentColumn.addView(privateBanner)
+                    contentColumn.addView(styleClock(variant))
+                    setSearchTopMargin(28)
+                    contentColumn.addView(searchPill)
+                    contentColumn.addView(quickSection)
+                }
+                HomeStyle.TILES -> {   // search, coloured site cards, feeds
+                    contentColumn.addView(privateBanner)
+                    contentColumn.addView(searchPill)
+                    contentColumn.addView(quickSection)
+                    contentColumn.addView(recentsSection)
+                    contentColumn.addView(bookmarksSection)
+                }
+                HomeStyle.PULT -> {   // sites, tools and recent pages in panels; the address bar searches
+                    contentColumn.addView(privateBanner)
+                    if (pultBox == null) pultBox = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                    contentColumn.addView(pultBox)
+                }
+                HomeStyle.ZEN -> {   // the clock alone in the middle; sites and search under the thumb
+                    contentColumn.addView(privateBanner)
+                    contentColumn.addView(View(context), LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    contentColumn.addView(styleClock(variant))
+                    contentColumn.addView(View(context), LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    contentColumn.addView(quickSection)
+                    setSearchTopMargin(22)
+                    contentColumn.addView(searchPill)
+                }
+                HomeStyle.PHOTO -> {   // clock on top, sites and search at the bottom
+                    contentColumn.addView(privateBanner)
+                    contentColumn.addView(styleClock(variant))
+                    contentColumn.addView(View(context), LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                    contentColumn.addView(quickSection)
+                    setSearchTopMargin(16)
+                    contentColumn.addView(searchPill)
                 }
                 else -> ensureVariant0()
             }
             if (variant != 4) {
                 scroll.visibility = View.VISIBLE
                 customWeb?.visibility = View.GONE   // cached, not destroyed
-                removeCustomErrorOverlay()   // v1.7.15: stale error card must not cover the native home
+                removeCustomErrorOverlay()   // Stale error card must not cover the native home
             }
             lastBuiltVariant = variant
-            if (variant == 5) startDlTicker() else stopDlTicker()
+            if (HomeStyle.hasClock(variant)) startClockTicker()
+            if (HomeStyle.isHub(variant)) startDlTicker() else stopDlTicker()
         } catch (t: Throwable) {
-            // v1.7.15: no variant may EVER take the home screen down
+            // No variant may EVER take the home screen down
             fallbackToVariant0(t)
         }
     }
 
-    /** v1.7.15: variant-0 (standard) structure — shared by the switch and the crash fallback. */
+    /** Variant-0 (standard) structure — shared by the switch and the crash fallback. */
     private fun ensureVariant0() {
         // 0 standard — the original structure, unchanged
         contentColumn.addView(privateBanner)
@@ -660,20 +730,22 @@ class HomePageView @JvmOverloads constructor(
     }
 
     /**
-     * v1.7.15 armor: a variant switch failed on this device → stop the clock, rebuild
-     * the STANDARD variant-0 layout and toast «Главная страница: <Exception>» so a
-     * user report pinpoints the cause. Every step is itself guarded — the fallback
-     * can never become the thing that crashes the home screen.
+     * Armor: a variant switch failed on this device → stop the clock, rebuild the
+     * standard layout and toast "Home page: <Exception>" so a user
+     * report pinpoints the cause. Every step is itself guarded — the fallback can
+     * never become the thing that crashes the home screen.
      */
     private fun fallbackToVariant0(t: Throwable) {
         try {
             stopClockTicker()
             removeCustomErrorOverlay()
             contentColumn.removeAllViews()
+            contentColumn.gravity = Gravity.TOP
+            setSearchTopMargin(0)
             ensureVariant0()
             scroll.visibility = View.VISIBLE
             customWeb?.visibility = View.GONE   // cached, not destroyed
-            lastBuiltVariant = 0
+            lastBuiltVariant = HomeStyle.STANDARD
         } catch (_: Throwable) {}
         try {
             Toast.makeText(context, context.getString(R.string.home_page_variant) + ": " +
@@ -681,7 +753,11 @@ class HomePageView @JvmOverloads constructor(
         } catch (_: Throwable) {}
     }
 
-    /** v1.7.14 variant 1: Zephyr wordmark above the lone search pill. */
+    private fun setSearchTopMargin(dpValue: Int) {
+        (searchPill.layoutParams as? LinearLayout.LayoutParams)?.topMargin = dp(dpValue)
+    }
+
+    /** Variant 1: Zephyr wordmark above the lone search pill. */
     private fun homeWordmark(): TextView = TextView(context).apply {
         text = context.getString(R.string.app_name)
         textSize = 34f
@@ -694,9 +770,8 @@ class HomePageView @JvmOverloads constructor(
         ).apply { bottomMargin = dp(20) }
     }
 
-    /** v1.7.14 variant 2: large live clock (HH:MM) + full local date, built ONCE and reused. */
+    /** Variant 2: large live clock (HH:MM) + full local date, built ONCE and reused. */
     private fun clockBlock(): LinearLayout {
-        clockBlock?.let { updateClock(); return it }
         val block = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -724,7 +799,7 @@ class HomePageView @JvmOverloads constructor(
         }
         block.addView(clockTime)
         block.addView(clockDate)
-        clockBlock = block
+        clockFullDate = true
         updateClock()
         return block
     }
@@ -733,8 +808,79 @@ class HomePageView @JvmOverloads constructor(
         val time = clockTime ?: return
         val now = java.util.Date()
         time.text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(now)
-        clockDate?.text = java.text.DateFormat.getDateInstance(
-            java.text.DateFormat.FULL, java.util.Locale.getDefault()).format(now)
+        val locale = java.util.Locale.getDefault()
+        clockDate?.text = if (clockFullDate) java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL, locale).format(now)
+        else java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now)
+    }
+
+    /**
+     * The clock of «Focus» (large and centred, the weather after the date) and of
+     * «Photo» (left-aligned in white, the weather in a glass card beside it).
+     */
+    private fun styleClock(style: Int): View {
+        val photo = style == HomeStyle.PHOTO
+        val time = if (photo) HomeStyleKit.photoText(context, "", 64f, light = true)
+        else TextView(context).apply {
+            tag = "clock"
+            textSize = if (style == HomeStyle.ZEN) 92f else 76f
+            typeface = android.graphics.Typeface.create(
+                if (style == HomeStyle.ZEN) "sans-serif-thin" else "sans-serif-light", android.graphics.Typeface.NORMAL)
+            setTextColor(hubTextColor())
+        }
+        time.includeFontPadding = false
+        time.letterSpacing = -0.02f
+        val date = if (photo) HomeStyleKit.photoText(context, "", 14f, soft = true)
+        else TextView(context).apply {
+            tag = "clock"
+            textSize = 14f
+            setTextColor(hubSubColor())
+        }
+        clockTime = time
+        clockDate = date
+        clockFullDate = false
+        val slot = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            isClickable = true
+            if (photo) {
+                background = HomeStyleKit.glass(context, 18)
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+            }
+        }
+        weatherSlot = slot
+        updateClock()
+        if (photo) {
+            val texts = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(time)
+                addView(date, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4) })
+            }
+            return LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+                isBaselineAligned = false
+                addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(slot, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) })
+            }
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(time)
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(date)
+                addView(slot)
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) })
+        }
     }
 
     private fun startClockTicker() {
@@ -748,7 +894,67 @@ class HomePageView @JvmOverloads constructor(
         clockTicker = null
     }
 
-    // ---------------- v1.7.14 variant 4: custom page (embedded WebView) ----------------
+    /** The weather next to the clock: after the date in «Focus», a glass card in «Photo». */
+    private fun rebuildWeatherSlot() {
+        val slot = weatherSlot ?: return
+        slot.removeAllViews()
+        slot.visibility = View.GONE
+        if (!Prefs.homeWeather || incognito) return
+        val photo = lastBuiltVariant == HomeStyle.PHOTO
+        val holder = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        slot.addView(holder)
+        watchWeather(holder) { w ->
+            holder.removeAllViews()
+            slot.visibility = if (w == null) View.GONE else View.VISIBLE
+            if (w == null) return@watchWeather
+            if (photo) {
+                holder.addView(HomeStyleKit.photoText(context, (w.icon + " " + w.temp).trim(), 20f))
+                if (w.place.isNotEmpty()) holder.addView(HomeStyleKit.photoText(context, w.place, 11f, soft = true))
+            } else {
+                holder.addView(TextView(context).apply {
+                    tag = "clock"
+                    text = "  ·  " + (w.icon + " " + w.temp).trim()
+                    textSize = 14f
+                    setTextColor(hubSubColor())
+                })
+            }
+            slot.setOnClickListener { openWeather(w) }
+        }
+    }
+
+    private fun openWeather(w: com.zephyr.browser.Weather.Now) {
+        val q = context.getString(R.string.home_weather_query) + if (w.place.isNotEmpty()) " " + w.place else ""
+        onNavigate(SearchEngines.searchUrl(Prefs.currentEngine().id, q))
+    }
+
+    /**
+     * Shows the cached weather at once, then a fresh one, and checks again every
+     * 15 minutes while [anchor] stays attached.
+     */
+    private fun watchWeather(anchor: View, show: (com.zephyr.browser.Weather.Now?) -> Unit) {
+        val app = context.applicationContext
+        show(com.zephyr.browser.Weather.cached(app))
+        fun refresh() {
+            if (!com.zephyr.browser.Weather.isFresh()) io.launch {
+                val w = com.zephyr.browser.Weather.fetch(app)
+                withContext(kotlinx.coroutines.Dispatchers.Main) { if (anchor.isAttachedToWindow) show(w) }
+            }
+        }
+        refresh()
+        val tick = object : Runnable {
+            override fun run() {
+                if (!anchor.isAttachedToWindow) return
+                if (isShown) refresh()
+                anchor.postDelayed(this, WEATHER_REFRESH_MS)
+            }
+        }
+        anchor.postDelayed(tick, WEATHER_REFRESH_MS)
+    }
+
+    // Variant 4: custom page (embedded WebView) ----------------
 
     /**
      * User-typed target → loadable URL: file:///http(s):// pass through unchanged,
@@ -766,10 +972,9 @@ class HomePageView @JvmOverloads constructor(
     }
 
     /**
-     * v1.7.15: lazily builds the embedded home WebView ONCE (never recreated → no
-     * flicker) — armored: a device-specific construction failure (a suspect behind
-     * «жму — выбивает» on the custom-page home) degrades to the variant-0 layout.
-     * Returns false when that fallback already ran.
+     * Lazily builds the embedded home WebView ONCE (never recreated → no flicker)
+     * — armored: a device-specific construction failure degrades to the standard
+     * layout. Returns false when that fallback already ran.
      */
     @Suppress("DEPRECATION")
     private fun ensureCustomWebView(): Boolean {
@@ -800,7 +1005,7 @@ class HomePageView @JvmOverloads constructor(
                     override fun onPageStarted(
                         view: android.webkit.WebView, url: String, favicon: android.graphics.Bitmap?
                     ) {
-                        // v1.7.15: any new navigation clears the previous load-error card
+                        // Any new navigation clears the previous load-error card
                         removeCustomErrorOverlay()
                     }
                     override fun shouldOverrideUrlLoading(
@@ -814,8 +1019,8 @@ class HomePageView @JvmOverloads constructor(
                             false   // file:// (and others) stay INSIDE the embedded page
                         }
                     }
-                    // v1.7.15: MAIN-frame load failure → readable error card instead of a
-                    // dead white screen (API 23+; subframe/iframe errors are ignored).
+                    // MAIN-frame load failure → readable error card instead of a dead
+                    // white screen (API 23+; subframe/iframe errors are ignored).
                     override fun onReceivedError(
                         view: android.webkit.WebView, request: android.webkit.WebResourceRequest,
                         error: android.webkit.WebResourceError
@@ -832,7 +1037,7 @@ class HomePageView @JvmOverloads constructor(
                     ) {
                         showCustomError(description ?: "", failingUrl ?: "")
                     }
-                    // v1.7.15 (optional hardening): main-frame HTTP 4xx/5xx → error card too
+                    // (optional hardening): main-frame HTTP 4xx/5xx → error card too
                     override fun onReceivedHttpError(
                         view: android.webkit.WebView, request: android.webkit.WebResourceRequest,
                         errorResponse: android.webkit.WebResourceResponse
@@ -854,8 +1059,8 @@ class HomePageView @JvmOverloads constructor(
 
     /**
      * Loads the custom target only when it differs from the last loaded one.
-     * v1.7.15: armored — returns false when the custom page failed on this device
-     * (the variant-0 fallback has already been rebuilt by then).
+     * Armored — returns false when the custom page failed on this device (the
+     * standard fallback has already been rebuilt by then).
      */
     private fun loadCustomHome(): Boolean {
         return try {
@@ -875,9 +1080,9 @@ class HomePageView @JvmOverloads constructor(
     }
 
     /**
-     * v1.7.15: small dark-readable card pinned to the top of the custom page when
-     * its MAIN frame fails to load — error description, the URL that failed and a
-     * «проверьте файл» line (home_custom_missing). Cleared by onPageStarted.
+     * Small dark-readable card pinned to the top of the custom page when its MAIN
+     * frame fails to load — error description, the URL that failed and a
+     * "check the file" line (home_custom_missing). Cleared by onPageStarted.
      */
     private fun showCustomError(desc: String, url: String) {
         try {
@@ -906,7 +1111,7 @@ class HomePageView @JvmOverloads constructor(
         } catch (_: Throwable) {}
     }
 
-    /** v1.7.15: drops the load-error card (next navigation / variant switch / fallback). */
+    /** Drops the load-error card (next navigation / variant switch / fallback). */
     private fun removeCustomErrorOverlay() {
         try {
             customErrorOverlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
@@ -917,9 +1122,111 @@ class HomePageView @JvmOverloads constructor(
     // ---------------- quick access ----------------
 
     private fun rebuildQuick() {
-        // v1.4.1: configurable grid — columns (4/5/6) × tile size (S/M/L)
-        // v1.7.14 variant 3: LARGE grid of ALL quick sites — 3 columns phone /
-        // 4 tablet, tiles sized to fill the row, 42dp icons + 13sp labels.
+        if (lastBuiltVariant == HomeStyle.PULT) { rebuildPult(); return }
+        stripSectionBody(quickSection)
+        val style = lastBuiltVariant
+        // «Focus», «Tiles» and «Photo» title their sites themselves
+        quickSection.getChildAt(0)?.visibility = when (style) {
+            HomeStyle.FOCUS, HomeStyle.TILES, HomeStyle.PHOTO, HomeStyle.ZEN -> View.GONE
+            else -> View.VISIBLE
+        }
+        when (style) {
+            HomeStyle.HUB -> buildIconGrid()
+            HomeStyle.TILES -> buildColorTiles()
+            HomeStyle.FOCUS -> buildSiteChips()
+            HomeStyle.PHOTO -> buildGlassDock()
+            HomeStyle.ZEN -> buildRoundRow()
+            else -> buildClassicGrid()
+        }
+    }
+
+    // ---- «Control» and «Calm» ----
+
+    private fun panelFill(): Int = when {
+        incognito -> 0x663B2B5E
+        isDarkSurface() -> 0x14FFFFFF
+        else -> 0xFFFFFFFF.toInt()
+    }
+
+    private fun plateFill(): Int = when {
+        incognito -> 0x26FFFFFF
+        isDarkSurface() -> 0x1CFFFFFF
+        else -> 0x0F000000
+    }
+
+    private fun siteName(site: com.zephyr.browser.db.QuickSiteEntity) =
+        HomeStyleKit.shortName(site.title, Urls.domainOf(site.url))
+
+    private fun addSiteItem(sizeDp: Int): View = HomeStyleKit.roundItem(context,
+        context.getString(R.string.home_add_site),
+        HomeStyleKit.glyphPlate(context, R.drawable.ic_add, sizeDp, plateFill(), hubSubColor()),
+        hubSubColor(), onOpen = { addQuickDialog() })
+
+    /** «Calm»: the first four sites as large round plates. */
+    private fun buildRoundRow() {
+        val sites = quickSites.take(ZEN_SITES)
+        val cells = sites.map { site ->
+            HomeStyleKit.roundItem(context, siteName(site),
+                HomeStyleKit.sitePlate(context, FaviconLoader.load(context, site.url, site.title), 60, plateFill()),
+                hubTextColor(), onOpen = { onNavigate(site.url) }, onLong = { editQuickDialog(site) })
+        } + if (sites.size < ZEN_SITES) listOf(addSiteItem(60)) else emptyList()
+        placeInGrid(cells, ZEN_SITES, 8, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    /** «Control»: the panels of sites, tools and recent pages, as the toggles allow. */
+    private fun rebuildPult() {
+        val box = pultBox ?: return
+        box.removeAllViews()
+        val ink = hubTextColor()
+        val soft = hubSubColor()
+        val accent = if (incognito) 0xFFEDE7FB.toInt() else accentColor()
+        fun addPanel(title: String, action: String? = null, onAction: (() -> Unit)? = null): LinearLayout {
+            val p = HomeStyleKit.panel(context, panelFill())
+            applyCardShadow(p)
+            p.addView(HomeStyleKit.panelTitle(context, title, soft, action, accent, onAction))
+            box.addView(p, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (box.childCount > 0) topMargin = dp(14) })
+            return p
+        }
+        if (Prefs.homeQuick) {
+            val p = addPanel(context.getString(R.string.home_sites))
+            val cells = quickSites.map { site ->
+                HomeStyleKit.roundItem(context, siteName(site),
+                    HomeStyleKit.sitePlate(context, FaviconLoader.load(context, site.url, site.title), PULT_PLATE, plateFill()),
+                    ink, onOpen = { onNavigate(site.url) }, onLong = { editQuickDialog(site) })
+            } + addSiteItem(PULT_PLATE)
+            placeInGrid(cells, PULT_COLUMNS, 6, LinearLayout.LayoutParams.WRAP_CONTENT, into = p)
+        }
+        val tools = HomeTools.selected()
+        val tp = addPanel(context.getString(R.string.home_tools), context.getString(R.string.home_tools_change)) {
+            HomeToolsEditor.show(context) { rebuildPult() }
+        }
+        placeInGrid(tools.map { t ->
+            HomeStyleKit.roundItem(context, context.getString(t.label),
+                HomeStyleKit.glyphPlate(context, t.icon, PULT_PLATE, plateFill(),
+                    if (incognito) 0xFFEDE7FB.toInt() else com.zephyr.browser.settings.SettingsUi.badgeColor(t.icon)),
+                ink, onOpen = { onTool(t.id) })
+        }, PULT_COLUMNS, 6, LinearLayout.LayoutParams.WRAP_CONTENT, into = tp)
+        val pages = if (Prefs.homeRecents && !incognito) recents.take(PULT_RECENTS) else emptyList()
+        if (pages.isNotEmpty()) {
+            val p = addPanel(context.getString(R.string.home_recents))
+            for (h in pages) p.addView(HomeStyleKit.recentRow(context, h.title.ifBlank { Urls.domainOf(h.url) },
+                FaviconLoader.load(context, h.url, h.title), whenText(h.visitedAt), ink, soft, plateFill()) {
+                onNavigate(h.url)
+            })
+        }
+    }
+
+    /** "14:02" today, a short date before. */
+    private fun whenText(at: Long): String = android.text.format.DateUtils.formatDateTime(context, at,
+        if (android.text.format.DateUtils.isToday(at)) android.text.format.DateUtils.FORMAT_SHOW_TIME
+        else android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_ABBREV_MONTH)
+
+    /** The grid of the classic styles: fixed-width tiles, «Sites grid» larger. */
+    private fun buildClassicGrid() {
+        // Configurable grid — columns (4/5/6) × tile size (S/M/L) variant 3:
+        // LARGE grid of ALL quick sites — 3 columns phone / 4 tablet, tiles
+        // sized to fill the row, 42dp icons + 13sp labels.
         val variant = currentVariant()
         val columns: Int
         val tileW: Int
@@ -950,18 +1257,144 @@ class HomePageView @JvmOverloads constructor(
         var row = newRow()
         var placed = 0
         val sites = quickSites
-        // variant 3 draws bigger labels + generous tile padding (defaults = v1.4.1 look)
+        // Variant 3 draws bigger labels + generous tile padding (defaults = look)
         val labelSp = if (variant == 3) 13f else 11f
         val padTop = if (variant == 3) 16 else 10
         val padBottom = if (variant == 3) 10 else 8
         for (site in sites) {
             if (placed > 0 && placed % columns == 0) row = newRow()
-            row.addView(tile(site.title, site.url, tileW, iconDp, { editQuickDialog(site) }, { onNavigate(site.url) },
-                labelSp, padTop, padBottom))
+            row.addView(tile(site.title, site.url, iconDp, { editQuickDialog(site) }, { onNavigate(site.url) },
+                labelSp, padTop, padBottom), classicCell(tileW))
             placed++
         }
         if (placed % columns == 0 && placed > 0) row = newRow()
-        row.addView(addTile(tileW, iconDp, R.string.home_add_site) { addQuickDialog() })
+        row.addView(addTile(iconDp, R.string.home_add_site) { addQuickDialog() }, classicCell(tileW))
+    }
+
+    private fun classicCell(widthDp: Int) = LinearLayout.LayoutParams(dp(widthDp), LinearLayout.LayoutParams.WRAP_CONTENT)
+        .apply { marginEnd = dp(10) }
+
+    /** A row whose cells share the width equally. */
+    private fun cellRow(gapDp: Int, topDp: Int): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        isBaselineAligned = false
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(topDp) }
+        setPadding(-dp(gapDp / 2), 0, -dp(gapDp / 2), 0)
+    }
+
+    /**
+     * Lays [cells] out in rows of [columns] equal cells; the last row is padded
+     * with empty cells so every column keeps its width.
+     */
+    private fun placeInGrid(cells: List<View>, columns: Int, gapDp: Int, cellHeight: Int,
+                            into: LinearLayout = quickSection) {
+        cells.chunked(columns).forEachIndexed { r, rowCells ->
+            val row = cellRow(gapDp, if (r == 0) 0 else gapDp)
+            for (c in 0 until columns) {
+                val v = rowCells.getOrNull(c) ?: View(context)
+                row.addView(v, LinearLayout.LayoutParams(0, cellHeight, 1f).apply {
+                    marginStart = dp(gapDp / 2); marginEnd = dp(gapDp / 2)
+                })
+            }
+            into.addView(row)
+        }
+    }
+
+    /** «Hub»: the icon grid; columns and icon size come from Settings → Home. */
+    private fun buildIconGrid() {
+        val columns = Prefs.homeGridColumns.coerceIn(4, 6)
+        val iconDp = when (Prefs.homeTileSize) { 0 -> 32; 2 -> 48; else -> 40 }
+        val cells = quickSites.map { site ->
+            tile(site.title, site.url, iconDp, { editQuickDialog(site) }, { onNavigate(site.url) }, labelLines = 1)
+        } + addTile(iconDp, R.string.home_add_site) { addQuickDialog() }
+        placeInGrid(cells, columns, 10, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    /** «Tiles»: a titled grid of coloured site cards, with an edit mode to remove them. */
+    private fun buildColorTiles() {
+        val title = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), 0, 0, dp(12))
+        }
+        title.addView(TextView(context).apply {
+            tag = "accent"
+            text = context.getString(R.string.home_my_sites)
+            textSize = 22f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            setTextColor(hubTextColor())
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (quickSites.isNotEmpty()) title.addView(TextView(context).apply {
+            tag = "accent"
+            text = context.getString(if (tilesEditing) R.string.done else R.string.edit)
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(if (incognito) 0xFFEDE7FB.toInt() else accentColor())
+            setPadding(dp(12), dp(6), dp(4), dp(6))
+            setOnClickListener { tilesEditing = !tilesEditing; rebuildQuick() }
+        })
+        quickSection.addView(title)
+        if (quickSites.isEmpty()) tilesEditing = false
+        val widthDp = resources.displayMetrics.widthPixels / resources.displayMetrics.density
+        val columns = if (widthDp < 420) 3 else 4
+        val cells = quickSites.map { site ->
+            HomeStyleKit.colorTile(context, HomeStyleKit.shortName(site.title, Urls.domainOf(site.url)), Urls.domainOf(site.url),
+                FaviconLoader.load(context, site.url, site.title), tilesEditing,
+                onOpen = { onNavigate(site.url) },
+                onEdit = { editQuickDialog(site) },
+                onRemove = { removeQuickSite(site) })
+        } + HomeStyleKit.addTile(context, context.getString(R.string.home_add_site), hubSubColor(),
+            if (incognito) 0xFFEDE7FB.toInt() else accentColor()) { addQuickDialog() }
+        placeInGrid(cells, columns, 12, dp(104))
+    }
+
+    private fun removeQuickSite(site: com.zephyr.browser.db.QuickSiteEntity) {
+        io.launch {
+            try { AppDb().quickSiteDao().delete(site) } catch (_: Exception) {}
+            withContext(kotlinx.coroutines.Dispatchers.Main) { reload() }
+        }
+    }
+
+    /** «Focus»: the first four sites as chips, two per row. */
+    private fun buildSiteChips() {
+        val fill = when {
+            incognito -> 0x803B2B5E.toInt()
+            isDarkSurface() -> 0x1FFFFFFF
+            else -> 0xFFFFFFFF.toInt()
+        }
+        val cells: List<View> = quickSites.take(FOCUS_SITES).map { site ->
+            HomeStyleKit.siteChip(context, HomeStyleKit.shortName(site.title, Urls.domainOf(site.url)),
+                FaviconLoader.load(context, site.url, site.title),
+                fill, hubTextColor(), onOpen = { onNavigate(site.url) }, onEdit = { editQuickDialog(site) })
+        }.ifEmpty {
+            listOf(HomeStyleKit.siteChip(context, context.getString(R.string.home_add_site), null,
+                fill, hubTextColor(), onOpen = { addQuickDialog() }, onEdit = { addQuickDialog() }))
+        }
+        cells.forEach { applyCardShadow(it) }
+        placeInGrid(cells, 2, 10, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    /** «Photo»: up to five sites as round glass buttons in a glass dock. */
+    private fun buildGlassDock() {
+        val sites = quickSites.take(PHOTO_SITES)
+        val dock = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = false
+            background = HomeStyleKit.glass(context, 26)
+            setPadding(dp(8), dp(14), dp(8), dp(12))
+        }
+        val cells: List<View> = sites.map { site ->
+            HomeStyleKit.glassSite(context, HomeStyleKit.shortName(site.title, Urls.domainOf(site.url)),
+                FaviconLoader.load(context, site.url, site.title),
+                onOpen = { onNavigate(site.url) }, onEdit = { editQuickDialog(site) })
+        } + if (sites.size < PHOTO_SITES) listOf(HomeStyleKit.glassSite(context,
+            context.getString(R.string.home_add_site), null,
+            onOpen = { addQuickDialog() }, onEdit = { addQuickDialog() })) else emptyList()
+        // the buttons share the dock evenly, however many there are
+        for (cell in cells) dock.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        quickSection.addView(dock)
     }
 
     private fun addQuickDialog() {
@@ -1033,7 +1466,7 @@ class HomePageView @JvmOverloads constructor(
     // ---------------- recents & bookmarks ----------------
 
     private fun rebuildRecents() {
-        // v1.7.9: feed mode — 0 = horizontal swipe row (unchanged), 1 = vertical wide-card grid
+        // Feed mode — 0 = horizontal swipe row (unchanged), 1 = vertical wide-card grid
         stripSectionBody(recentsSection)
         val items = recents.filter { it.url != Urls.DEFAULT_HOME }.take(Prefs.homeFeedCount)
         if (Prefs.homeFeedMode == 1) {
@@ -1053,10 +1486,9 @@ class HomePageView @JvmOverloads constructor(
     }
 
     private fun rebuildBookmarks() {
-        // v1.7.9: same two feed modes as recents; the strip also clears any old "bmEmpty" text
+        // Same two feed modes as recents; the strip also clears any old "bmEmpty" text
         stripSectionBody(bookmarksSection)
-        // v1.9.23 (user: «в вертикальной сетке пусть поместятся все закладки, сколько бы
-        // их ни было, и кнопку "Закладки" внизу убрать»): the grid shows every bookmark
+        // The grid shows every bookmark
         val items = if (Prefs.homeFeedMode == 1) bookmarks else bookmarks.take(Prefs.homeFeedCount)
         if (Prefs.homeFeedMode == 1) {
             buildWideGrid(bookmarksSection, items.map { b ->
@@ -1080,14 +1512,14 @@ class HomePageView @JvmOverloads constructor(
         }
     }
 
-    /** v1.7.9: drops a section's body (everything below the header) before a rebuild. */
+    /** Drops a section's body (everything below the header) before a rebuild. */
     private fun stripSectionBody(section: LinearLayout) {
         if (section.childCount > 1) section.removeViews(1, section.childCount - 1)
     }
 
     /**
-     * v1.7.9 vertical feed: rows of N wide list-style cards stacked top→down
-     * (3 columns below 420dp screen width, 4 above); cells share the row width
+     * Vertical feed: rows of N wide list-style cards stacked top→down (3
+     * columns below 420dp screen width, 4 above); cells share the row width
      * equally (weight 1), so the grid always fills the content column.
      */
     /** One card of a home feed, with what «Delete» in its long-press menu removes. */
@@ -1096,10 +1528,9 @@ class HomePageView @JvmOverloads constructor(
                            val reorderable: Boolean = false)
 
     /**
-     * v1.9.23 (user: «карточки закладок с превью красиво, и сетку — сколько в ряд —
-     * выбрать под себя»): the vertical feed is a grid of preview cards; the
-     * columns come from Settings → Home, and the preview keeps a 4:3 shape
-     * whatever the column width. Narrow cells drop the second text line.
+     * The vertical feed is a grid of preview cards; the columns come from Settings
+     * → Home, and the preview keeps a 4:3 shape whatever the column width. Narrow
+     * cells drop the second text line.
      */
     private fun buildWideGrid(section: LinearLayout, items: List<FeedItem>) {
         val columns = Prefs.homeFeedColumns
@@ -1136,10 +1567,8 @@ class HomePageView @JvmOverloads constructor(
     }
 
     /**
-     * v1.9.23 (user: «либо листом по одному — тонкие карточки как в окне закладок,
-     * только больше информации»): one card per row is a list row — the page's
-     * snapshot (or its icon) on the left, the title in two lines, the full
-     * address, and when it was visited.
+     * One card per row is a list row — the page's snapshot (or its icon) on the
+     * left, the title in two lines, the full address, and when it was visited.
      */
     private fun listCard(item: FeedItem): View {
         val url = item.url
@@ -1223,8 +1652,8 @@ class HomePageView @JvmOverloads constructor(
     }
 
     /**
-     * v1.7.9 vertical feed footer: soft pill that opens the FULL panel
-     * (PanelsActivity hosts history & bookmarks) — same intent as MainActivity.openPanel.
+     * Vertical feed footer: soft pill that opens the FULL panel (PanelsActivity hosts
+     * history & bookmarks) — same intent as MainActivity.openPanel.
      */
     private fun openPanel(panel: String) {
         try {
@@ -1239,7 +1668,7 @@ class HomePageView @JvmOverloads constructor(
         } catch (_: Exception) {}
     }
 
-    /** v1.9.23: the last card of a swipe row — the whole list in its panel. */
+    /** The last card of a swipe row — the whole list in its panel. */
     private fun moreCard(labelRes: Int, panel: String): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
@@ -1321,19 +1750,16 @@ class HomePageView @JvmOverloads constructor(
 
     /**
      * Small square tile with favicon + 2-line label (quick access; size configurable).
-     * v1.7.14: labelSp / padTopDp / padBottomDp params let the sites-grid variant
-     * draw bigger labels with generous padding — defaults keep the v1.4.1 look.
+     * LabelSp / padTopDp / padBottomDp params let the sites-grid variant draw bigger
+     * labels with generous padding — defaults keep the look.
      */
-    private fun tile(title: String, url: String, tileWDp: Int, iconDp: Int, onLong: () -> Unit, onTap: () -> Unit,
-                     labelSp: Float = 11f, padTopDp: Int = 10, padBottomDp: Int = 8): View {
+    private fun tile(title: String, url: String, iconDp: Int, onLong: () -> Unit, onTap: () -> Unit,
+                     labelSp: Float = 11f, padTopDp: Int = 10, padBottomDp: Int = 8, labelLines: Int = 2): View {
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(6), dp(padTopDp), dp(6), dp(padBottomDp))
             background = cardBackground(radius = 16)
-            layoutParams = LinearLayout.LayoutParams(dp(tileWDp), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = dp(10)
-            }
             isClickable = true
             isFocusable = true
             setOnClickListener { onTap() }
@@ -1349,7 +1775,7 @@ class HomePageView @JvmOverloads constructor(
         col.addView(TextView(context).apply {
             text = title
             textSize = labelSp
-            maxLines = 2
+            maxLines = labelLines
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, 0)
@@ -1360,15 +1786,12 @@ class HomePageView @JvmOverloads constructor(
         return col
     }
 
-    private fun addTile(tileWDp: Int, iconDp: Int, textRes: Int, onClick: () -> Unit): View {
+    private fun addTile(iconDp: Int, textRes: Int, onClick: () -> Unit): View {
         val col = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(6), dp(10), dp(6), dp(8))
             background = cardBackground(radius = 16)
-            layoutParams = LinearLayout.LayoutParams(dp(tileWDp), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = dp(10)
-            }
             isClickable = true
             setOnClickListener { onClick() }
         }
@@ -1391,9 +1814,9 @@ class HomePageView @JvmOverloads constructor(
 
     /**
      * Large card with favicon + title + host (recents/bookmarks, Chrome-like thumbnails).
-     * v1.5.1 FIX: FIXED geometry — every card is exactly the same width AND height
-     * (1-line-clamped preview strip + 2-line title block + 1-line domain), so a
-     * "YouTube" tile can never end up smaller/taller than a "Wikipedia" one.
+     * FIXED geometry — every card is exactly the same width AND height (1-line-clamped
+     * preview strip + 2-line title block + 1-line domain), so a "YouTube" tile can never
+     * end up smaller/taller than a "Wikipedia" one.
      */
     private fun card(title: String, url: String, visitedAt: Long = 0L, reorderable: Boolean = false,
                      remove: suspend (com.zephyr.browser.db.AppDb) -> Unit): View =
@@ -1405,15 +1828,14 @@ class HomePageView @JvmOverloads constructor(
         setOnLongClickListener { cardMenu(it, url, remove, reorderable); true }
     }
 
-    /** v1.9.23 (user: «при долгом нажатии на карточки могу ли я их удалить»):
-     *  open in a new tab, or delete — the page's visits from history (Recent) or
+    /**  open in a new tab, or delete — the page's visits from history (Recent) or
      *  the bookmark (Bookmarks); the section is rebuilt from the database. */
     private fun cardMenu(anchor: View, url: String, remove: suspend (com.zephyr.browser.db.AppDb) -> Unit,
                          reorderable: Boolean = false) {
         anchor.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         val menu = android.widget.PopupMenu(context, anchor)
         menu.menu.add(0, 1, 0, R.string.bm_open_new_tab)
-        // v1.9.25: bookmarks can be put in the user's own order (BookmarkOrderSheet)
+        // Bookmarks can be put in the user's own order (BookmarkOrderSheet)
         if (reorderable && Prefs.homeBookmarkOrder) menu.menu.add(0, 3, 1, R.string.bm_order_title)
         menu.menu.add(0, 2, 2, R.string.delete)
         menu.setOnMenuItemClickListener { item ->
@@ -1431,11 +1853,10 @@ class HomePageView @JvmOverloads constructor(
     }
 
     /**
-     * v1.9.23 (user picked variant B, «большое превью»): the page's snapshot
-     * across the whole top of the card, the site's icon in a white disc on its
-     * corner, then the title in two lines and «site · when». Without a
-     * snapshot (none yet, previews off, private) the top shows the icon large
-     * on a tint of the site's own colour.
+     * The page's snapshot across the whole top of the card, the site's icon in
+     * a white disc on its corner, then the title in two lines and «site ·
+     * when». Without a snapshot (none yet, previews off, private) the top
+     * shows the icon large on a tint of the site's own colour.
      */
     private fun bigCard(title: String, url: String, visitedAt: Long, previewDp: Int = 100, compact: Boolean = false): View {
         val col = LinearLayout(context).apply {
@@ -1528,7 +1949,7 @@ class HomePageView @JvmOverloads constructor(
             }
             isClickable = true
             isFocusable = true
-            setOnClickListener { Anim.press(this); onNavigate(url) }   // v1.7.9: gentle press feedback
+            setOnClickListener { Anim.press(this); onNavigate(url) }   // Gentle press feedback
         }
         // fixed-height preview strip with the centered favicon (a mini "screenshot" look)
         val preview = FrameLayout(context).apply {
@@ -1549,8 +1970,8 @@ class HomePageView @JvmOverloads constructor(
         iv.setImageBitmap(FaviconLoader.load(context, url, title))
         preview.addView(iv)
         col.addView(preview)
-        // v1.9.21: the site's snapshot fills the strip; the favicon shrinks into a
-        // badge in the corner (Settings → Главная → «Превью сайтов» turns it off)
+        // The site's snapshot fills the strip; the favicon shrinks into a badge in
+        // the corner
         if (!incognito && Prefs.homeSitePreviews) com.zephyr.browser.SitePreviews.get(url) { shot ->
             if (shot == null || shot.isRecycled) return@get
             preview.addView(ImageView(context).apply {
@@ -1598,7 +2019,7 @@ class HomePageView @JvmOverloads constructor(
         val (fg, sub) = if (incognito) 0xFFB7A7DA.toInt() to 0xFFEDE7FB.toInt()
         else onSurfaceVariantColor() to onSurfaceColor()
         fun walk(v: View) {
-            // v1.7.9: keep the section accent bar in sync with the mode palette
+            // Keep the section accent bar in sync with the mode palette
             if (v.tag == "sectionDot") {
                 (v.background as? GradientDrawable)?.setColor(
                     if (incognito) 0xFFB7A7DA.toInt() else accentColor())
@@ -1620,9 +2041,11 @@ class HomePageView @JvmOverloads constructor(
             if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
         }
         walk(this)
-        // v1.7.14: the clock block follows the mode palette (time strong, date subtle)
-        clockTime?.setTextColor(if (incognito) 0xFFEDE7FB.toInt() else onSurfaceColor())
-        clockDate?.setTextColor(if (incognito) 0xFFB7A7DA.toInt() else onSurfaceVariantColor())
+        // The clock block follows the mode palette (time strong, date subtle)
+        if (lastBuiltVariant != HomeStyle.PHOTO) {
+            clockTime?.setTextColor(if (incognito) 0xFFEDE7FB.toInt() else onSurfaceColor())
+            clockDate?.setTextColor(if (incognito) 0xFFB7A7DA.toInt() else onSurfaceVariantColor())
+        }
         searchInput.setTextColor(if (incognito) 0xFFEDE7FB.toInt() else fg)
         searchInput.setHintTextColor(if (incognito) 0x88B7A7DA.toInt() else sub)
         (engineLogo.parent as? LinearLayout)?.background = pillBackground()
@@ -1635,8 +2058,8 @@ class HomePageView @JvmOverloads constructor(
             setColor(0xFF3B2B5E.toInt())
             setStroke(dp(1), 0xFF6E5A96.toInt())
         } else {
-            // v1.4.2 FIX 8: same rule as the tiles — themed surface at high alpha (90%),
-            // never hardcoded white
+            // Same rule as the tiles — themed surface at high alpha (90%), never
+            // hardcoded white
             setColor(if (Prefs.homeBgColor != 0 || Prefs.wallpaperUri.isNotEmpty())
                 surfaceColor() and 0x00FFFFFF or 0xE6000000.toInt() else surfaceVariantColor())
             setStroke(dp(1), outlineColor() and 0x00FFFFFF or 0x33000000)
@@ -1650,8 +2073,8 @@ class HomePageView @JvmOverloads constructor(
             setColor(0x803B2B5E.toInt())
         } else {
             if (Prefs.homeBgColor != 0 || Prefs.wallpaperUri.isNotEmpty()) {
-                // v1.4.2 FIX 8: NEVER hardcode white — theme surface at ~78% alpha works on
-                // light AND dark photos and follows all 12 themes; soft outline for edges.
+                // NEVER hardcode white — theme surface at ~78% alpha works on light AND
+                // dark photos and follows all 12 themes; soft outline for edges.
                 setColor(surfaceColor() and 0x00FFFFFF or 0xC7000000.toInt())
             } else {
                 setColor(surfaceVariantColor())
@@ -1665,7 +2088,7 @@ class HomePageView @JvmOverloads constructor(
             android.content.res.ColorStateList.valueOf(0x331A73E8), null, mask)
     }
 
-    /** v1.7.9: theme accent (section markers, feed footer) — matches the omnibox ripple blue. */
+    /** Theme accent (section markers, feed footer) — matches the omnibox ripple blue. */
     private fun accentColor(): Int = themeColor(R.attr.colorPrimary, 0xFF1A73E8.toInt())
 
     private fun surfaceColor(): Int = themeColor(android.R.attr.windowBackground, if (incognito) 0xFF241A3D.toInt() else 0xFFFFFFFF.toInt())
@@ -1683,20 +2106,20 @@ class HomePageView @JvmOverloads constructor(
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
-    // ---------------- variant 5: «Аврора» hub home (v1.9.16 redesign) ----------------
+    // Variant 5: "Aurora" hub home ----------------
     //
-    // Mockup «Zephyr — редизайн v2»: aurora background, greeting + protection chips,
-    // «Продолжить» card with the page preview, the user's tools in gradient badges,
+    // Mockup "Zephyr — redesign v2": aurora background, greeting + protection chips,
+    // "Continue" card with the page preview, the user's tools in gradient badges,
     // the live download with a progress ring, then the classic feeds. No outlines:
     // cards are separated by a soft tonal fill (dark) or a light shadow (light).
 
     var onTool: (String) -> Unit = {}
     var onContinue: (Long) -> Unit = {}
-    /** (tabId, title, host) of the tab to offer under «Продолжить», or null. */
+    /** (tabId, title, host) of the tab to offer under "Continue", or null. */
     var continueProvider: () -> Triple<Long, String, String>? = { null }
     /** Preview bitmap of that tab (may be null → branded letter tile). */
     var continueThumb: (Long) -> android.graphics.Bitmap? = { null }
-    /** v1.9.18: disk fallback — delivers a PRIVATE bitmap on the main thread. */
+    /** Disk fallback — delivers a PRIVATE bitmap on the main thread. */
     var continueThumbAsync: ((Long, (android.graphics.Bitmap?) -> Unit) -> Unit)? = null
 
     private var hubHello: LinearLayout? = null
@@ -1709,7 +2132,7 @@ class HomePageView @JvmOverloads constructor(
     private var dlHandler: android.os.Handler? = null
     private val dlTick = object : Runnable {
         override fun run() {
-            if (lastBuiltVariant == 5 && isShown) refreshDownloadCard()
+            if (HomeStyle.isHub(lastBuiltVariant) && isShown) refreshDownloadCard()
             dlHandler?.postDelayed(this, 800L)
         }
     }
@@ -1748,19 +2171,19 @@ class HomePageView @JvmOverloads constructor(
         ))
     }
 
-    /** v1.9.16 (user: «градиент не поменять уже фона?»): Aurora palettes (Settings → Главная). */
+    /** Aurora palettes (Settings → Home). */
     private fun auroraPalette(style: Int): Triple<Int, Int, Int> = when (style) {
-        1 -> Triple(0xFFFF7A3D.toInt(), 0xFFFFC14D.toInt(), 0xFFE83E8C.toInt())   // закат
-        2 -> Triple(0xFF1C8FE0.toInt(), 0xFF14C8B4.toInt(), 0xFF4F5BFF.toInt())   // океан
-        3 -> Triple(0xFF11A37F.toInt(), 0xFF9BD34D.toInt(), 0xFF0FA3A3.toInt())   // лес
-        4 -> Triple(0xFFD6409F.toInt(), 0xFF00E5FF.toInt(), 0xFF7A4DFF.toInt())   // неон
-        5 -> Triple(0xFF8A90A6.toInt(), 0xFF5D637A.toInt(), 0xFFB0B5C6.toInt())   // моно
-        else -> Triple(accentColor(), 0xFF14C8B4.toInt(), 0xFFFF50AA.toInt())     // аврора
+        1 -> Triple(0xFFFF7A3D.toInt(), 0xFFFFC14D.toInt(), 0xFFE83E8C.toInt())   // sunset
+        2 -> Triple(0xFF1C8FE0.toInt(), 0xFF14C8B4.toInt(), 0xFF4F5BFF.toInt())   // ocean
+        3 -> Triple(0xFF11A37F.toInt(), 0xFF9BD34D.toInt(), 0xFF0FA3A3.toInt())   // forest
+        4 -> Triple(0xFFD6409F.toInt(), 0xFF00E5FF.toInt(), 0xFF7A4DFF.toInt())   // neon
+        5 -> Triple(0xFF8A90A6.toInt(), 0xFF5D637A.toInt(), 0xFFB0B5C6.toInt())   // mono
+        else -> Triple(accentColor(), 0xFF14C8B4.toInt(), 0xFFFF50AA.toInt())     // aurora
     }
 
     /** Called from applyBackground(): aurora only for the hub on a plain (non-photo) background. */
     private fun applyAuroraIfHub() {
-        if (incognito || !usesPlainBg() || currentVariant() != 5 || Prefs.auroraStyle == 6) return
+        if (incognito || !usesPlainBg() || !HomeStyle.isHub(currentVariant()) || Prefs.auroraStyle == 6) return
         bgColorView.background = auroraDrawable()
     }
 
@@ -1807,7 +2230,7 @@ class HomePageView @JvmOverloads constructor(
         }
     }
 
-    /** Uppercase section label used by the hub («ИНСТРУМЕНТЫ ……… Изменить»). */
+    /** Uppercase section label used by the hub. */
     private fun hubLabel(text: String, action: String? = null, onAction: (() -> Unit)? = null): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1836,8 +2259,11 @@ class HomePageView @JvmOverloads constructor(
             })
         }
 
-    /** Adds the hub blocks (once) in order: hello → continue → tools → download → feeds. */
-    private fun addHubViews() {
+    /**
+     * Adds the hub blocks: «Aurora» goes hello → continue → tools → download →
+     * sites → feeds; «Hub» puts the search and the sites right under the hello.
+     */
+    private fun addHubViews(withSearch: Boolean) {
         contentColumn.addView(privateBanner)
         if (hubHello == null) hubHello = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -1847,16 +2273,21 @@ class HomePageView @JvmOverloads constructor(
         if (hubDownload == null) hubDownload = buildDownloadCard()
         if (hubTools == null) hubTools = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         contentColumn.addView(hubHello)
+        if (withSearch) {
+            setSearchTopMargin(16)
+            contentColumn.addView(searchPill)
+            contentColumn.addView(quickSection)
+        }
         contentColumn.addView(hubContinue)
         contentColumn.addView(hubTools)
         contentColumn.addView(hubDownload)
-        contentColumn.addView(quickSection)
+        if (!withSearch) contentColumn.addView(quickSection)
         contentColumn.addView(recentsSection)
         contentColumn.addView(bookmarksSection)
     }
 
     private fun rebuildHub() {
-        if (lastBuiltVariant != 5) return
+        if (!HomeStyle.isHub(lastBuiltVariant)) return
         applyAuroraIfHub()
         rebuildHello()
         rebuildContinueCard()
@@ -1896,7 +2327,6 @@ class HomePageView @JvmOverloads constructor(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(8) }
         }
-        // v1.9.16 (user: «защита и 8084 блок — две кнопки открывают одно и то же»):
         // ONE protection chip (status + counter) → protection settings, and a
         // weather chip next to it → the forecast.
         val on = Prefs.adBlockMode > 0
@@ -1912,30 +2342,9 @@ class HomePageView @JvmOverloads constructor(
                 wChip.removeAllViews()
                 if (w == null) return
                 val label = (w.icon + " " + w.temp + if (w.place.isNotEmpty()) "  " + w.place else "").trim()
-                wChip.addView(chip(label) {
-                    val q = context.getString(R.string.home_weather_query) + if (w.place.isNotEmpty()) " " + w.place else ""
-                    onNavigate(SearchEngines.searchUrl(Prefs.currentEngine().id, q))
-                })
+                wChip.addView(chip(label) { openWeather(w) })
             }
-            val app = context.applicationContext
-            showWeather(com.zephyr.browser.Weather.cached(app))
-            // v1.9.18 (user: «погода не обновляется»): also re-checks every 15 min
-            // while the home screen stays open (the chip lived until the next reload)
-            fun refreshWeather() {
-                if (!com.zephyr.browser.Weather.isFresh()) io.launch {
-                    val w = com.zephyr.browser.Weather.fetch(app)
-                    withContext(kotlinx.coroutines.Dispatchers.Main) { if (wChip.isAttachedToWindow) showWeather(w) }
-                }
-            }
-            refreshWeather()
-            val tick = object : Runnable {
-                override fun run() {
-                    if (!wChip.isAttachedToWindow) return
-                    if (isShown) refreshWeather()
-                    wChip.postDelayed(this, 15 * 60 * 1000L)
-                }
-            }
-            wChip.postDelayed(tick, 15 * 60 * 1000L)
+            watchWeather(wChip) { showWeather(it) }
         }
         box.addView(android.widget.HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -1981,10 +2390,17 @@ class HomePageView @JvmOverloads constructor(
             cornerRadius = dp(radius).toFloat()
         }
 
-    /** v1.9.22 (user: «можно чуть увеличить макет в Продолжить»): 74×58 → 104×78. */
-    private companion object ContinueCard {
+    private companion object {
+        /** Size of the «Continue» preview. */
         const val THUMB_W = 104
         const val THUMB_H = 78
+        const val FOCUS_SITES = 4
+        const val PHOTO_SITES = 5
+        const val ZEN_SITES = 4
+        const val PULT_COLUMNS = 4
+        const val PULT_PLATE = 48
+        const val PULT_RECENTS = 5
+        const val WEATHER_REFRESH_MS = 15 * 60 * 1000L
     }
 
     private fun rebuildContinueCard() {
@@ -2009,9 +2425,9 @@ class HomePageView @JvmOverloads constructor(
             clipToOutline = true
             layoutParams = LinearLayout.LayoutParams(dp(THUMB_W), dp(THUMB_H))
         }
-        // v1.9.18 CRASH FIX («Canvas: trying to use a recycled bitmap»): the tab's
-        // thumbnail is recycled when a new capture replaces it — the card used to
-        // draw that same object. It now owns a small private copy.
+        // («Canvas: trying to use a recycled bitmap»): the tab's thumbnail is
+        // recycled when a new capture replaces it — the card used to draw that
+        // same object. It now owns a small private copy.
         val bmp = try {
             continueThumb(id)?.takeIf { !it.isRecycled }?.let { src ->
                 val w = dp(THUMB_W * 2).coerceAtMost(src.width)
@@ -2030,8 +2446,8 @@ class HomePageView @JvmOverloads constructor(
         if (bmp != null && !bmp.isRecycled) {
             thumbBox.addView(thumbView(bmp))
         } else {
-            // v1.9.18: no preview in memory (after a restart / an evicted tab) →
-            // the one saved on disk replaces the letter as soon as it is decoded
+            // No preview in memory (after a restart / an evicted tab) → the one
+            // saved on disk replaces the letter as soon as it is decoded
             continueThumbAsync?.invoke(id) { disk ->
                 if (disk != null && !disk.isRecycled && thumbBox.isAttachedToWindow) {
                     thumbBox.removeAllViews()
@@ -2104,17 +2520,14 @@ class HomePageView @JvmOverloads constructor(
             HomeToolsEditor.show(context) { rebuildToolsGrid() }
         })
         val tools = HomeTools.selected()
-        // v1.9.23 (user: «чтобы в ряд ставить больше или меньше иконок, и иконки
-        // круглые, а не скруглённый квадрат»): both are settings now
+        // Both are settings now
         val cols = Prefs.homeToolsColumns
         val round = Prefs.homeToolsRound
-        // v1.9.23 (user: «макет взади иконок, прозрачный серый — добавь круглые»):
-        // the translucent plate behind each tool can be a circle around the icon
+        // The translucent plate behind each tool can be a circle around the icon
         val plateRound = Prefs.homeToolsPlateRound
-        // v1.9.23 (user: «на 8-10 в ряд иконки очень мелкие, а макет взади больше —
-        // пусть подгоняются»): the plate is sized from the column and the icon from
-        // the plate, with a margin that shrinks with it — at 10 per row the plate
-        // hugs the icon instead of framing a dot
+        // The plate is sized from the column and the icon from the plate, with a
+        // margin that shrinks with it — at 10 per row the plate hugs the icon
+        // instead of framing a dot
         val cellDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density - 32f) / cols
         val plateW = cellDp - 8f                                 // the cell's 4 dp margins
         val plateD = plateW.coerceAtMost(78f)                    // a round plate's diameter
@@ -2196,7 +2609,7 @@ class HomePageView @JvmOverloads constructor(
             row?.addView(v)
             n++
         }
-        // no «Добавить» tile: «Изменить» in the section label opens the same editor
+        // no "Add" tile: "Edit" in the section label opens the same editor
         for (t in tools) place(cell(t.icon, context.getString(t.label)) { onTool(t.id) })
         // pad the last row so tiles keep their column width
         while (n % cols != 0) place(View(context).apply {

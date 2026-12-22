@@ -6,13 +6,12 @@ import com.zephyr.browser.db.AppDb
 import java.util.Locale
 
 /**
- * v1.9.27 (user: «при тапе на адресную что я должен первым увидеть?»): what the
- * address-bar dropdown shows, built off the main thread. The order follows
- * Chrome: what the user ALREADY KNOWS comes before new searches.
+ * What the address-bar dropdown shows, built off the main thread. The order
+ * follows Chrome: what the user ALREADY KNOWS comes before new searches.
  *
  * Empty field (or the page's own address, untouched):
  *   copied link · recent searches · recently visited sites
- * Typing — one block per kind, never interleaved (user: «подсказки вразброс»):
+ * Typing — one block per kind, never interleaved:
  *   best known site (also completed inline) · «search for …» with the engine's
  *   suggestions right under it · open tabs · matching history and bookmarks
  *

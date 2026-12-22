@@ -24,9 +24,7 @@ import com.zephyr.browser.R
 import java.io.File
 
 /**
- * v1.7.77 rewrite (user: «в камере не нужны твои пункты, только фото… снял —
- * галочка отправить или крестик, чтобы снять новый кадр… в Grok есть поворот
- * камеры, фронтальная, вспышка авто/вкл/выкл»).
+ * Rewrite.
  *
  * The first version asked what the photo was FOR before it was taken, which put
  * a decision in front of the shot and got the order backwards — a camera should
@@ -87,7 +85,7 @@ class CameraAiActivity : AppCompatActivity() {
         }
         root.addView(shotView)
 
-        // v1.7.78 (user laid out exactly where everything goes).
+        // (user laid out exactly where everything goes).
         //
         // TOP RIGHT — flash only, because it is the one setting you change
         // while already aiming.
@@ -255,9 +253,6 @@ class CameraAiActivity : AppCompatActivity() {
     }
 
     /**
-     * v1.7.80 (user: «фотография почему-то переворачивается, а когда отправляю,
-     * отправляется как и сфоткал»).
-     *
      * Exactly so: CameraX does not rotate the pixels, it records the camera's
      * orientation in an EXIF tag, and everything downstream honours that tag —
      * which is why the photo the assistant received was always right. The one
@@ -347,9 +342,6 @@ class CameraAiActivity : AppCompatActivity() {
     // ---------------- chrome ----------------
 
     /**
-     * v1.7.79 (user: «крестик слева тоже помести в круг, так же как крестик
-     * после фотки, чтобы кнопки не отличались и были одного варианта»).
-     *
      * One circle, one size, for every secondary control — close, flip, discard,
      * accept. Only the shutter is bigger, because it is the one you aim for
      * without looking.

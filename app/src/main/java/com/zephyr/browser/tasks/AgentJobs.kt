@@ -20,10 +20,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.7.57 (my own proposal, accepted): a reminder that does the work instead of
- * asking you to.
+ * (my own proposal, accepted): a reminder that does the work instead of asking
+ * you to.
  *
- * «Каждое утро в 8 собери сводку с трёх сайтов» needs three things that already
+ * "Every morning at 8, collect a digest from three sites" needs three things that already
  * exist separately — an exact alarm that survives reboots, repeat rules, and an
  * assistant that can browse. This is the wire between them, and it is
  * deliberately thin: a job IS a reminder, with [ReminderEntity.source] set to
@@ -149,7 +149,7 @@ object AgentJobs {
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             val open = PendingIntent.getActivity(
                 ctx, Reminders.notifId(job.id),
-                Intent(ctx, MainActivity::class.java)
+                com.zephyr.browser.InternalEntry.intent(ctx)
                     .setAction(Intent.ACTION_VIEW)
                     .putExtra("open_ai_chat", chatId ?: "")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),

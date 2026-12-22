@@ -14,6 +14,7 @@
     <string name="us_done">« %s » installé</string>
     <string name="us_require_failed">Impossible de charger les bibliothèques du script — il n\'a pas été installé</string>
     <string name="us_updated_n">Scripts mis à jour : %d</string>
+    <string name="us_update_wider">Cette mise à jour demande plus que la version installée : plus de sites, d\'hôtes ou de bibliothèques (voir ci-dessous). Ne mettez à jour que si vous faites confiance à l\'auteur.</string>
     <string name="set_script_update">Mettre à jour les scripts automatiquement</string>
     <string name="h_script_update">Une fois par jour, vérifier les nouvelles versions des scripts installés (Greasy Fork, etc.)</string>
 </resources>

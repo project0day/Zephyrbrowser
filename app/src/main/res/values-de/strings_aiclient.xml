@@ -16,6 +16,8 @@
     <string name="ai_err_rounds_done">Für diese Aufgabe waren mehr Schritte nötig, als eine Antwort erlaubt (%1$d). Was erledigt wurde: %2$s. Bitte ihn, an dieser Stelle fortzufahren.</string>
     <string name="ai_err_rounds">Für diese Aufgabe waren mehr Schritte nötig, als eine Antwort erlaubt (%1$d). Ein Teil der Arbeit ist vielleicht schon erledigt — prüfe es und bitte ihn, an dieser Stelle fortzufahren.</string>
     <string name="ai_err_no_text">Das Modell hat keinen Text zurückgegeben. Versuche ein anderes Modell oder sende die Anfrage erneut.</string>
+    <string name="ai_err_out_of_room">Die Antwort passte nicht in %1$d Token. Erhöhe das Antwortlimit in den KI-Einstellungen oder bitte um etwas Kürzeres.</string>
+    <string name="ai_st_more_room">Braucht mehr Platz, frage erneut…</string>
     <string name="ai_err_timeout">⏱ Das Modell „%1$s“ hat nicht rechtzeitig geantwortet.\nSchwere Modelle können mehrere Minuten nachdenken — versuche es erneut oder wähle ein leichteres.</string>
     <string name="ai_err_offline">⚠️ Keine Verbindung zum KI-Dienst.\n%1$s</string>
     <string name="ai_err_empty">Das Modell hat eine leere Antwort zurückgegeben.</string>

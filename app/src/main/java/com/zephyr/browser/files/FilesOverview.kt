@@ -20,9 +20,9 @@ import com.zephyr.browser.ThemePalette
 import com.zephyr.browser.ui.MenuSheets
 
 /**
- * v1.9.23: the «Обзор» tab of Files (approved mockup): a search field over the
- * whole storage, a storage card with a ring, six category tiles, the latest
- * photos and videos, then the trash and the download scheduler.
+ * The "Overview" tab of Files (approved mockup): a search field over the whole
+ * storage, a storage card with a ring, six category tiles, the latest photos
+ * and videos, then the trash and the download scheduler.
  *
  * Pure view code: the numbers come in as [Data], every tap goes out through
  * [Host] — FilesActivity owns loading, navigation and thumbnails.

@@ -17,8 +17,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * v1.7.6 (user: «Автобэкап раз в неделю в Downloads + напоминание»).
- *
  * Weekly self-perpetuating one-shot alarm (setInexactRepeating only supports
  * day-granularity constants): [BackupReceiver] fires, writes the backup into the
  * public Downloads/Zephyr folder (BackupManager.exportAuto), posts the
@@ -103,7 +101,7 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             BackupScheduler.rescheduleFromLastBackup(context)
-            // v1.7.54: alarms do not survive a reboot — put every pending task back
+            // Alarms do not survive a reboot — put every pending task back
             com.zephyr.browser.tasks.Reminders.rescheduleAll(context)
         }
     }

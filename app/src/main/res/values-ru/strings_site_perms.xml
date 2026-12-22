@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Site permissions: the request dialog, the site sheet and Settings → Site settings. -->
+<resources>
+    <string name="sp_title">Разрешения сайта</string>
+    <string name="sp_location">местоположение</string>
+    <string name="sp_camera">камера</string>
+    <string name="sp_mic">микрофон</string>
+    <string name="sp_protected">защищённый контент</string>
+    <string name="sp_request_msg">%1$s хочет использовать: %2$s</string>
+    <string name="sp_protected_note">Защищённый контент (лицензионное видео и музыка) позволяет сайту опознать это устройство.</string>
+    <string name="sp_once">Только сейчас</string>
+    <string name="sp_reset">Сбросить</string>
+</resources>

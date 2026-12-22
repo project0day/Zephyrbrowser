@@ -13,10 +13,10 @@ import com.zephyr.browser.proxy.VpnGeo
 import com.zephyr.browser.proxy.WireGuardManager
 
 /**
- * v1.9.22: the VPN widget. A tap opens [VpnToggleActivity] — an activity,
- * because the first connection needs Android's "allow VPN" dialog, which only an
- * activity may show. The widget is repainted by VpnController on every state
- * change, so it never polls.
+ * The VPN widget. A tap opens [VpnToggleActivity] — an activity, because the
+ * first connection needs Android's "allow VPN" dialog, which only an activity
+ * may show. The widget is repainted by VpnController on every state change, so
+ * it never polls.
  */
 class VpnWidgetProvider : AppWidgetProvider() {
 

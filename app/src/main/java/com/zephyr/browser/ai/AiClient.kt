@@ -34,26 +34,26 @@ data class AiMessage(
     val text: String,
     val attachments: List<AiAttachment> = emptyList(),
     val error: Boolean = false,
-    /** v1.7.27: tokens the provider billed for this turn (0 = unknown). */
+    /** Tokens the provider billed for this turn (0 = unknown). */
     val tokens: Int = 0,
-    /** v1.7.27: how long the answer took, milliseconds. */
+    /** How long the answer took, milliseconds. */
     val elapsedMs: Long = 0L,
-    /** v1.7.38: when the turn happened — drives the date separators. */
+    /** When the turn happened — drives the date separators. */
     val at: Long = System.currentTimeMillis(),
-    /** v1.7.44: which profile produced this answer. */
+    /** Which profile produced this answer. */
     val via: String = "",
-    /** v1.7.44: how many API calls this answer cost. */
+    /** How many API calls this answer cost. */
     val requests: Int = 0,
-    /** v1.7.48: the answer was cut off by the token limit. */
+    /** The answer was cut off by the token limit. */
     val truncated: Boolean = false
 )
 
 /**
  * Result of a chat call.
  *
- * v1.7.44: [via] and [requests] exist because an answer used to arrive with no
- * way of telling WHO produced it. When the swarm quietly answered instead of
- * the selected profile, nothing on screen disagreed — and a whole evening went
+ * [via] and [requests] exist because an answer used to arrive with no way of
+ * telling WHO produced it. When the swarm quietly answered instead of the
+ * selected profile, nothing on screen disagreed — and a whole evening went
  * into hunting a bug that was really just "somebody else replied".
  */
 data class AiResult(
@@ -65,28 +65,28 @@ data class AiResult(
     /** HTTP calls this answer cost — tool rounds included. */
     val requests: Int = 1,
     /**
-     * v1.7.48: the model ran out of room mid-sentence (finish_reason
-     * "length"). The chat offers to continue instead of leaving the user to
-     * notice the cut and ask again.
+     * The model ran out of room mid-sentence (finish_reason "length"). The
+     * chat offers to continue instead of leaving the user to notice the cut
+     * and ask again.
      */
     val truncated: Boolean = false
 )
 
-/** v1.7.27: token accounting reported by the provider. */
+/** Token accounting reported by the provider. */
 data class AiUsage(val prompt: Int, val completion: Int, val total: Int)
 
 /**
- * v1.7.25: OpenAI-compatible chat client with conversation history and
- * image / document attachments. Works with OpenAI, NVIDIA NIM, DeepSeek, Groq,
- * OpenRouter, Mistral, Together, Cerebras and local Ollama.
+ * OpenAI-compatible chat client with conversation history and image / document
+ * attachments. Works with OpenAI, NVIDIA NIM, DeepSeek, Groq, OpenRouter,
+ * Mistral, Together, Cerebras and local Ollama.
  */
 object AiClient {
 
     /**
      * A string resource, for the text the user reads.
      *
-     * v1.7.86: the status line and the error messages were Russian literals,
-     * so a French user watching the assistant work saw "Печатает…" and, when
+     * The status line and the error messages were Russian literals, so a
+     * French user watching the assistant work saw "Typing…" in Russian and, when
      * something failed, a Russian explanation of it. This object is handed no
      * Context — which is how that happened — so it borrows the application's.
      *
@@ -94,16 +94,13 @@ object AiClient {
      * routed through here: tool descriptions and tool results are part of the
      * API contract, not the interface, and they stay in one language.
      */
-    private fun s(res: Int, vararg args: Any): String = try {
-        val c = com.zephyr.browser.App.ctx
-        if (c == null) "" else if (args.isEmpty()) c.getString(res) else c.getString(res, *args)
-    } catch (_: Throwable) { "" }
+    private fun s(res: Int, vararg args: Any): String = com.zephyr.browser.App.str(res, *args)
 
     /**
-     * v1.9.13: the round ceiling used to end in "часть работы могла
-     * выполниться — проверьте". That tells the user to go and audit something
-     * we already know: every tool this answer ran is in [usedTools]. Naming
-     * them turns a dead end into a place to carry on from.
+     * The round ceiling used to end in "part of the work may have been done —
+     * check it". That tells the user to go and audit something we already
+     * know: every tool this answer ran is in [usedTools]. Naming them turns a
+     * dead end into a place to carry on from.
      */
     private fun roundLimitMessage(usedTools: List<String>): String {
         val names = usedTools.distinct().mapNotNull { name ->
@@ -170,7 +167,7 @@ object AiClient {
     } catch (_: Throwable) { null }
 
     /**
-     * v1.7.80: rotate a photo before it is re-encoded for the model.
+     * Rotate a photo before it is re-encoded for the model.
      *
      * A phone camera does not rotate pixels — it writes the orientation into an
      * EXIF tag and leaves the grid as the sensor read it. Re-encoding here threw
@@ -211,21 +208,21 @@ object AiClient {
     private fun extractText(ctx: Context, uri: Uri, mime: String): String {
         return try {
             val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: return "[не удалось прочитать файл]"
+                ?: return "[could not read the file]"
             val isPdf = mime == "application/pdf" ||
                 String(bytes.copyOfRange(0, minOf(5, bytes.size)), Charsets.ISO_8859_1).startsWith("%PDF")
             if (isPdf) {
                 val rough = pdfText(bytes)
                 if (rough.isNotBlank()) rough.take(MAX_DOC_CHARS)
-                else "[PDF без текстового слоя — содержимое распознать не удалось]"
+                else "[a PDF without a text layer: its content could not be read]"
             } else {
                 val s = String(bytes, Charsets.UTF_8)
                 // reject binaries: too many control chars means it is not a text document
                 val ctrl = s.take(2000).count { it.code < 9 || (it.code in 14..31) }
-                if (ctrl > 40) "[бинарный файл, ${bytes.size} байт — текст извлечь нельзя]"
+                if (ctrl > 40) "[a binary file of ${bytes.size} bytes: no text to extract]"
                 else s.take(MAX_DOC_CHARS)
             }
-        } catch (_: Throwable) { "[не удалось прочитать файл]" }
+        } catch (_: Throwable) { "[could not read the file]" }
     }
 
     /** Extremely small uncompressed-stream PDF text scraper (no external deps). */
@@ -258,7 +255,7 @@ object AiClient {
         fun isActive(): Boolean
 
         /**
-         * v1.7.99: something the user typed while this answer was still being
+         * Something the user typed while this answer was still being
          * produced, or null.
          *
          * Called once between rounds of the tool loop and consumed if present —
@@ -284,11 +281,11 @@ object AiClient {
     /**
      * One tool call. [raw] is the provider's ORIGINAL object, kept verbatim.
      *
-     * v1.7.43: Gemini attaches a `thought_signature` to each function call and
-     * REQUIRES it back on the follow-up turn — rebuilding the call from just
-     * id/name/arguments dropped it, and the next request died with
-     * «Function call is missing a thought_signature». Anything a provider hangs
-     * off a tool call now survives the round trip untouched.
+     * Gemini attaches a `thought_signature` to each function call and REQUIRES
+     * it back on the follow-up turn — rebuilding the call from just
+     * id/name/arguments dropped it, and the next request died with «Function
+     * call is missing a thought_signature». Anything a provider hangs off a
+     * tool call now survives the round trip untouched.
      */
     private class ToolCall(
         val id: String,
@@ -298,14 +295,12 @@ object AiClient {
     )
 
     /**
-     * v1.7.26: STREAMING chat — the answer arrives token by token with a live
-     * status line instead of a blind three-dot animation.
+     * STREAMING chat — the answer arrives token by token with a live status
+     * line instead of a blind three-dot animation.
      *
-     * v1.7.30: the model can REACH THE INTERNET (user: «хочу, чтобы помощник
-     * мог выйти в интернет, чтобы ответы были точные… спрошу, какое сейчас
-     * время, а он не говорит»). Two independent fixes:
+     * The model can REACH THE INTERNET. Two independent fixes:
      *   - the real date, time and timezone go into every system prompt, so
-     *     "сколько сейчас времени" is answered without any network at all;
+     *     "what time is it" is answered without any network at all;
      *   - two tools, `web_search` and `open_page`, are offered to the model.
      *     When it calls them, Zephyr runs the DuckDuckGo query / fetches the
      *     page, feeds the text back and lets the model answer from it. Up to
@@ -320,13 +315,13 @@ object AiClient {
         sink: StreamSink,
         attempt: Int = 0
     ) {
-        // v1.7.55: a blanket "применить всё" belongs to ONE answer. A new
-        // question starts with the user being asked again.
+        // A blanket "apply all" belongs to ONE answer. A new question
+        // starts with the user being asked again.
         if (attempt == 0) AiWriteReview.beginTurn()
 
-        // v1.7.68: hold the process alive for the length of the request, so
-        // minimizing the browser no longer cuts the answer off. Started on the
-        // outermost call only; retries and swarm members ride the same hold.
+        // Hold the process alive for the length of the request, so minimizing
+        // the browser no longer cuts the answer off. Started on the outermost
+        // call only; retries and swarm members ride the same hold.
         val host = AiTools.host
         var held = false
         if (attempt == 0 && host != null) {
@@ -351,8 +346,8 @@ object AiClient {
                 sink.onDone(result)
             }
         }
-        // v1.7.36: when the swarm is on, the question goes to the team rather
-        // than to whichever single profile happens to be selected.
+        // When the swarm is on, the question goes to the team rather than to
+        // whichever single profile happens to be selected.
         if (attempt == 0 && AiSwarm.active()) {
             AiSwarm.run(history, pageContext, sink) { member, memberSink ->
                 chatOne(history, member, pageContext, memberSink)
@@ -370,9 +365,9 @@ object AiClient {
         sink: StreamSink,
         attempt: Int = 0
     ) {
-        // v1.7.33: a paired remote agent answers instead of an HTTP provider.
-        // No endpoint, no key — the conversation travels to whoever is holding
-        // the pairing code. Falls through to a normal model when nobody answers.
+        // A paired remote agent answers instead of an HTTP provider. No
+        // endpoint, no key — the conversation travels to whoever is holding the
+        // pairing code. Falls through to a normal model when nobody answers.
         if (profile.endpoint.startsWith(AGENT_SCHEME, true)) {
             askAgent(history, profile, pageContext, sink)
             return
@@ -380,10 +375,8 @@ object AiClient {
         val answer = StringBuilder()
         // messages produced during the tool loop (assistant tool_calls + results)
         val extra = JSONArray()
+        val guard = AiRunGuard(pageInContext = pageContext.isNotBlank())
         var usage: AiUsage? = null
-        // v1.7.97 (user: «агент через эндпоинт не имеет доступа к закладкам,
-        // истории, созданию файлов»).
-        //
         // This was `Prefs.aiWebAccess` alone — one switch labelled "Internet
         // access" silently decided whether the model was offered ANY tool at
         // all. Turn it off and the assistant also lost bookmarks, history, the
@@ -396,22 +389,28 @@ object AiClient {
         var toolsAllowed = Prefs.aiWebAccess || AiTools.anyEnabled()
 
         var round = 0
-        // v1.7.99: how much of `answer` has already been copied into `extra`
-        // as an assistant turn — see the follow-up injection below.
+        // How much of `answer` has already been copied into `extra` as an
+        // assistant turn — see the follow-up injection below.
         var mirrored = 0
-        // v1.7.44: every pass is one HTTP call — count them so the cost of an
-        // answer is visible instead of showing up later as a rate limit
+        // Every pass is one HTTP call — count them so the cost of an answer
+        // is visible instead of showing up later as a rate limit
         var calls = 0
-        // v1.9.13: what this answer actually did, so hitting the ceiling can
-        // report it instead of telling the user to go and check for themselves
+        // What this answer actually did, so hitting the ceiling can report it
+        // instead of telling the user to go and check for themselves
         val usedTools = mutableListOf<String>()
+        // The output ceiling of the next pass. The user's limit fits prose, but a
+        // tool call that carries a whole document (a home page, a file) can need
+        // several times more: a pass cut off by it returns nothing at all.
+        var budgets = ArrayDeque(TOOL_OUTPUT_BUDGETS.filter { it > Prefs.aiMaxTokens })
+        var maxTokens = Prefs.aiMaxTokens
+        var lastFinish = ""
         while (true) {
             if (!sink.isActive()) {
                 sink.onDone(AiResult(answer.toString(), true, usage, profile.name, calls)); return
             }
 
             val pass = try {
-                runPass(history, profile, pageContext, sink, extra, answer, toolsAllowed, attempt)
+                runPass(history, profile, pageContext, sink, extra, answer, toolsAllowed, attempt, maxTokens)
             } catch (t: Throwable) {
                 val partial = answer.toString().trim()
                 if (partial.isNotEmpty()) {
@@ -423,9 +422,14 @@ object AiClient {
             calls++
             pass.usage?.let { usage = it }
 
+            // a raised ceiling the model does not accept: try the next lower one
+            if (pass.error != null && maxTokens > Prefs.aiMaxTokens && budgets.isNotEmpty()) {
+                maxTokens = budgets.removeFirst()
+                continue
+            }
             if (pass.error != null) {
-                // v1.7.51: the provider does not understand the reasoning
-                // controls → drop them for this profile and try again, silently
+                // The provider does not understand the reasoning controls →
+                // drop them for this profile and try again, silently
                 if (supportsThinking(profile) && profile.thinking != "auto" &&
                     isThinkingRejection(pass.error)
                 ) {
@@ -445,8 +449,6 @@ object AiClient {
                 return
             }
 
-            // v1.7.58 (user: «дал ту же задачу — „Модель не вернула текст"»).
-            //
             // A multi-file job — make a folder, copy files into it, zip it —
             // spends a round per step and hit the ceiling mid-work. The model
             // was then cut off while it was still calling tools, so it had
@@ -463,9 +465,6 @@ object AiClient {
                 continue
             }
 
-            // v1.7.99 (user: «как у Claude — не ждать, а отправить ещё одно
-            // сообщение, и он подхватит»).
-            //
             // Here is the one place where that is genuinely possible. The
             // request in flight cannot be changed — it is already at the
             // provider — but this loop makes a NEW request every round, and a
@@ -475,7 +474,7 @@ object AiClient {
             //
             // Deliberately before the "are we done" check: if the model was
             // about to stop, the follow-up keeps the same answer going instead
-            // of starting a fresh turn, which is what "подхватит" means.
+            // of starting a fresh turn, which is what "picks it up" means.
             val followUp = try { sink.takePendingUserMessage() } catch (_: Throwable) { null }
             if (!followUp.isNullOrBlank() && round < MAX_TOOL_ROUNDS) {
                 // What the model has already said has to go into the
@@ -497,6 +496,18 @@ object AiClient {
                 continue
             }
 
+            // Cut off before saying or calling anything: the same request again
+            // with room for it (a partial tool call is dropped by the provider)
+            lastFinish = pass.finish
+            if (pass.finish == "length" && pass.toolCalls.isEmpty() && answer.isBlank() &&
+                toolsAllowed && budgets.isNotEmpty()
+            ) {
+                maxTokens = budgets.removeFirst()
+                budgets = ArrayDeque(TOOL_OUTPUT_BUDGETS.filter { it in (Prefs.aiMaxTokens + 1) until maxTokens })
+                sink.onStatus(s(R.string.ai_st_more_room))
+                continue
+            }
+
             if (pass.toolCalls.isEmpty() || round >= MAX_TOOL_ROUNDS) {
                 val text = answer.toString().trim()
                 sink.onDone(
@@ -504,6 +515,7 @@ object AiClient {
                         AiResult(
                             // say which of the two it actually was
                             if (round >= MAX_TOOL_ROUNDS) roundLimitMessage(usedTools)
+                            else if (lastFinish == "length") s(R.string.ai_err_out_of_room, maxTokens)
                             else s(R.string.ai_err_no_text),
                             false, null, profile.name, calls
                         )
@@ -525,9 +537,9 @@ object AiClient {
                 obj.remove("index")
                 val f = obj.optJSONObject("function") ?: JSONObject()
                 f.put("name", c.name)
-                // v1.7.55: never echo arguments that are not valid JSON. A
-                // provider handed a malformed call back rejects the whole
-                // request, turning a local parsing slip into a hard 400.
+                // Never echo arguments that are not valid JSON. A provider
+                // handed a malformed call back rejects the whole request,
+                // turning a local parsing slip into a hard 400.
                 f.put("arguments", if (isJsonObject(c.args)) c.args else "{}")
                 obj.put("function", f)
                 callsArr.put(obj)
@@ -539,7 +551,7 @@ object AiClient {
                 if (!sink.isActive()) {
                     sink.onDone(AiResult(answer.toString(), true, usage, profile.name, calls)); return
                 }
-                val output = runTool(c, sink)
+                val output = runTool(c, sink, guard)
                 usedTools.add(c.name)
                 extra.put(
                     JSONObject()
@@ -548,16 +560,16 @@ object AiClient {
                         .put("name", c.name)
                         .put("content", output)
                 )
-                // v1.7.57: a tool result is text, so page_screenshot parks its
-                // picture and it is appended here as a real image message —
-                // the only shape providers accept for vision.
+                // A tool result is text, so page_screenshot parks its picture
+                // and it is appended here as a real image message — the only
+                // shape providers accept for vision.
                 AiTools.pendingImage?.let { dataUrl ->
                     AiTools.pendingImage = null
                     extra.put(
                         JSONObject().put("role", "user").put(
                             "content", JSONArray()
                                 .put(JSONObject().put("type", "text")
-                                    .put("text", "Снимок страницы по запросу инструмента:"))
+                                    .put("text", "A shot of the page, as the tool requested:"))
                                 .put(JSONObject().put("type", "image_url")
                                     .put("image_url", JSONObject().put("url", dataUrl)))
                         )
@@ -567,25 +579,22 @@ object AiClient {
         }
     }
 
-    /** v1.7.41: page automation legitimately needs more steps than a search. */
+    /** Page automation legitimately needs more steps than a search. */
     /**
-     * v1.7.44: 8 → 4. Every round is a separate API call, so one question with
-     * page automation could quietly cost nine requests and bury a free tier's
+     * 8 → 4. Every round is a separate API call, so one question with page
+     * automation could quietly cost nine requests and bury a free tier's
      * per-minute quota in a single answer.
      */
     /**
-     * v1.7.58: 4 → 8. Four was chosen when the tools were read-only — search,
-     * read a page, answer. Writing changed the shape of the work: "create a
-     * folder, copy five files into it, zip it" is eight steps before a single
-     * word is written, so the ceiling was being hit by ordinary requests rather
-     * than by runaway ones. Eight still bounds the cost, and hitting it now
-     * ends in a summary instead of an error.
+     * 4 → 8. Four was chosen when the tools were read-only — search, read a
+     * page, answer. Writing changed the shape of the work: "create a folder,
+     * copy five files into it, zip it" is eight steps before a single word is
+     * written, so the ceiling was being hit by ordinary requests rather than by
+     * runaway ones. Eight still bounds the cost, and hitting it now ends in a
+     * summary instead of an error.
      */
     /**
      * How many tool rounds one answer may spend.
-     *
-     * v1.9.13 (user: «открой гугл фр — открывает сразу; найди сайт где
-     * посмотреть фильм и открой — упирается в 8 шагов»).
      *
      * Eight was enough for a single action and too few for anything that has
      * to look something up first. A search, three or four pages read to judge
@@ -596,38 +605,51 @@ object AiClient {
      * the fix.
      */
     private const val MAX_TOOL_ROUNDS = 14
+    /** Output ceilings tried, highest first, when a pass is cut off before it says anything. */
+    private val TOOL_OUTPUT_BUDGETS = listOf(16384, 8192)
 
     /** True when [s] is a single well-formed JSON object — what an arguments field must be. */
     private fun isJsonObject(s: String): Boolean = try {
         JSONObject(s); true
     } catch (_: Throwable) { false }
 
-    /** Execute one tool call and return the text handed back to the model. */
-    private fun runTool(c: ToolCall, sink: StreamSink): String = try {
+    /**
+     * Execute one tool call and return the text handed back to the model.
+     * [guard] asks the user before a request leaves the device once the run
+     * has read both untrusted text and private data (see [AiRunGuard]).
+     */
+    private fun runTool(c: ToolCall, sink: StreamSink, guard: AiRunGuard): String {
         val args = try { JSONObject(c.args) } catch (_: Throwable) { JSONObject() }
+        if (guard.needsConsent(c.name) && !AiTools.confirmOutbound(c.name, args)) {
+            return "The user did not allow this request. Do not retry it; tell the user what you wanted to open."
+        }
+        return runToolUnchecked(c, args, sink).also { guard.saw(c.name) }
+    }
+
+    private fun runToolUnchecked(c: ToolCall, args: JSONObject, sink: StreamSink): String = try {
         when (c.name) {
             "web_search" -> {
                 val q = args.optString("query").ifBlank { args.optString("q") }
-                if (q.isBlank()) "Пустой запрос." else {
+                if (q.isBlank()) "Empty query." else {
                     sink.onStatus(s(R.string.ai_st_searching, q.take(40)))
                     AiWebSearch.format(AiWebSearch.search(q, 5))
                 }
             }
             "open_page" -> {
                 val u = args.optString("url")
-                if (u.isBlank()) "Не указан адрес." else {
+                if (u.isBlank()) "No address given." else {
                     sink.onStatus(s(R.string.ai_st_reading))
                     AiWebSearch.readPage(u)
                 }
             }
             else -> {
-                // v1.7.41: everything the browser itself can do lives in AiTools
+                // Everything the browser itself can do lives in AiTools
                 if (AiTools.handles(c.name)) AiTools.run(c.name, args) { status -> sink.onStatus(status) }
-                else "Неизвестный инструмент: " + c.name
+                else "Unknown tool: " + c.name
             }
         }
     } catch (t: Throwable) {
-        "Инструмент не отработал: " + (t.localizedMessage ?: t.javaClass.simpleName)
+        "Tool failed: " + (t.localizedMessage ?: t.javaClass.simpleName)
     }
 
     /** One HTTP request + stream read. Returns how the pass ended. */
@@ -639,7 +661,8 @@ object AiClient {
         extra: JSONArray,
         answer: StringBuilder,
         toolsAllowed: Boolean,
-        attempt: Int
+        attempt: Int,
+        maxTokens: Int
     ): Pass {
         var conn: HttpURLConnection? = null
         try {
@@ -647,7 +670,7 @@ object AiClient {
             if (answer.isEmpty() && extra.length() == 0) {
                 sink.onStatus(s(R.string.ai_st_connecting, profile.name))
             }
-            conn = (URL(target).openConnection() as HttpURLConnection).apply {
+            conn = com.zephyr.browser.Net.open(target).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", if (Prefs.aiStreaming) "text/event-stream" else "application/json")
@@ -661,12 +684,12 @@ object AiClient {
 
             val body = buildBody(
                 trimHistory(history), profile, pageContext,
-                stream = Prefs.aiStreaming, extra = extra, withTools = toolsAllowed
+                stream = Prefs.aiStreaming, extra = extra, withTools = toolsAllowed, maxTokens = maxTokens
             )
             OutputStreamWriter(conn.outputStream, "UTF-8").use { it.write(body.toString()) }
-            // v1.7.52: «Подключаюсь» used to cover connect, upload AND the wait
-            // for headers, so a slow provider looked like a network problem.
-            // The stages are now distinct.
+            // "Connecting" used to cover connect, upload AND the wait for
+            // headers, so a slow provider looked like a network problem. The
+            // stages are now distinct.
             if (answer.isEmpty() && extra.length() == 0) sink.onStatus(s(R.string.ai_st_waiting))
 
             val code = conn.responseCode
@@ -674,7 +697,7 @@ object AiClient {
                 val err = BufferedReader(
                     InputStreamReader(conn.errorStream ?: conn.inputStream, "UTF-8")
                 ).use { it.readText() }
-                // v1.7.28: honour the provider's own Retry-After once
+                // Honour the provider's own Retry-After once
                 val retryAfter = conn.getHeaderField("Retry-After")?.trim()?.toIntOrNull()
                 if (code == 429 && retryAfter != null && retryAfter in 1..60 && attempt == 0) {
                     conn.disconnect(); conn = null
@@ -682,7 +705,7 @@ object AiClient {
                     var waited = 0
                     while (waited < retryAfter && sink.isActive()) { Thread.sleep(1000); waited++ }
                     if (!sink.isActive()) return Pass("stop", emptyList(), null, null)
-                    return runPass(history, profile, pageContext, sink, extra, answer, toolsAllowed, attempt + 1)
+                    return runPass(history, profile, pageContext, sink, extra, answer, toolsAllowed, attempt + 1, maxTokens)
                 }
                 return Pass("error", emptyList(), null, friendlyError(code, err, target, profile))
             }
@@ -711,9 +734,6 @@ object AiClient {
             // tool calls stream in fragments, keyed by index
             // index -> (id, name, arguments, the provider's merged raw object)
             val toolAcc = LinkedHashMap<Int, Array<Any>>()
-            // v1.7.55 FIX (user: «создай два файла .md» → 400 INVALID_ARGUMENT on
-            // Gemini, fine on DeepSeek).
-            //
             // The slot key was `t.optInt("index", i)` — the position inside THIS
             // delta's array when the provider omits `index`. Gemini's
             // OpenAI-compatible stream does omit it and sends each call in its
@@ -803,7 +823,7 @@ object AiClient {
                             sink.onReasoning(reason)
                         }
 
-                        // v1.9.7: the standard in-band media channel.
+                        // The standard in-band media channel.
                         //
                         // Providers that generate pictures or speech return them
                         // inside the choice, not in the prose: `delta.images`
@@ -830,10 +850,10 @@ object AiClient {
                             else -> ""
                         }
                         if (piece.isNotEmpty()) {
-                            // v1.9.12: the bare newlines a model emits before a
-                            // tool call are not typing. Announcing "Печатает…"
-                            // on them put the status at odds with the empty
-                            // bubble underneath it.
+                            // The bare newlines a model emits before a tool
+                            // call are not typing. Announcing "Typing…" on
+                            // them put the status at odds with the empty bubble
+                            // underneath it.
                             if (!gotFirst && piece.isNotBlank()) {
                                 gotFirst = true; sink.onStatus(s(R.string.ai_st_typing))
                             }
@@ -890,9 +910,9 @@ object AiClient {
                     .put("name", "web_search")
                     .put(
                         "description",
-                        "Ищет в интернете через DuckDuckGo. Используй для всего, что могло " +
-                            "измениться после обучения: новости, курсы, погода, расписания, цены, " +
-                            "факты о текущих событиях. Возвращает заголовки, адреса и выдержки."
+                        "Searches the web through DuckDuckGo. Use it for anything that may have " +
+                            "changed since training: news, exchange rates, weather, timetables, prices, " +
+                            "facts about current events. Returns titles, addresses and excerpts."
                     )
                     .put(
                         "parameters", JSONObject()
@@ -901,7 +921,7 @@ object AiClient {
                                 "properties", JSONObject().put(
                                     "query", JSONObject()
                                         .put("type", "string")
-                                        .put("description", "Поисковый запрос")
+                                        .put("description", "Search query")
                                 )
                             )
                             .put("required", JSONArray().put("query"))
@@ -914,8 +934,8 @@ object AiClient {
                     .put("name", "open_page")
                     .put(
                         "description",
-                        "Открывает конкретный адрес и возвращает текст страницы. " +
-                            "Используй, когда выдержки из поиска мало и нужны подробности."
+                        "Opens a specific address and returns the page's text. " +
+                            "Use it when a search excerpt is not enough and details are needed."
                     )
                     .put(
                         "parameters", JSONObject()
@@ -924,29 +944,29 @@ object AiClient {
                                 "properties", JSONObject().put(
                                     "url", JSONObject()
                                         .put("type", "string")
-                                        .put("description", "Полный адрес страницы")
+                                        .put("description", "The page's full address")
                                 )
                             )
                             .put("required", JSONArray().put("url"))
                     )
             )
         val arr = JSONArray()
-        // v1.7.97: the two web tools now belong to the web switch alone. They
-        // used to be unconditional, which is how one toggle came to govern the
-        // lot — see the note on `toolsAllowed`.
+        // The two web tools now belong to the web switch alone. They used to
+        // be unconditional, which is how one toggle came to govern the lot —
+        // see the note on `toolsAllowed`.
         if (Prefs.aiWebAccess) { arr.put(search); arr.put(open) }
-        // v1.7.41: browser / page / personal-data tools ride alongside the
-        // web ones, gated by the user's own toggles
+        // Browser / page / personal-data tools ride alongside the web
+        // ones, gated by the user's own toggles
         val extra = AiTools.specs()
         for (i in 0 until extra.length()) arr.put(extra.get(i))
         return arr
     }
 
     /**
-     * v1.7.52: open the TLS connection before the user presses send.
+     * Open the TLS connection before the user presses send.
      *
      * The first request to a host pays for DNS plus a full TLS handshake —
-     * noticeable on mobile, and it lands inside the «Подключаюсь…» stage where
+     * noticeable on mobile, and it lands inside the "Connecting…" stage where
      * it reads as the model being slow. Touching the host when the chat opens
      * gets that out of the way, so the first real question starts warm.
      *
@@ -958,7 +978,7 @@ object AiClient {
         Thread {
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL(profile.requestUrl).openConnection() as HttpURLConnection).apply {
+                conn = com.zephyr.browser.Net.open(profile.requestUrl).apply {
                     requestMethod = "HEAD"
                     connectTimeout = 6000
                     readTimeout = 6000
@@ -975,7 +995,7 @@ object AiClient {
     // ---------------- reasoning effort ----------------
 
     /**
-     * v1.7.53: models known to reason, the way Roo Code and friends do it.
+     * Models known to reason, the way Roo Code and friends do it.
      *
      * Those tools keep a capability registry and update it with each release —
      * there is no runtime way to ask. Zephyr does the same, but only to SET
@@ -998,7 +1018,7 @@ object AiClient {
     }
 
     /**
-     * v1.7.51: profiles whose provider rejected the thinking parameters.
+     * Profiles whose provider rejected the thinking parameters.
      *
      * There is no reliable way to ask a provider whether it understands
      * `reasoning_effort` or `chat_template_kwargs` — the catalogue does not say,
@@ -1007,8 +1027,8 @@ object AiClient {
      * not support it": the request is retried clean and the profile is
      * remembered for the rest of the session. The user never sees the failure.
      */
-    // v1.7.53: persisted, so the one wasted request happens ONCE per profile
-    // ever — not once per app start.
+    // Persisted, so the one wasted request happens ONCE per profile ever —
+    // not once per app start.
     private fun rejected(): MutableSet<String> = Prefs.aiNoThinking.toMutableSet()
 
     private fun profileKey(p: AiProfile) = p.endpoint.lowercase() + "|" + p.model.lowercase()
@@ -1046,113 +1066,106 @@ object AiClient {
         pageContext: String,
         stream: Boolean,
         extra: JSONArray? = null,
-        withTools: Boolean = false
+        withTools: Boolean = false,
+        maxTokens: Int = Prefs.aiMaxTokens
     ): JSONObject {
         val messages = JSONArray()
-        // v1.7.48: a profile may carry its own instructions; blank falls back
-        // to the global prompt
+        // A profile may carry its own instructions; blank falls back to the
+        // global prompt
         val sys = StringBuilder(profile.prompt.ifBlank { Prefs.aiPrompt })
 
-        // v1.7.30: a model has no clock. Give it one.
+        // A model has no clock. Give it one.
         val now = java.util.Date()
-        val fmt = java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", java.util.Locale("ru"))
+        val fmt = java.text.SimpleDateFormat("EEEE, d MMMM yyyy, HH:mm", java.util.Locale.US)
         val tz = java.util.TimeZone.getDefault()
-        sys.append("\n\nСейчас: ").append(fmt.format(now))
-            .append(" (часовой пояс устройства: ").append(tz.id).append(").")
-            .append(" Отвечая про дату, время или «сегодня», опирайся на это значение.")
+        sys.append("\n\nNow: ").append(fmt.format(now))
+            .append(" (device time zone: ").append(tz.id).append(").")
+            .append(" When answering about the date, the time or \"today\", rely on this value.")
 
-        // v1.7.57: what the assistant knows about this user, carried across chats
+        // What the assistant knows about this user, carried across chats
         sys.append(AiMemory.promptBlock())
 
-        // v1.7.70: saved templates, named so a request like «сделай devis»
-        // finds the user's own layout instead of inventing a new one
+        // Saved templates, named so a request like "make a devis" finds
+        // the user's own layout instead of inventing a new one
         if (withTools) {
             val tpl = try { AiTemplates.all() } catch (_: Throwable) { emptyList() }
             if (tpl.isNotEmpty()) {
-                sys.append("\n\nУ пользователя есть свои шаблоны документов: ")
+                sys.append("\n\nThe user has their own document templates: ")
                 sys.append(tpl.joinToString(", ") { it.name })
-                sys.append(". Если просят такой документ — заполняй ЕГО через use_template, ")
-                sys.append("а не сочиняй новый. Реквизиты, дату и номер подставляй из business_profile.")
+                sys.append(". When such a document is asked for, fill THAT one through use_template ")
+                sys.append("instead of writing a new one. Take business details, date and number from business_profile.")
             }
         }
 
-        // v1.9.10 (user: «резко перестал выходить в интернет и открывать
-        // вкладки — видимо мы испортили»).
-        //
         // This paragraph used to promise web_search and open_page whenever ANY
-        // tool was allowed, and it never named open_tab at all. After v1.7.97
-        // split the web switch from the rest, prompt and array stopped
-        // matching: with "Интернет" off the model was still told it could
-        // search, tried to, and reported a failure it could not explain —
-        // while the tool that WOULD have worked, open_tab, sat in the array
-        // unmentioned, so the model fell back to pasting a link for the user
-        // to open by hand.
+        // tool was allowed, and it never named open_tab at all. After split
+        // the web switch from the rest, prompt and array stopped matching:
+        // with "Internet" off the model was still told it could search, tried
+        // to, and reported a failure it could not explain — while the tool
+        // that WOULD have worked, open_tab, sat in the array unmentioned, so
+        // the model fell back to pasting a link for the user to open by hand.
         //
         // The prompt now describes exactly the tools that were put in the
         // array, and nothing else.
         if (withTools) {
             if (Prefs.aiWebAccess) {
-                sys.append("\n\nУ тебя есть инструменты. web_search и open_page — интернет: ")
-                    .append("если ответ зависит от свежих данных или ты не уверен, сначала ищи, ")
-                    .append("потом отвечай по найденному и указывай источники ссылками.")
+                sys.append("\n\nYou have tools. web_search and open_page reach the internet: ")
+                    .append("when the answer depends on fresh data or you are not sure, search first, ")
+                    .append("then answer from what you found and cite the sources as links.")
             }
             if (AiTools.host != null) {
                 if (Prefs.aiToolsBrowser) {
-                    sys.append("\n\nТы управляешь браузером пользователя. С вкладками: ")
-                        .append("open_tab — открыть адрес в новой вкладке, browser_search — ")
-                        .append("поискать в браузере, list_tabs — посмотреть открытые вкладки, ")
-                        .append("close_tab — закрыть по номеру. Когда просят что-то открыть — ")
-                        .append("вызывай open_tab, а не присылай ссылку текстом.")
-                    // v1.9.13: «найди сайт и открой» кончалось потолком шагов —
-                    // модель читала страницы-кандидаты через open_page, чтобы
-                    // «убедиться», и до open_tab уже не доходила. Открыть
-                    // страницу пользователю и прочитать её себе — разные задачи.
-                    sys.append("\n\nЕсли просят ОТКРЫТЬ сайт или страницу — не читай ")
-                        .append("её через open_page. Хватит одного web_search: бери лучший ")
-                        .append("результат и сразу вызывай open_tab. open_page нужен только ")
-                        .append("когда тебе самому нужно содержимое, чтобы ответить словами. ")
-                        .append("И не объявляй о намерении — просто делай и потом скажи, что сделал.")
+                    sys.append("\n\nYou control the user's browser. Tabs: ")
+                        .append("open_tab opens an address in a new tab, browser_search ")
+                        .append("searches in the browser, list_tabs shows the open tabs, ")
+                        .append("close_tab closes one by its number. When asked to open something, ")
+                        .append("call open_tab instead of sending the link as text.")
+                    // "find the site and open it" ran into the step limit: the model
+                    // read the candidate pages through open_page to
+                    // "make sure" and never reached open_tab. Opening a
+                    // page for the user and reading it for itself are different tasks.
+                    sys.append("\n\nWhen asked to OPEN a site or a page, do not read it ")
+                        .append("through open_page. One web_search is enough: take the best ")
+                        .append("result and call open_tab right away. open_page is only for ")
+                        .append("when you need the content yourself to answer in words. ")
+                        .append("Do not announce the intention: act, then say what you did.")
                 }
                 if (Prefs.aiToolsPage) {
-                    sys.append("\n\nСо страницей: ")
-                        .append("page_text — прочитать, page_extract — собрать данные по CSS-селектору, ")
-                        .append("page_scroll — подгрузить ленивую ленту, page_click и page_fill — ")
-                        .append("нажать и заполнить. Действуй по шагам: открой, прокрути, извлеки, ")
-                        .append("и только потом отвечай.")
+                    sys.append("\n\nThe page: ")
+                        .append("page_text reads it, page_extract collects data by a CSS selector, ")
+                        .append("page_scroll loads a lazy feed, page_click and page_fill ")
+                        .append("press and fill in. Work in steps: open, scroll, extract, ")
+                        .append("and only then answer.")
                 }
                 if (Prefs.aiToolsBrowser || Prefs.aiToolsPage || Prefs.aiToolsData ||
                     Prefs.aiToolsScripts
                 ) {
-                    sys.append("\n\nДействия, которые что-то меняют, пользователь ")
-                        .append("подтверждает вручную — если он отказал, не повторяй попытку, ")
-                        .append("а скажи об этом.")
+                    sys.append("\n\nThe user confirms every action that changes something. ")
+                        .append("If they refuse, do not try again: say so.")
                 }
             }
         }
         if (pageContext.isNotBlank() && Prefs.aiSendPageContext) {
-            sys.append("\n\nКонтекст открытой страницы (используй при необходимости):\n")
+            sys.append("\n\nThe open page, for context (use it when needed):\n")
                 .append(pageContext.take(4000))
         }
-        sys.append("\n\nФорматируй ответы в Markdown. Ссылки давай полностью (https://…).")
+        sys.append("\n\nFormat answers in Markdown. Give links in full (https://…).")
 
-        // v1.7.88: the language of a DOCUMENT is not the language of the chat.
-        // The common case in this app is exactly where they differ — a
+        // The language of a DOCUMENT is not the language of the chat. The
+        // common case in this app is exactly where they differ — a
         // Russian-speaking autoentrepreneur in France writing a French devis
         // from a Russian interface. The model is told to read that from the
         // context instead of defaulting to whatever the user happens to type.
-        sys.append("\n\nЯзык интерфейса пользователя: ").append(AiLang.name())
-            .append(". Отвечай в чате на языке пользователя. Но язык ДОКУМЕНТА, ")
-            .append("который ты создаёшь (резюме, devis, счёт, письмо), определяй по тому, ")
-            .append("кто его будет читать: по языку вакансии, клиента или страны. ")
-            .append("Если это очевидно из разговора — ставь параметр lang соответственно ")
-            .append("и весь текст документа пиши на этом языке. Если непонятно — ")
-            .append("бери язык интерфейса. При сомнении спроси одной короткой фразой.")
+        sys.append("\n\nThe user's interface language: ").append(AiLang.name())
+            .append(". Answer in the chat in the user's language. But the language of a DOCUMENT ")
+            .append("you create (a CV, a devis, an invoice, a letter) follows ")
+            .append("who will read it: the language of the job offer, the client or the country. ")
+            .append("When that is clear from the conversation, set the lang parameter accordingly ")
+            .append("and write the whole document in that language. When it is not, ")
+            .append("use the interface language. If in doubt, ask in one short sentence.")
         messages.put(JSONObject().put("role", "system").put("content", sys.toString()))
 
         var hasImage = false
-        // v1.9.9 (user: «скину фото с текстом, и через три сообщения он снова
-        // пишет „увидел фотографию" и только потом отвечает»).
-        //
         // Every past image was re-sent in full on every turn. That is what a
         // vision chat is supposed to do for the CURRENT picture, but three
         // turns later the model is still receiving the same photograph as if it
@@ -1189,9 +1202,9 @@ object AiClient {
                 )
             }
             for (d in docs) {
-                textPart.append("\n\n--- Вложенный документ: ").append(d.name)
+                textPart.append("\n\n--- Attached document: ").append(d.name)
                     .append(" (").append(d.mime).append(") ---\n")
-                    .append(d.text ?: "").append("\n--- конец документа ---")
+                    .append(d.text ?: "").append("\n--- end of document ---")
             }
             if (imgs.isEmpty()) {
                 messages.put(JSONObject().put("role", m.role).put("content", textPart.toString()))
@@ -1216,15 +1229,15 @@ object AiClient {
             .put("model", profile.model)
             .put("messages", messages)
             .put("temperature", Prefs.aiTemperature / 100.0)
-            .put("max_tokens", if (hasImage) minOf(Prefs.aiMaxTokens, 1536) else Prefs.aiMaxTokens)
+            .put("max_tokens", if (hasImage) minOf(maxTokens, 1536) else maxTokens)
             .put("stream", stream)
         if (stream) body.put("stream_options", JSONObject().put("include_usage", true))
         applyThinking(body, profile)
         if (withTools) {
-            // v1.7.97: an EMPTY tools array is not the same as no tools field —
-            // several providers reject `"tools": []` outright, and the failure
-            // would land in the "provider choked on tools" branch and look like
-            // a broken model. Send the field only when there is something in it.
+            // An EMPTY tools array is not the same as no tools field — several
+            // providers reject `"tools": []` outright, and the failure would
+            // land in the "provider choked on tools" branch and look like a
+            // broken model. Send the field only when there is something in it.
             val spec = toolsSpec()
             if (spec.length() > 0) {
                 body.put("tools", spec)
@@ -1234,7 +1247,7 @@ object AiClient {
         return body
     }
 
-    /** v1.7.27: only the last N turns are replayed (Settings → глубина истории). */
+    /** Only the last N turns are replayed (Settings → history depth). */
     private fun trimHistory(history: List<AiMessage>): List<AiMessage> {
         val depth = Prefs.aiHistoryDepth.coerceAtLeast(2)
         return if (history.size <= depth) history else history.subList(history.size - depth, history.size)
@@ -1255,7 +1268,7 @@ object AiClient {
         var conn: HttpURLConnection? = null
         return try {
             val target = profile.requestUrl
-            conn = (URL(target).openConnection() as HttpURLConnection).apply {
+            conn = com.zephyr.browser.Net.open(target).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
@@ -1280,7 +1293,7 @@ object AiClient {
                 AiResult(friendlyError(code, err, target, profile), false)
             }
         } catch (t: Throwable) {
-            AiResult("⚠️ Нет связи с ИИ-сервисом.\n" + (t.localizedMessage ?: t.javaClass.simpleName), false)
+            AiResult(s(R.string.ai_err_no_connection) + "\n" + (t.localizedMessage ?: t.javaClass.simpleName), false)
         } finally {
             try { conn?.disconnect() } catch (_: Exception) {}
         }
@@ -1302,7 +1315,7 @@ object AiClient {
                     else -> c.optString("text")
                 }
                 val reasoning = msg?.optString("reasoning_content").orEmpty()
-                // v1.9.7: the same in-band media channel as the streaming path —
+                // The same in-band media channel as the streaming path —
                 // message.images / message.audio. Appended, not shown; the
                 // renderer strips it back out before the bubble is drawn.
                 val media = if (msg != null) mediaUrlsIn(msg) else emptyList()
@@ -1335,9 +1348,9 @@ object AiClient {
         return when (code) {
             401, 403 -> s(R.string.ai_err_key, code, p.name, detail)
             404 -> s(R.string.ai_err_endpoint, target, p.model, detail)
-            // v1.7.43: lead with what the provider ACTUALLY said. The old text
-            // guessed «неверное имя модели» and sent the user chasing the wrong
-            // thing when the real complaint was about tool metadata.
+            // Lead with what the provider ACTUALLY said. The old text guessed
+            // "wrong model name" and sent the user chasing the wrong thing
+            // when the real complaint was about tool metadata.
             400, 422 -> s(R.string.ai_err_rejected, code, detail, p.model)
             429 -> s(R.string.ai_err_rate, detail)
             in 500..599 -> s(R.string.ai_err_provider, code, detail)
@@ -1349,7 +1362,7 @@ object AiClient {
     const val AGENT_SCHEME = "agent://"
 
     /**
-     * v1.7.33: route one turn through [AgentLink].
+     * Route one turn through [AgentLink].
      *
      * The agent gets the same system prompt and the same trimmed history an
      * HTTP provider would, so nothing else in the assistant has to care which
@@ -1416,8 +1429,8 @@ object AiClient {
             override fun onDelta(delta: String) = sink.onDelta(delta)
             override fun isActive(): Boolean = sink.isActive()
             override fun onDone(result: AiResult) {
-                // v1.7.44: the credit line is gone from the TEXT — who answered
-                // is now a proper field, shown under every reply
+                // The credit line is gone from the TEXT — who answered is now a
+                // proper field, shown under every reply
                 sink.onDone(result.copy(via = backup.name))
             }
         })
@@ -1430,7 +1443,7 @@ object AiClient {
     class MediaProbe(val kind: MediaKind, val contentType: String = "")
 
     /**
-     * v1.7.46: what is behind this link — a picture, a sound, or nothing yet?
+     * What is behind this link — a picture, a sound, or nothing yet?
      *
      * A bridge that generates media asynchronously answers with a link before
      * the file exists. Until it does, the url returns 404/202/an empty body or
@@ -1445,7 +1458,7 @@ object AiClient {
 
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            conn = com.zephyr.browser.Net.open(url).apply {
                 requestMethod = "GET"
                 instanceFollowRedirects = true
                 connectTimeout = 10000
@@ -1458,8 +1471,8 @@ object AiClient {
             val code = conn.responseCode
             val type = (conn.contentType ?: "").lowercase()
             when {
-                // v1.7.53: "not there yet" only counts for urls that actually
-                // look like generated files. Any other 404 is just a 404, and
+                // "not there yet" only counts for urls that actually look
+                // like generated files. Any other 404 is just a 404, and
                 // waiting three minutes on it was pure noise.
                 (code == 404 || code == 202 || code == 204 || code == 425) ->
                     if (looksLikeMediaUrl(url) || url.substringBefore('?').contains('.', true) &&
@@ -1484,7 +1497,7 @@ object AiClient {
     /**
      * Media carried inside a choice, as URLs.
      *
-     * v1.9.7. Handles both shapes a delta or a message can use:
+     * Handles both shapes a delta or a message can use:
      *
      *   images: [{ type: "image_url", image_url: { url: "https://…" } }]
      *   images: ["https://…"]                       (the short form some send)
@@ -1540,9 +1553,8 @@ object AiClient {
     /**
      * Paths bridges use for generated files — worth waiting on.
      *
-     * v1.9.6 (user: «в первом сообщении картинка не появляется, а во втором
-     * появляется»). Both messages carried a link to the same bridge; the
-     * difference was one character.
+     * . Both messages carried a link to the same bridge; the difference was
+     * one character.
      *
      *   .../api/bridge/media/<id>       → matched "/media/"  → waited → shown
      *   .../api/bridge/live-media/<id>  → no "/media/"       → treated as an

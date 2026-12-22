@@ -1,6 +1,7 @@
 package com.zephyr.browser.ai
 
 import android.content.Context
+import com.zephyr.browser.R
 import com.zephyr.browser.db.AppDb
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -8,20 +9,20 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * v1.7.50: a record of what the assistant actually did.
+ * A record of what the assistant actually did.
  *
  * It opens tabs, clicks buttons on pages, reads files and adds bookmarks. Those
  * actions scroll past in the status line and are gone. When something lands
  * where it should not have, "what did it just do?" needs an answer that is not
  * a guess.
  *
- * v1.7.60, two changes from the user:
+ * Two changes from the user:
  *
- *  - «журнал иногда пропадал — проверь, чтобы он сохранялся и очистку делал бы
- *    сам пользователь». It lived in a field of this object, so Android
+ *  - the log sometimes vanished; it must persist and only the user clears it.
+ *    It lived in a field of this object, so Android
  *    reclaiming the process erased it. It is now a file, and nothing clears it
  *    but the user.
- *  - «чтобы вдруг пользователь передумал — можно нажать вернуть». Each entry
+ *  - the user can change their mind and undo. Each entry
  *    can carry an UNDO, described as data rather than as a closure, so it still
  *    works tomorrow. A file write also keeps a copy of the previous bytes.
  *
@@ -145,9 +146,7 @@ object AiActionLog {
     @Synchronized
     fun add(tool: String, args: String, result: String) {
         load()
-        val refused = result.startsWith("Пользователь отказал")
-        val failed = refused || result.startsWith("Инструмент не отработал") ||
-            result.startsWith("Неизвестный инструмент") || result.startsWith("Не удалось")
+        val failed = AiTools.ToolText.isFailure(result)
         val undo = pendingUndo
         pendingUndo = null
         entries.addFirst(
@@ -195,8 +194,9 @@ object AiActionLog {
      * the user deleted by hand should say so calmly, not fail.
      */
     fun undo(ctx: Context, entry: Entry): String {
-        val spec = entry.undo ?: return "Это действие нельзя отменить."
-        if (entry.undone) return "Уже отменено."
+        val spec = entry.undo ?: return ctx.getString(R.string.ai_undo_impossible)
+        if (entry.undone) return ctx.getString(R.string.ai_undo_already)
+        val gone = ctx.getString(R.string.ai_undo_gone)
         val app = ctx.applicationContext
         val msg = try {
             when (spec.optString("kind")) {
@@ -204,40 +204,40 @@ object AiActionLog {
                     val dao = AppDb.get(app).bookmarkDao()
                     val url = spec.optString("url")
                     val row = dao.allOnce().firstOrNull { it.url == url }
-                    if (row == null) "Закладки уже нет." else { dao.delete(row); "Закладка удалена." }
+                    if (row == null) gone else { dao.delete(row); app.getString(R.string.ai_undo_bookmark) }
                 }
                 Kind.REMINDER -> runBlocking {
                     val id = spec.optLong("id", -1)
                     val dao = AppDb.get(app).reminderDao()
                     val row = dao.byId(id)
-                    if (row == null) "Дела уже нет." else {
+                    if (row == null) gone else {
                         com.zephyr.browser.tasks.Reminders.cancel(app, id)
                         dao.delete(row)
-                        // v1.9.14: undoing an assistant action changes the list too
+                        // Undoing an assistant action changes the list too
                         com.zephyr.browser.widget.TasksWidgetProvider.refreshAll(app)
-                        "Дело удалено."
+                        app.getString(R.string.ai_undo_task)
                     }
                 }
                 Kind.MEMORY -> {
-                    if (AiMemory.remove(spec.optLong("id", -1))) "Факт забыт." else "Факта уже нет."
+                    if (AiMemory.remove(spec.optLong("id", -1))) app.getString(R.string.ai_undo_fact) else gone
                 }
                 Kind.SCRIPT -> runBlocking {
                     val dao = AppDb.get(app).scriptDao()
                     val row = dao.byId(spec.optLong("id", -1))
-                    if (row == null) "Скрипта уже нет." else {
+                    if (row == null) gone else {
                         dao.delete(row)
                         com.zephyr.browser.userscripts.ScriptInjector.refresh()
-                        "Скрипт удалён."
+                        app.getString(R.string.ai_undo_script)
                     }
                 }
                 Kind.MODEL -> {
                     val name = spec.optString("name")
                     val items = AiModels.list().toMutableList()
                     val idx = items.indexOfFirst { it.name == name }
-                    if (idx < 0) "Профиля уже нет." else {
+                    if (idx < 0) gone else {
                         items.removeAt(idx)
                         AiModels.save(items, 0)
-                        "Профиль модели удалён."
+                        app.getString(R.string.ai_undo_model)
                     }
                 }
                 Kind.FILE_WRITE -> {
@@ -246,34 +246,35 @@ object AiActionLog {
                     val target = File(path)
                     if (backup.isBlank()) {
                         // the file did not exist before — undo means removing it
-                        if (!target.exists()) "Файла уже нет."
-                        else if (target.delete()) "Файл удалён." else "Не удалось удалить файл."
+                        if (!target.exists()) gone
+                        else if (target.delete()) app.getString(R.string.ai_undo_file_deleted)
+                        else app.getString(R.string.ai_undo_delete_failed)
                     } else {
                         val b = backupDir()?.let { File(it, backup) }
-                        if (b == null || !b.exists()) "Резервная копия не найдена."
-                        else { b.copyTo(target, overwrite = true); "Файл возвращён к прежней версии." }
+                        if (b == null || !b.exists()) app.getString(R.string.ai_undo_no_backup)
+                        else { b.copyTo(target, overwrite = true); app.getString(R.string.ai_undo_file_restored) }
                     }
                 }
                 Kind.TEMPLATE -> {
-                    if (AiTemplates.remove(spec.optLong("id", -1))) "Шаблон удалён."
-                    else "Шаблона уже нет."
+                    if (AiTemplates.remove(spec.optLong("id", -1))) app.getString(R.string.ai_undo_template)
+                    else gone
                 }
                 Kind.WORKFLOW -> {
-                    if (AiWorkflows.remove(spec.optLong("id", -1))) "Сценарий удалён."
-                    else "Сценария уже нет."
+                    if (AiWorkflows.remove(spec.optLong("id", -1))) app.getString(R.string.ai_undo_workflow)
+                    else gone
                 }
                 Kind.FILE_COPY -> {
                     val to = File(spec.optString("to"))
-                    if (!to.exists()) "Копии уже нет."
+                    if (!to.exists()) gone
                     else {
                         val n = AiWorkspace.delete(to)
-                        if (n > 0) "Скопированное удалено." else "Не удалось удалить."
+                        if (n > 0) app.getString(R.string.ai_undo_copy) else app.getString(R.string.ai_undo_delete_failed)
                     }
                 }
-                else -> "Это действие нельзя отменить."
+                else -> app.getString(R.string.ai_undo_impossible)
             }
         } catch (t: Throwable) {
-            "Не получилось отменить: " + (t.localizedMessage ?: t.javaClass.simpleName)
+            app.getString(R.string.ai_undo_failed, t.localizedMessage ?: t.javaClass.simpleName)
         }
         synchronized(this) { entry.undone = true; persist() }
         return msg

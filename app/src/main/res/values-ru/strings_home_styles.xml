@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_style_hub">Хаб</string>
+    <string name="home_style_focus">Фокус</string>
+    <string name="home_style_tiles">Плитки</string>
+    <string name="home_style_photo">Фото</string>
+    <string name="home_my_sites">Мои сайты</string>
+    <string name="home_style_pult">Пульт</string>
+    <string name="home_style_zen">Тишина</string>
+    <string name="home_sites">Сайты</string>
+</resources>

@@ -7,7 +7,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 
 /**
- * v1.5.1 rework: shared view animations with a modern material feel.
+ * Rework: shared view animations with a modern material feel.
  *  - interpolators: fast-out-slow-in style via layered Decelerate/Overshoot;
  *  - stagger() caps the TOTAL cascade time (the old open-ended per-child delay is
  *    what made exits look "clunky" — only the top rows had started moving);
@@ -60,7 +60,7 @@ object Anim {
             .withEndAction { endAction?.invoke() }.start()
     }
 
-    /** v1.5.1: scale-down + fade exit (mirror of popIn — for dismiss animations). */
+    /** Scale-down + fade exit (mirror of popIn — for dismiss animations). */
     fun popOut(v: View, duration: Long = 150, toScale: Float = 0.96f, endAction: (() -> Unit)? = null) {
         v.animate().cancel()
         v.animate().alpha(0f).scaleX(toScale).scaleY(toScale)
@@ -69,11 +69,11 @@ object Anim {
     }
 
     /**
-     * Staggered entrance of a container's direct children.
-     * v1.5.1: total cascade is CAPPED at ~260 ms — children beyond the cap join the
-     * last wave instead of lagging behind one by one (the old open-ended delays made
-     * late rows pop in long after the first ones, and exits showed only the top rows
-     * moving). Combined slide-up + micro-scale + fade for a richer motion.
+     * Staggered entrance of a container's direct children. Total cascade is CAPPED
+     * at ~260 ms — children beyond the cap join the last wave instead of lagging
+     * behind one by one (the old open-ended delays made late rows pop in long after
+     * the first ones, and exits showed only the top rows moving). Combined slide-up
+     * + micro-scale + fade for a richer motion.
      */
     fun stagger(group: ViewGroup, stepMs: Long = 18, duration: Long = 230) {
         val n = group.childCount
@@ -93,7 +93,7 @@ object Anim {
         }
     }
 
-    /** v1.5.1: cascade for GRID layouts — row-major wave (left column leads slightly). */
+    /** Cascade for GRID layouts — row-major wave (left column leads slightly). */
     fun cascade(group: ViewGroup, columns: Int = 2, duration: Long = 240) {
         val n = group.childCount
         if (n <= 0) return

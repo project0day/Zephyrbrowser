@@ -99,6 +99,9 @@ def decrypt(key, wire):
 
 # ---------------------------------------------------------------- transport
 
+MAX_AGE = 600  # seconds a message stays acceptable
+
+
 def publish(topic, body):
     req = urllib.request.Request(
         SERVER + "/" + topic,
@@ -113,6 +116,7 @@ def publish(topic, body):
 def send(code, obj):
     """Encrypt, chunk and publish one envelope to Zephyr."""
     key = derive_key(code)
+    obj = dict(obj, ts=int(time.time() * 1000))  # lets Zephyr reject replayed messages
     wire = encrypt(key, json.dumps(obj, ensure_ascii=False).encode())
     mid = base64.b32encode(os.urandom(5)).decode().strip("=").lower()
     total = (len(wire) + CHUNK - 1) // CHUNK
@@ -131,6 +135,7 @@ def stream(code, on_message, timeout=None):
     url = SERVER + "/" + topic_base(code) + "u/json"
     started = time.time()
     partials = {}
+    seen = {}  # ciphertext -> when accepted: the topic is public, so old messages can be re-sent
     while True:
         try:
             with urllib.request.urlopen(url, timeout=65) as r:
@@ -160,13 +165,23 @@ def stream(code, on_message, timeout=None):
                     if any(s is None for s in slots):
                         continue
                     partials.pop(mid, None)
-                    plain = decrypt(key, "".join(slots))
+                    wire = "".join(slots)
+                    plain = decrypt(key, wire)
                     if not plain:
                         continue
                     try:
                         msg = json.loads(plain.decode())
                     except Exception:
                         continue
+                    now = time.time()
+                    ts = msg.get("ts", 0) / 1000.0
+                    if ts and abs(now - ts) > MAX_AGE:
+                        continue
+                    for w in [w for w, t in seen.items() if now - t > MAX_AGE]:
+                        del seen[w]
+                    if wire in seen:
+                        continue
+                    seen[wire] = now
                     result = on_message(msg)
                     if result is not None:
                         return result

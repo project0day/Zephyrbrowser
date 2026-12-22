@@ -14,9 +14,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 
 /**
- * v1.9.23 (user: «применяю тему с карточки — диалог пропадает и снова
- * появляется, топорно; надо красиво, без дёрганий»).
- *
  * A theme is applied by recreating the activity: every view is built in code
  * from the theme's colors. The rebuild itself cannot be animated, so its two
  * ends are joined instead: just before it, the screen as the user sees it

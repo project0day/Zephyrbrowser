@@ -1,8 +1,8 @@
 package com.zephyr.browser
 
 /**
- * v1.9.24 (user: «панель навигации не всегда красится в цвет фона сайта»): the
- * color of the page right above its bottom edge, for the system navigation bar.
+ * The color of the page right above its bottom edge, for the system navigation
+ * bar.
  *
  * It used to be sampled twice per load (at onPageFinished and 1.5 s later), so
  * single-page sites, pages restored by Back from the cache, pages whose bottom
@@ -35,7 +35,7 @@ object NavColor {
         var cs = getComputedStyle(document.documentElement).colorScheme || '';
         c = (cs.indexOf('dark') >= 0 && cs.indexOf('light') < 0) ? 'rgb(18, 18, 18)' : 'rgb(255, 255, 255)';
       }
-      if (c !== last) { last = c; window.Zephyr.onBottomColor(c); }
+      if (c !== last) { last = c; window.zephyrPage&&window.zephyrPage.postMessage(JSON.stringify({t:'bottomColor',c:String(c)})); }
     } catch (e) {}
   }
   function soon(ms){ if (timer) clearTimeout(timer); timer = setTimeout(pick, ms || 250); }

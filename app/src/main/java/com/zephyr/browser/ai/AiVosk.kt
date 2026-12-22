@@ -23,9 +23,7 @@ import java.util.zip.ZipInputStream
 import kotlin.concurrent.thread
 
 /**
- * v1.7.79 — offline speech recognition (user: «у кого есть гугл сервисы пусть
- * используется гугловская, а у кого нету, то в настройках возможность перейти
- * включить и закачать твой вариант»).
+ * Offline speech recognition.
  *
  * Order of preference, decided in [com.zephyr.browser.MainActivity.startAiVoiceInput]:
  *   1. the system recogniser (Google's), when the phone has one — it is the
@@ -124,8 +122,8 @@ object AiVosk {
      * leave behind something [installed] would accept.
      */
     fun download(activity: Activity, code: String, onDone: (Boolean) -> Unit) {
-        // v1.7.79 FIX: the dialog and its views MUST be built on the Activity.
-        // An application Context carries no AppCompat theme, and Material's
+        // The dialog and its views MUST be built on the Activity. An
+        // application Context carries no AppCompat theme, and Material's
         // builder refuses one outright — «requires your app theme to be
         // Theme.AppCompat». Only the background work uses the app context, so
         // a finished Activity is not held alive by a 45 MB transfer.
@@ -169,7 +167,7 @@ object AiVosk {
             try {
                 part.deleteRecursively()
                 part.mkdirs()
-                val conn = (URL(BASE + l.zip).openConnection() as HttpURLConnection).apply {
+                val conn = com.zephyr.browser.Net.open(BASE + l.zip).apply {
                     connectTimeout = 20000
                     readTimeout = 60000
                     instanceFollowRedirects = true

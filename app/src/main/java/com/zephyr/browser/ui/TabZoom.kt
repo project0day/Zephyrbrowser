@@ -14,12 +14,12 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 
 /**
- * v1.9.22 (setting «Анимация вкладок»): the tapped card of the tab switcher grows
- * into the page. The tab's own preview (captured at the page's size, so it has the
- * page's proportions) starts exactly where the card shows it — same width, cropped
- * to the card's height, rounded corners — and expands to the page area while the
- * switcher fades away; then it dissolves into the live page underneath.
- * Purely visual: the tab is already selected when this starts.
+ * The tapped card of the tab switcher grows into the page. The tab's own preview
+ * (captured at the page's size, so it has the page's proportions) starts exactly
+ * where the card shows it — same width, cropped to the card's height, rounded
+ * corners — and expands to the page area while the switcher fades away; then it
+ * dissolves into the live page underneath. Purely visual: the tab is already
+ * selected when this starts.
  */
 object TabZoom {
 

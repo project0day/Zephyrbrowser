@@ -5,12 +5,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * v1.7.73 (user: «а как создавать группу? надо подписать — возможность
- * подписать самому, или агент сам создаёт группу с названием на выбор, можно
- * добавить эмодзи или цвет»).
- *
- * A folder name alone stops working the moment there are two templates: "какой
- * из них для каменных работ?" is answered by a glance at an emoji and a colour
+ * A folder name alone stops working the moment there are two templates: "which
+ * one is for masonry?" is answered by a glance at an emoji and a colour
  * long before it is answered by reading. So a group is a name plus those two.
  *
  * The groups live apart from the templates that reference them by name, which

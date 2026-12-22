@@ -11,9 +11,7 @@ import java.net.URLEncoder
 import java.net.URL
 
 /**
- * v1.7.6 (user: «Переводчик без гугл-обёртки — инъекционный перевод выделенного
- * текста, как Chrome Translate inline»): in-app text translation without any
- * wrapper page or navigation.
+ * In-app text translation without any wrapper page or navigation.
  *
  * Strategy (no API keys, no wrapper):
  *  1. translate.googleapis.com ajax endpoint — auto-detects the source language
@@ -24,15 +22,14 @@ import java.net.URL
  *
  * The target language follows the app language (ru/en/fr, default ru).
  *
- * v1.7.10 (user: «Перевод плохо работает и вообще переводит пару слов и все!»):
- * page translation used to fire ONE HTTP request per text node — minutes for a
+ * Page translation used to fire ONE HTTP request per text node — minutes for a
  * normal page. [translateBatch] now packs a whole group of strings into a
  * single round-trip (items joined with "\n"; Google's `dt=t` segments preserve
  * those newlines, so the answer can be split back reliably).
  */
 object TranslationApi {
 
-    /** v1.7.10: max joined-payload length of one batch sub-request. The gtx
+    /** Max joined-payload length of one batch sub-request. The gtx
      *  endpoint comfortably accepts ~1700 chars per call (the legacy single
      *  [translate] path sends up to 1800), so 1600 leaves headroom. */
     private const val BATCH_MAX = 1600
@@ -56,7 +53,7 @@ object TranslationApi {
         }
     }
 
-    /** v1.7.10: batch translation — one HTTP round-trip for a whole group of
+    /** Batch translation — one HTTP round-trip for a whole group of
      *  strings (joined with \n). Returns translations aligned with [items]; on
      *  any mismatch or failure falls back to per-string [translate] so a batch
      *  can never corrupt page text.
@@ -127,7 +124,7 @@ object TranslationApi {
         }
     }
 
-    /** v1.7.10: per-string rescue path for failed/misaligned batches —
+    /** Per-string rescue path for failed/misaligned batches —
      *  bounded at 4 concurrent requests so a big page still finishes fast. */
     private suspend fun fallbackParallel(list: List<String>, target: String): List<String> = coroutineScope {
         val gate = Semaphore(4)
@@ -137,7 +134,7 @@ object TranslationApi {
     /** Endpoint 1: auto-detect, segment-wise JSON array (legacy single-string path). */
     private fun viaGtx(text: String, target: String): String? = viaGtxRaw(text, target)
 
-    /** v1.7.10: raw gtx call — no input truncation (callers keep the payload
+    /** Raw gtx call — no input truncation (callers keep the payload
      *  ≤ ~1700 chars; [translateBatch] splits at [BATCH_MAX]). The joined
      *  segment text keeps every internal "\n" — required for batch alignment;
      *  only outer whitespace is trimmed. */
@@ -145,14 +142,14 @@ object TranslationApi {
         return try {
             val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$target&dt=t&q=" +
                 URLEncoder.encode(text, "UTF-8")
-            val conn = URL(url).openConnection() as java.net.HttpURLConnection
+            val conn = Net.open(url)
             conn.connectTimeout = 8000
             conn.readTimeout = 8000
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
             try {
                 if (conn.responseCode != 200) return null
                 val body = conn.inputStream.bufferedReader().readText()
-                // response shape: [[["перевод","source",null,null,10],...],null,"en",...]
+                // response shape: [[["translation","source",null,null,10],...],null,"en",...]
                 val segs = org.json.JSONArray(body).getJSONArray(0)
                 val sb = StringBuilder()
                 for (i in 0 until segs.length()) {
@@ -174,7 +171,7 @@ object TranslationApi {
             val pair = if (src == target) "en|$target" else "$src|$target"
             val url = "https://api.mymemory.translated.net/get?q=" +
                 URLEncoder.encode(text, "UTF-8") + "&langpair=" + pair + "&de=zephyr@example.com"
-            val conn = URL(url).openConnection() as java.net.HttpURLConnection
+            val conn = Net.open(url)
             conn.connectTimeout = 8000
             conn.readTimeout = 8000
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13)")

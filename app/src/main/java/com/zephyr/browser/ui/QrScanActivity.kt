@@ -35,11 +35,10 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.7.7: QR-code scanner (user request: «QR-сканер — открыть ссылку/Wi-Fi
- * наводением»). CameraX preview + zxing decoding of the luminance plane at
- * ~10 fps. Result sheet: links open in the browser / copy / share; WIFI:
- * codes parse into SSID + password (copy / connect hint); plain text:
- * copy / share / search.
+ * QR-code scanner. CameraX preview + zxing decoding of the luminance plane
+ * at ~10 fps. Result sheet: links open in the browser / copy / share;
+ * WIFI: codes parse into SSID + password (copy / connect hint); plain
+ * text: copy / share / search.
  */
 class QrScanActivity : AppCompatActivity() {
 
@@ -232,7 +231,7 @@ class QrScanActivity : AppCompatActivity() {
         } else if (isUrl) {
             builder.setMessage(text)
                 .setPositiveButton(R.string.open) { _, _ ->
-                    startActivity(Intent(this, MainActivity::class.java).apply {
+                    startActivity(com.zephyr.browser.InternalEntry.intent(this).apply {
                         action = Intent.ACTION_VIEW
                         data = Uri.parse(text)
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -243,7 +242,7 @@ class QrScanActivity : AppCompatActivity() {
             builder.setMessage(text.take(600))
                 .setPositiveButton(R.string.copy) { _, _ -> copyToClipboard(text) }
                 .setNeutralButton(R.string.menu_find) { _, _ ->
-                    startActivity(Intent(this, MainActivity::class.java).apply {
+                    startActivity(com.zephyr.browser.InternalEntry.intent(this).apply {
                         putExtra(MainActivity.EXTRA_ACTION, "searchText")
                         putExtra("q", text)
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

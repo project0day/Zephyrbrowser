@@ -23,8 +23,8 @@ object FaviconLoader {
     private val fetching = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
 
     fun init(context: Context) {
-        // v1.9.27: the older caches hold icons saved under the wrong site (the
-        // previous page's icon from onPageStarted) — start clean, drop them
+        // The older caches hold icons saved under the wrong site (the previous
+        // page's icon from onPageStarted) — start clean, drop them
         diskDir = File(context.filesDir, "favicons3").apply { mkdirs() }
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             for (n in listOf("favicons", "favicons2")) try {
@@ -100,7 +100,7 @@ object FaviconLoader {
         return bmp
     }
 
-    /** v1.9.20: background thread — like [load], but a site that only has a letter
+    /** Background thread — like [load], but a site that only has a letter
      *  avatar gets its real icon fetched once (when network icons are allowed). */
     fun isLetter(url: String?): Boolean = !url.isNullOrEmpty() && keyFor(url) in letterKeys
 
@@ -115,7 +115,7 @@ object FaviconLoader {
         return b
     }
 
-    /** v1.9.24: the icon a page itself declares (`<link rel=icon>`), stored for
+    /** The icon a page itself declares (`<link rel=icon>`), stored for
      *  the PAGE's site — the icon file often lives on another host (a CDN), so
      *  keying it by its own address showed some other site's icon or a letter.
      *  Background thread only. Returns true when a real icon was stored. */
@@ -124,7 +124,7 @@ object FaviconLoader {
         val key = keyFor(pageUrl)
         if (!fetching.add(key)) return false
         try {
-            val conn = URL(iconUrl).openConnection() as java.net.HttpURLConnection
+            val conn = Net.open(iconUrl)
             conn.connectTimeout = 6000
             conn.readTimeout = 8000
             if (conn.responseCode != 200) return false
@@ -147,7 +147,7 @@ object FaviconLoader {
         )
         for (cand in candidates) {
             try {
-                val conn = URL(cand).openConnection() as java.net.HttpURLConnection
+                val conn = Net.open(cand)
                 conn.connectTimeout = 6000
                 conn.readTimeout = 8000
                 if (conn.responseCode == 200) {

@@ -5,8 +5,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * v1.7.70 «Шаблоны» (user: «я auto-entrepreneur — нашёл клиента, сказал ИИ
- * сделать devis, он заполнил по моему требованию, и я отправил клиенту»).
+ * "Templates".
  *
  * The idea is stronger than "one more feature" because it closes a loop a
  * self-employed person walks every week: quote → invoice → send. Today that is
@@ -24,9 +23,9 @@ import java.io.File
  *
  *   Documents/Zephyr/Templates/
  *     index.json
- *     Коммерция/devis.html
- *     Документы/attestation.html
- *     Программы/calc.html
+ *     Commerce/devis.html
+ *     Documents/attestation.html
+ *     Programs/calc.html
  */
 object AiTemplates {
 
@@ -34,9 +33,6 @@ object AiTemplates {
     const val KIND_APP = "app"
 
     /**
-     * v1.7.73 (user: «добавь возможность загрузить свой шаблон — многие уже
-     * имеют свои и не хотят создавать другие»).
-     *
      * An imported file keeps its own format rather than being converted:
      *
      *  - DOCX is filled by substituting placeholders inside the archive, so
@@ -52,8 +48,8 @@ object AiTemplates {
     /**
      * Folders offered by default; a template may name any other.
      *
-     * v1.7.88: these were Russian literals, so an English user's templates were
-     * filed under «Коммерция». A `get()` rather than a `val`, because the app
+     * These were Russian literals, so an English user's templates were filed
+     * under "Commerce". A `get()` rather than a `val`, because the app
      * language can change while the process is alive.
      *
      * Note the trade-off. A group name IS the folder name on disk, and there is
@@ -158,7 +154,7 @@ object AiTemplates {
      * Create or replace a template by name.
      *
      * Replacing rather than appending, for the same reason scenarios do: saying
-     * "сделай шаблон devis" twice should refine the one that exists, not leave
+     * "make a devis template" twice should refine the one that exists, not leave
      * two called devis that behave differently.
      */
     fun put(
@@ -246,11 +242,11 @@ object AiTemplates {
     /**
      * `{{name}}` and `{{ name }}` both count; unknown ones are left visible.
      *
-     * v1.7.71 CRASH FIX: the closing braces were written bare as `}}`. Java's
-     * own engine accepts that, so it looks correct and compiles — but Android
-     * uses ICU, which rejects an unescaped `}` and throws while this object is
-     * being initialised. The screen then died before drawing a single row.
-     * Both braces are escaped on both sides now.
+     * The closing braces were written bare as `}}`. Java's own engine accepts
+     * that, so it looks correct and compiles — but Android uses ICU, which
+     * rejects an unescaped `}` and throws while this object is being
+     * initialised. The screen then died before drawing a single row. Both
+     * braces are escaped on both sides now.
      */
     private val PLACEHOLDER = Regex("""\{\{\s*([\w.\-]+)\s*\}\}""")
 
@@ -281,12 +277,9 @@ object AiTemplates {
         .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     /**
-     * v1.7.75 (user: «подпись не идёт в документ»; the model diagnosed it
-     * correctly — «в самом HTML шаблона нет блока для картинки подписи»).
-     *
      * It was right, and the design was wrong: `{{signature}}` only worked if
      * the template happened to contain it, which no imported or older template
-     * does. "Подпиши за меня" cannot depend on a placeholder the user never
+     * does. "Sign for me" cannot depend on a placeholder the user never
      * heard of.
      *
      * So when a signature is asked for and the template has nowhere to put one,

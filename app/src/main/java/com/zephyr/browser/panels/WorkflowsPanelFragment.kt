@@ -22,7 +22,7 @@ import com.zephyr.browser.ai.AiAssistantSheet
 import com.zephyr.browser.ai.AiWorkflows
 
 /**
- * v1.7.61 «Сценарии» — the user's own commands, in one list.
+ * "Scenarios" — the user's own commands, in one list.
  *
  * Running one is a single tap: the saved instruction goes to the assistant
  * exactly as if it had been typed, and the assistant picks its own tools. There
@@ -30,7 +30,7 @@ import com.zephyr.browser.ai.AiWorkflows
  * sentence you stopped having to retype.
  *
  * The other two ways in stay where they belong: the assistant writes scenarios
- * through save_workflow, and «Дела» schedules them, because a scheduled job is
+ * through save_workflow, and "Tasks" schedules them, because a scheduled job is
  * the same thing with a clock attached.
  */
 class WorkflowsPanelFragment : Fragment() {
@@ -41,8 +41,8 @@ class WorkflowsPanelFragment : Fragment() {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
-        // v1.7.95 (F-016): the user asked outright what a "scenario" is —
-        // «обьясни мне как работает Сценарий опция на пальцах».
+        // (F-016): the user asked outright what a "scenario" is —
+        // "explain simply how the Scenario option works".
         PanelUi.hintBanner(ctx, "workflows_hint", R.drawable.ic_list,
             ctx.getString(R.string.wf_hint_title), ctx.getString(R.string.wf_hint_body))
             ?.let { root.addView(it) }
@@ -158,7 +158,7 @@ class WorkflowsPanelFragment : Fragment() {
             .show()
     }
 
-    /** Hand the scenario to «Дела» as a scheduled job. */
+    /** Hand the scenario to "Tasks" as a scheduled job. */
     private fun schedule(f: AiWorkflows.Flow) {
         try {
             startActivity(

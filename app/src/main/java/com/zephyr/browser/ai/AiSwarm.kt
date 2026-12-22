@@ -4,7 +4,7 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.7.36: THE SWARM — «всегда доступный ИИ» as a property of the system.
+ * THE SWARM — "an AI that is always available" as a property of the system.
  *
  * The user's problem was never one bad provider: an agent sandbox resets daily,
  * a free tier hits its quota, a heavy model times out. Pinning the assistant to
@@ -29,7 +29,7 @@ object AiSwarm {
     /**
      * A string resource. Like [AiClient], this object is handed no Context and
      * yet writes text the user reads, which is exactly why its messages were
-     * Russian literals until v1.7.86.
+     * Russian literals.
      */
     private fun s(res: Int, vararg args: Any): String = try {
         val c = com.zephyr.browser.App.ctx
@@ -117,8 +117,8 @@ object AiSwarm {
             })
 
             if (ok && text.isNotBlank()) {
-                // v1.7.44: no more credit line glued onto the text — the name
-                // travels as a field and is shown under every reply
+                // No more credit line glued onto the text — the name travels
+                // as a field and is shown under every reply
                 sink.onDone(AiResult(text, true, usage, member.name, calls))
                 return
             }

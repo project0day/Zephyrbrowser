@@ -13,18 +13,15 @@ import com.zephyr.browser.ui.ZDialogBuilder
 import com.zephyr.browser.R
 
 /**
- * v1.7.71 (user: «в настройках надо добавить иконку поиска, чтобы любую функцию
- * найти быстро»).
- *
  * There are well over a hundred settings across fourteen screens, and the real
  * cost is not the scrolling — it is that people do not know a setting exists.
- * Someone looking for "будильник" will not guess it lives under «Дела».
+ * Someone looking for "alarm" will not guess it lives under "Tasks".
  *
  * The index is written by hand rather than scraped from the built screens. That
  * is a deliberate trade: the screens are constructed imperatively, so there is
  * nothing to walk without building all fourteen of them, and a hand-written
- * list can carry the words people actually search for — "пароль", "реклама",
- * "будильник" — which are often not the words on the button.
+ * list can carry the words people actually search for — "password", "ads",
+ * "alarm" — which are often not the words on the button.
  *
  * The cost is honest too: a new screen has to be added here, or it will not be
  * findable. Which is why each entry is one line.
@@ -49,25 +46,39 @@ object SettingsSearch {
         return listOf(
             // ── personalization ──────────────────────────────────────────────
             Entry(general, "general", general, s(R.string.ss_k01)),
-            Entry(appearance, "appearance", appearance, s(R.string.ss_k02)),
+            Entry(s(R.string.sx_theme), "appearance.theme", appearance, s(R.string.ss_k02)),
+            Entry(s(R.string.sx_bars), "appearance.bars", appearance, s(R.string.sx_sum_bars)),
+            Entry(s(R.string.sx_pages), "appearance.pages", appearance, s(R.string.sx_sum_pages)),
+            Entry(s(R.string.sx_anim), "appearance.anim", appearance, s(R.string.sx_sum_anim)),
+            Entry(s(R.string.set_search), "general.search", general, s(R.string.sx_sum_search)),
+            Entry(s(R.string.tabs), "general.tabs", general, s(R.string.sx_sum_tabs)),
+            Entry(s(R.string.sx_lang), "general.lang", general, s(R.string.sx_sum_lang)),
+            Entry(s(R.string.sx_gestures), "general.gestures", general, s(R.string.sx_sum_gestures)),
+            Entry(s(R.string.set_media), "general.media", general, s(R.string.sx_sum_media)),
+            Entry(s(R.string.sx_links), "general.links", general, s(R.string.sx_sum_links)),
+            Entry(s(R.string.spd_section), "speed", s(R.string.grp_more), s(R.string.sx_sum_speed)),
+            Entry(s(R.string.sx_dev), "developer", s(R.string.grp_more), s(R.string.sx_sum_dev)),
+            Entry(s(R.string.sx_bg_color), "home.bg", s(R.string.set_home_screen), s(R.string.sx_sum_bg)),
+            Entry(s(R.string.sx_tiles), "home.tiles", s(R.string.set_home_screen), s(R.string.sx_sum_tiles)),
+            Entry(s(R.string.sx_sections), "home.sections", s(R.string.set_home_screen), s(R.string.sx_sum_sections)),
             Entry(s(R.string.set_home_screen), "home", s(R.string.set_home_screen), s(R.string.ss_k03)),
             Entry(s(R.string.set_menu), "menu", s(R.string.set_menu), s(R.string.ss_k04)),
 
-            // ── single settings (v1.9.17+): found by their own name and summary ──
-            Entry(s(R.string.set_restore_tabs), "general", general, s(R.string.h_restore_tabs)),
-            Entry(s(R.string.set_crash_restore), "general", general, s(R.string.h_crash_restore)),
-            Entry(s(R.string.set_instant_back), "general", general, s(R.string.h_instant_back)),
-            Entry(s(R.string.set_tab_sleep), "general", general, s(R.string.h_tab_sleep) + " " + s(R.string.set_tab_sleep_after)),
-            Entry(s(R.string.set_bg_playback), "general", general, s(R.string.set_media) + " " + s(R.string.h_bg_playback)),
-            Entry(s(R.string.set_auto_pip), "general", general, s(R.string.set_media) + " PiP " + s(R.string.h_auto_pip)),
+            // ── single settings: found by their own name and summary ──
+            Entry(s(R.string.set_restore_tabs), "general.tabs", general, s(R.string.h_restore_tabs)),
+            Entry(s(R.string.set_crash_restore), "general.tabs", general, s(R.string.h_crash_restore)),
+            Entry(s(R.string.set_instant_back), "general.gestures", general, s(R.string.h_instant_back)),
+            Entry(s(R.string.set_tab_sleep), "general.tabs", general, s(R.string.h_tab_sleep) + " " + s(R.string.set_tab_sleep_after)),
+            Entry(s(R.string.set_bg_playback), "general.media", general, s(R.string.set_media) + " " + s(R.string.h_bg_playback)),
+            Entry(s(R.string.set_auto_pip), "general.media", general, s(R.string.set_media) + " PiP " + s(R.string.h_auto_pip)),
             Entry(s(R.string.set_cookie_banners), "privacy", privacy, "cookie gdpr " + s(R.string.site_cookies)),
-            Entry(s(R.string.nav_bar_style), "appearance", appearance, ""),
-            Entry(s(R.string.set_tab_animations), "appearance", appearance, s(R.string.set_effects) + " " + s(R.string.h_tab_animations)),
-            Entry(s(R.string.set_site_color), "appearance", appearance, s(R.string.set_effects) + " " + s(R.string.h_site_color)),
-            Entry(s(R.string.set_progress_glow), "appearance", appearance, s(R.string.set_effects) + " " + s(R.string.h_progress_glow)),
-            Entry(s(R.string.set_haptics), "appearance", appearance, s(R.string.set_effects) + " " + s(R.string.h_haptics)),
-            Entry(s(R.string.weather_city), "home", s(R.string.set_home_screen), ""),
-            Entry(s(R.string.home_previews_title), "home", s(R.string.set_home_screen), s(R.string.home_previews_sum)),
+            Entry(s(R.string.nav_bar_style), "appearance.bars", appearance, ""),
+            Entry(s(R.string.set_tab_animations), "appearance.anim", appearance, s(R.string.set_effects) + " " + s(R.string.h_tab_animations)),
+            Entry(s(R.string.set_site_color), "appearance.pages", appearance, s(R.string.set_effects) + " " + s(R.string.h_site_color)),
+            Entry(s(R.string.set_progress_glow), "appearance.anim", appearance, s(R.string.set_effects) + " " + s(R.string.h_progress_glow)),
+            Entry(s(R.string.set_haptics), "appearance.anim", appearance, s(R.string.set_effects) + " " + s(R.string.h_haptics)),
+            Entry(s(R.string.weather_city), "home.weather", s(R.string.set_home_screen), ""),
+            Entry(s(R.string.home_previews_title), "home.sections", s(R.string.set_home_screen), s(R.string.home_previews_sum)),
 
             // ── assistant ────────────────────────────────────────────────────
             Entry(ai, "ai", ai, s(R.string.ss_k05)),
@@ -117,8 +128,8 @@ object SettingsSearch {
      * Rank matches so the obvious answer is first.
      *
      * A title that STARTS with the query beats one that merely contains it,
-     * and both beat a keyword-only hit — otherwise typing "пар" offers
-     * "Автозаполнение" (which mentions passwords) above "Пароли".
+     * and both beat a keyword-only hit — otherwise typing "pas" offers
+     * "Autofill" (which mentions passwords) above "Passwords".
      */
     fun search(ctx: Context, raw: String): List<Entry> {
         val q = raw.trim().lowercase()

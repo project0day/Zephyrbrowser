@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * v1.7.61 «Сценарии» — the user's own commands.
+ * "Scenarios" — the user's own commands.
  *
  * The idea came back from two directions at once: another assistant called them
  * Workflows / Skills and put them at the top of its list, and it was right for
@@ -20,7 +20,7 @@ import org.json.JSONObject
  *
  * Two consequences fall out for free. A scenario can be attached to a schedule,
  * because a scheduled job is also just an instruction (see AgentJobs). And the
- * assistant can WRITE one — "создай команду, которая…" — because writing a
+ * assistant can WRITE one — "create a command that…" — because writing a
  * scenario means writing a paragraph, not generating code.
  */
 object AiWorkflows {
@@ -58,8 +58,8 @@ object AiWorkflows {
     /**
      * Create or replace by name.
      *
-     * Replacing by name rather than appending is on purpose: "создай команду
-     * подготовь счета" said twice should refine the command, not leave two
+     * Replacing by name rather than appending is on purpose: "create a command
+     * prepare the invoices" said twice should refine the command, not leave two
      * entries with the same name and different behaviour.
      */
     fun put(name: String, prompt: String): Flow? {

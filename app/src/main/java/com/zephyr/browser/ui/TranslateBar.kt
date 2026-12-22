@@ -17,13 +17,12 @@ import com.zephyr.browser.R
 import com.zephyr.browser.ThemePalette
 
 /**
- * v1.9.23 (user: «перевёл страницу — чтобы вернуть оригинал, надо опять лезть в
- * меню "Перевести страницу". Можно удобнее?»): a floating pill over the bottom of
- * the page, as in Chrome, for as long as the page has a translation:
+ * A floating pill over the bottom of the page, as in Chrome, for as long as the
+ * page has a translation:
  *
- *  - translating: «Перевод на русский…» with a progress line;
- *  - translated:  «Переведено: Русский» + [Оригинал];
- *  - original:    «Оригинал» + [Перевести] — one tap flips back;
+ *  - translating: "Translating into Russian…" with a progress line;
+ *  - translated:  "Translated: Russian" + [Original];
+ *  - original:    "Original" + [Translate] — one tap flips back;
  *  - the language name opens the picker (translate into another language);
  *  - ✕ hides the pill; the page stays as it is.
  *

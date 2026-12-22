@@ -19,9 +19,9 @@ import com.zephyr.browser.OmniboxSuggest.Kind
 import com.zephyr.browser.R
 
 /**
- * Omnibox dropdown rows (v1.9.27 redesign): the site's own icon, the typed part in
- * bold, a thin line between groups, a ↖ button that puts the row's text into the
- * field to go on typing, and a long press to remove a history row.
+ * Omnibox dropdown rows: the site's own icon, the typed part in bold, a thin line
+ * between groups, a ↖ button that puts the row's text into the field to go on
+ * typing, and a long press to remove a history row.
  */
 class SuggestionsAdapter(private val ctx: Context) : RecyclerView.Adapter<SuggestionsAdapter.Holder>() {
 

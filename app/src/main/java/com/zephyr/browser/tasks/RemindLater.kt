@@ -14,8 +14,8 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 /**
- * v1.7.57: "remind me about this page later", from a long press on a link or
- * from the page menu.
+ * "remind me about this page later", from a long press on a link or from the
+ * page menu.
  *
  * Deliberately not the full task editor. The whole value is that it takes one
  * tap — an interesting link found mid-scroll is closed, not filed — so it
@@ -56,7 +56,7 @@ object RemindLater {
             set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             if (plusDays > 0) add(Calendar.DAY_OF_MONTH, plusDays)
         }
-        // "сегодня вечером" asked for after 19:00 means tomorrow evening
+        // "this evening" asked for after 19:00 means tomorrow evening
         if (c.timeInMillis <= System.currentTimeMillis()) c.add(Calendar.DAY_OF_MONTH, 1)
         return c.timeInMillis
     }

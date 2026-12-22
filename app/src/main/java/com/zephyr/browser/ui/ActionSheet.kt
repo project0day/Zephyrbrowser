@@ -22,22 +22,23 @@ import com.zephyr.browser.R
 import com.zephyr.browser.ThemePalette
 
 /**
- * v1.9.23: the one action sheet of the app (user: «меню sheets … некрасивое и
- * иконки топорные … сделать под единый красивый»). Long-press on a page image or
- * link, a download's ⋮, a file's ⋮ and the open-with sheet are all built here, so
- * they share one look:
+ * The one action sheet of the app. Long-press on a page image or link, a
+ * download's ⋮, a file's ⋮ and the open-with sheet are all built here, so they
+ * share one look:
  *
  *  - a header: preview (thumbnail, favicon or file icon), title, subtitle;
  *  - a row of quick tiles for the most common actions;
  *  - grouped cards of rows, each icon in a tinted rounded square;
- *    danger rows are red; app rows show the app's own icon.
+ *    danger rows are red; app rows show the app's own icon;
+ *  - in place controls that keep the sheet open: switch rows and state
+ *    tiles (a two-column grid; a tap moves a tile to its next state).
  *
  * Usage:
  * ```
  * ActionSheet(ctx).apply {
  *     header(title, subtitle) { iv -> iv.setImageBitmap(thumb) }
- *     quick(R.drawable.im_share, "Поделиться") { … }
- *     group(); item(R.drawable.im_copylink, "Копировать") { … }
+ *     quick(R.drawable.im_share, "Share") { … }
+ *     group(); item(R.drawable.im_copylink, "Copy") { … }
  * }.show()
  * ```
  * Every action dismisses the sheet first, then runs.
@@ -48,9 +49,16 @@ class ActionSheet(private val ctx: Context) {
         val icon: Int, val iconDrawable: Drawable?, val label: CharSequence,
         val sub: CharSequence?, val danger: Boolean, val accent: Boolean,
         val app: Boolean, val action: () -> Unit,
-        /** v1.9.23: a switch row (non-null) — it flips in place, the sheet stays. */
-        val checked: Boolean? = null, val onToggle: ((Boolean) -> Unit)? = null
+        /** A switch row (non-null): it flips in place, the sheet stays. */
+        val checked: Boolean? = null, val onToggle: ((Boolean) -> Unit)? = null,
+        /** A state tile (non-null): tapping moves to the next state in place. */
+        val choices: List<Choice>? = null, val selected: Int = 0, val onChoice: ((Int) -> Unit)? = null,
     )
+
+    /** One state of a [stateTile]; [tone] colours the tile. */
+    class Choice(val label: CharSequence, val tone: Tone = Tone.NEUTRAL)
+
+    enum class Tone { NEUTRAL, GOOD, BAD }
 
     private class Group(val title: CharSequence?) { val items = mutableListOf<Item>() }
 
@@ -65,6 +73,8 @@ class ActionSheet(private val ctx: Context) {
     private var dialog: BottomSheetDialog? = null
     private var previewView: ImageView? = null
     private var subtitleView: TextView? = null
+    private var compact = false
+    private val headerActions = mutableListOf<Item>()
 
     // ---------------------------------------------------------------- builder
 
@@ -92,18 +102,35 @@ class ActionSheet(private val ctx: Context) {
         danger: Boolean = false, accent: Boolean = false, action: () -> Unit
     ) { current().items += Item(icon, null, label, sub, danger, accent, false, action) }
 
-    /** v1.9.23: a row with a switch; flipping it does not close the sheet. */
+    /** A row with a switch; flipping it does not close the sheet. */
     fun toggle(icon: Int, label: CharSequence, checked: Boolean, sub: CharSequence? = null,
                onChange: (Boolean) -> Unit) {
         current().items += Item(icon, null, label, sub, false, false, false, {}, checked, onChange)
     }
+
+    /**
+     * A tile showing one of [choices]; a tap moves it to the next one and the
+     * sheet stays open. The tiles of one card are laid out two per line.
+     */
+    fun stateTile(icon: Int, label: CharSequence, choices: List<Choice>, selected: Int, onChange: (Int) -> Unit) {
+        current().items += Item(icon, null, label, null, false, false, false, {},
+            choices = choices, selected = selected.coerceIn(0, choices.lastIndex), onChoice = onChange)
+    }
+
+    /** A round icon button at the end of the header; it closes the sheet and runs. */
+    fun headerAction(icon: Int, label: CharSequence, action: () -> Unit) {
+        headerActions += Item(icon, null, label, null, false, false, false, action)
+    }
+
+    /** Denser rows and tiles, for a sheet with many controls. */
+    fun compact() { compact = true }
 
     /** A row for another app: its own icon, untinted. */
     fun appItem(icon: Drawable?, label: CharSequence, action: () -> Unit) {
         current().items += Item(0, icon, label, null, false, false, true, action)
     }
 
-    /** Quiet text under the cards (e.g. «нет приложений»). */
+    /** Quiet text under the cards. */
     fun note(text: CharSequence) { note = text }
 
     private fun current(): Group = groups.lastOrNull() ?: Group(null).also { groups += it }
@@ -172,7 +199,7 @@ class ActionSheet(private val ctx: Context) {
             val head = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(6), dp(8), dp(6), dp(14))
+                setPadding(dp(6), dp(if (compact) 4 else 8), dp(6), dp(if (compact) 10 else 14))
             }
             if (previewRes != 0 || previewBinder != null) {
                 val iv = ImageView(ctx).apply {
@@ -198,7 +225,8 @@ class ActionSheet(private val ctx: Context) {
                 }
                 previewBinder?.invoke(iv)
                 previewView = iv
-                head.addView(iv, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(14) })
+                val size = dp(if (compact) 44 else 52)
+                head.addView(iv, LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(14) })
             }
             val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             if (!title.isNullOrEmpty()) texts.addView(TextView(ctx).apply {
@@ -220,6 +248,17 @@ class ActionSheet(private val ctx: Context) {
             }
             texts.addView(subtitleView)
             head.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            for (a in headerActions) head.addView(ImageView(ctx).apply {
+                setImageResource(a.icon)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                imageTintList = ColorStateList.valueOf(accent)
+                background = GradientDrawable().apply { setColor(cardBg); cornerRadius = dp(21).toFloat() }
+                foreground = MenuSheets.roundedRipple(ctx, 21)
+                contentDescription = a.label
+                isClickable = true
+                setOnClickListener { run(a.action) }
+            }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(8) })
             col.addView(head)
         }
 
@@ -231,7 +270,7 @@ class ActionSheet(private val ctx: Context) {
                 val tile = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(dp(4), dp(12), dp(4), dp(10))
+                    setPadding(dp(4), dp(if (compact) 9 else 12), dp(4), dp(if (compact) 8 else 10))
                     isClickable = true
                     background = GradientDrawable().apply { setColor(cardBg); cornerRadius = dp(18).toFloat() }
                     foreground = MenuSheets.roundedRipple(ctx, 18)
@@ -249,7 +288,7 @@ class ActionSheet(private val ctx: Context) {
                     setTextColor(onBg)
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
-                    setPadding(0, dp(7), 0, 0)
+                    setPadding(0, dp(if (compact) 5 else 7), 0, 0)
                 })
                 val lp = if (fits) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
                          else LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.MATCH_PARENT)
@@ -277,6 +316,11 @@ class ActionSheet(private val ctx: Context) {
                 setTextColor(onBgSoft)
                 setPadding(dp(10), dp(4), dp(10), dp(8))
             })
+            if (g.items.all { it.choices != null }) {
+                col.addView(tileGrid(g.items, accent, cardBg, onBg, onBgSoft), LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+                continue
+            }
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 background = GradientDrawable().apply { setColor(cardBg); cornerRadius = dp(20).toFloat() }
@@ -285,7 +329,8 @@ class ActionSheet(private val ctx: Context) {
             g.items.forEachIndexed { i, it ->
                 if (i > 0) card.addView(View(ctx).apply { setBackgroundColor(ThemePalette.onColor(cardBg, 0.07f)) },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { marginStart = dp(62) })
-                card.addView(row(it, accent, danger, onBg, onBgSoft) { if (it.checked == null) run(it.action) })
+                val inPlace = it.checked != null || it.choices != null
+                card.addView(row(it, accent, danger, onBg, onBgSoft) { if (!inPlace) run(it.action) })
             }
             col.addView(card, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
@@ -323,8 +368,8 @@ class ActionSheet(private val ctx: Context) {
         val r = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(54)
-            setPadding(dp(12), dp(9), dp(14), dp(9))
+            minimumHeight = dp(if (compact) 48 else 54)
+            setPadding(dp(12), dp(if (compact) 6 else 9), dp(14), dp(if (compact) 6 else 9))
             isClickable = true
             foreground = MenuSheets.roundedRipple(ctx, 0)
             setOnClickListener { click() }
@@ -376,6 +421,82 @@ class ActionSheet(private val ctx: Context) {
             r.setOnClickListener { sw.toggle() }
         }
         return r
+    }
+
+    /** State tiles, two per line: icon, name and the current state, tinted by its tone. */
+    private fun tileGrid(items: List<Item>, accent: Int, cardBg: Int, onBg: Int, onBgSoft: Int): View {
+        val good = 0xFF22A55B.toInt()
+        val bad = 0xFFEF4444.toInt()
+        val grid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        items.chunked(2).forEachIndexed { line, pair ->
+            val lineView = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            pair.forEachIndexed { i, it ->
+                val choices = it.choices!!
+                var sel = it.selected
+                val icon = ImageView(ctx).apply {
+                    setImageResource(it.icon)
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                }
+                val label = TextView(ctx).apply {
+                    text = it.label
+                    textSize = 13.5f
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setTextColor(onBg)
+                }
+                val state = TextView(ctx).apply {
+                    textSize = 11.5f
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                val texts = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), 0, 0, 0)
+                    addView(label)
+                    addView(state)
+                }
+                val tile = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(if (compact) 52 else 58)
+                    setPadding(dp(12), dp(7), dp(10), dp(7))
+                    isClickable = true
+                    foreground = MenuSheets.roundedRipple(ctx, 16)
+                }
+                fun paint() {
+                    val c = choices[sel]
+                    val tone = when (c.tone) { Tone.GOOD -> good; Tone.BAD -> bad; Tone.NEUTRAL -> onBgSoft }
+                    state.text = c.label
+                    state.setTextColor(tone)
+                    state.typeface = if (c.tone == Tone.NEUTRAL) Typeface.DEFAULT else Typeface.DEFAULT_BOLD
+                    tile.background = GradientDrawable().apply {
+                        setColor(if (c.tone == Tone.NEUTRAL) cardBg else ThemePalette.mix(cardBg, tone, 0.12f))
+                        cornerRadius = dp(16).toFloat()
+                    }
+                    icon.imageTintList = ColorStateList.valueOf(if (c.tone == Tone.NEUTRAL) accent else tone)
+                    tile.contentDescription = it.label.toString() + ": " + c.label
+                }
+                paint()
+                tile.setOnClickListener { _ ->
+                    sel = (sel + 1) % choices.size
+                    paint()
+                    it.onChoice?.invoke(sel)
+                }
+                tile.addView(icon, LinearLayout.LayoutParams(dp(22), dp(22)))
+                tile.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                // wrap, not match_parent: a lone last tile would follow its empty neighbour down to nothing
+                lineView.addView(tile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i == 0) marginEnd = dp(8)
+                })
+            }
+            // an odd last tile keeps the width of its column
+            if (pair.size == 1) lineView.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+            grid.addView(lineView, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                if (line > 0) topMargin = dp(8)
+            })
+        }
+        return grid
     }
 
     /** A bound preview is a photo/favicon: cropped into a rounded square, no tint. */

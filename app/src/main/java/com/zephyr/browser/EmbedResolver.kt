@@ -9,9 +9,9 @@ import java.net.URL
 import java.util.zip.GZIPInputStream
 
 /**
- * v1.7.25b: turns a cross-origin iframe PLAYER page into real media rows.
- * v1.7.26: much harder digging, after the user tested it on Kinogo and got
- * «прямых ссылок не нашлось».
+ * Turns a cross-origin iframe PLAYER page into real media rows. Much
+ * harder digging, after the user tested it on Kinogo and got "no direct
+ * links found".
  *
  * Movie sites embed players from another origin, so the in-page DOM walk cannot
  * enter them. This resolver fetches the player page NATIVELY with the right
@@ -144,7 +144,7 @@ object EmbedResolver {
     private fun fetch(url: String, referer: String?, ua: String?, cookies: String?): String? {
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            conn = Net.open(url).apply {
                 requestMethod = "GET"
                 instanceFollowRedirects = true
                 connectTimeout = 12000

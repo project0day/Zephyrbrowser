@@ -14,6 +14,8 @@
     <string name="ai_err_rounds_done">La tâche a demandé plus d\'étapes qu\'une seule réponse ne le permet (%1$d). Ce qu\'il a pu faire : %2$s. Demandez-lui de reprendre là.</string>
     <string name="ai_err_rounds">La tâche a demandé plus d\'étapes qu\'une seule réponse ne le permet (%1$d). Une partie du travail a peut-être abouti — vérifiez, puis demandez-lui de reprendre là où il s\'est arrêté.</string>
     <string name="ai_err_no_text">Le modèle n\'a renvoyé aucun texte. Essayez un autre modèle ou renvoyez la demande.</string>
+    <string name="ai_err_out_of_room">La réponse ne tenait pas en %1$d jetons. Augmentez la limite de réponse dans les réglages IA, ou demandez plus court.</string>
+    <string name="ai_st_more_room">Il faut plus de place, nouvelle demande…</string>
     <string name="ai_err_timeout">⏱ Le modèle « %1$s » n\'a pas répondu à temps.\nLes modèles lourds peuvent réfléchir plusieurs minutes — réessayez ou choisissez un modèle plus léger.</string>
     <string name="ai_err_offline">⚠️ Aucune connexion au service d\'IA.\n%1$s</string>
     <string name="ai_err_empty">Le modèle a renvoyé une réponse vide.</string>

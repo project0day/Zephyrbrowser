@@ -6,7 +6,7 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.7.50: ready-made modes for the assistant.
+ * Ready-made modes for the assistant.
  *
  * Changing how it answers meant opening Settings and rewriting the system
  * prompt by hand — so in practice nobody did. These are the four shapes that
@@ -21,12 +21,12 @@ object AiPromptPresets {
             "default", ctx.getString(R.string.preset_default),
             "You are Zephyr AI Assistant, a helpful, fast, and concise web browsing companion."
         ),
-        // v1.7.86: the prompts themselves are English now. They were Russian,
-        // which pushed every model towards answering in Russian whoever was
-        // asking — and the translator preset was worse than that: it said
-        // «переводи на русский» outright, so a French user who picked
-        // "Traducteur" got Russian. Where a preset needs to name a language it
-        // now names the interface's, through [AiLang].
+        // The prompts themselves are English now. They were Russian, which
+        // pushed every model towards answering in Russian whoever was asking —
+        // and the translator preset was worse than that: it said "translate into
+        // Russian" outright, so a French user who picked "Traducteur" got
+        // Russian. Where a preset needs to name a language it now names the
+        // interface's, through [AiLang].
         Preset(
             "short", ctx.getString(R.string.preset_short),
             "Answer as briefly as possible: the substance in two or three sentences, " +

@@ -20,9 +20,6 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.61 (user: «чтобы помощник извлекал из PDF данные, заполнял их, ставил
- * подписи и даты — я качал Adobe, вручную галочки ставил, потеря времени»).
- *
  * Android ships PdfRenderer, which turns a page into a bitmap and nothing more:
  * no text, no fields. Filling a form needs the document's actual object model,
  * so this is built on PDFBox (the Android port, Apache 2.0).
@@ -32,8 +29,8 @@ import java.util.Locale
  *  - READ — the text of a document, so the assistant can answer questions about
  *    it without the user retyping anything;
  *  - FIELDS — list an AcroForm's fields with their real names, types and
- *    current values, then set them. This is the "поставить галочку и вписать
- *    имя" case that cost an Adobe download;
+ *    current values, then set them. This is the "tick a box and type a
+ *    name" case that cost an Adobe download;
  *  - STAMP — draw text (a date, a signature line) at a position on a page, for
  *    documents that have no form fields at all, which is most of them.
  *
@@ -55,9 +52,6 @@ object AiPdf {
     private const val MAX_FIELDS = 120
 
     /**
-     * v1.7.62 (user: «мне надо, чтобы на русском, французском и английском мог
-     * спокойно заполнять документы»).
-     *
      * PDF's built-in Helvetica covers Latin-1, so French accents were already
      * fine — but Cyrillic is simply not in it, and every Russian value either
      * threw or had to be transliterated.
@@ -191,17 +185,17 @@ object AiPdf {
         val out = sibling(file, suffix)
         PDDocument.load(file).use { doc ->
             val form: PDAcroForm = doc.documentCatalog?.acroForm
-                ?: throw IllegalStateException("В этом PDF нет полей формы.")
+                ?: throw IllegalStateException("This PDF has no form fields.")
             // some generators leave appearances off; without this the values are
             // stored but nothing is visible in a viewer
             form.needAppearances = false
 
-            // v1.7.62: a form's own font is usually Helvetica, and writing
-            // Cyrillic into it throws "U+0424 is not available in this font" —
-            // so the value was lost, not merely ugly. The device's Unicode font
-            // is registered in the form's default resources and pointed at by
-            // any field that receives non-Latin text; fields with plain Latin
-            // keep the document's original look untouched.
+            // A form's own font is usually Helvetica, and writing Cyrillic into
+            // it throws "U+0424 is not available in this font" — so the value
+            // was lost, not merely ugly. The device's Unicode font is
+            // registered in the form's default resources and pointed at by any
+            // field that receives non-Latin text; fields with plain Latin keep
+            // the document's original look untouched.
             var uniName: com.tom_roush.pdfbox.cos.COSName? = null
             if (values.values.any { needsTranslit(it) }) {
                 try {
@@ -217,7 +211,7 @@ object AiPdf {
             for ((name, raw) in values) {
                 val field = form.getField(name)
                 if (field == null) { missing.add(name); continue }
-                if (field.isReadOnly) { missing.add("$name (только чтение)"); continue }
+                if (field.isReadOnly) { missing.add("$name (read-only)"); continue }
                 try {
                     when (field) {
                         is PDCheckBox -> {
@@ -244,9 +238,9 @@ object AiPdf {
                     // value rather than leaving the field empty
                     val fallback = if (needsTranslit(raw)) latin(raw) else null
                     if (fallback != null && runCatching { field.setValue(fallback) }.isSuccess) {
-                        filled.add("$name (латиницей)")
+                        filled.add("$name (transliterated)")
                     } else {
-                        missing.add(name + " (" + (t.localizedMessage ?: "ошибка") + ")")
+                        missing.add(name + " (" + (t.localizedMessage ?: "error") + ")")
                     }
                 }
             }
@@ -287,10 +281,6 @@ object AiPdf {
     )
 
     /**
-     * v1.7.63 FIX (user: «второй агент создал 4 новых pdf по одному слову на
-     * каждом», and the model itself diagnosed it: "each pdf_stamp call creates
-     * a new file based on the original, losing previous stamps").
-     *
      * It was right, and it was my design error: one call, one load of the
      * ORIGINAL, one new file. Filling a form means writing a dozen things, so
      * the twelfth output had eleven fields missing.
@@ -301,7 +291,7 @@ object AiPdf {
      */
     fun stampAll(ctx: Context, file: File, marks: List<Mark>, suffix: String = "-filled"): File {
         init(ctx)
-        if (marks.isEmpty()) throw IllegalArgumentException("Нечего впечатывать.")
+        if (marks.isEmpty()) throw IllegalArgumentException("Nothing to stamp.")
         val out = sibling(file, suffix)
         PDDocument.load(file).use { doc ->
             val uni = unicodeFont(doc)
@@ -311,10 +301,6 @@ object AiPdf {
             for (m in marks) {
                 val idx = (m.page - 1).coerceIn(0, (doc.numberOfPages - 1).coerceAtLeast(0))
                 val p: PDPage = doc.getPage(idx)
-                // v1.7.64 FIX (user: «справа появился ещё файл, который я не смог
-                // увидеть»; the model called it "текст улетел за границы видимой
-                // области" and that part was exactly right).
-                //
                 // Positions were computed against the MediaBox. Viewers display
                 // the CROP box, and on scanned or re-generated forms the two
                 // differ — sometimes only by an offset, which is enough to push
@@ -359,10 +345,10 @@ object AiPdf {
                         box.lowerLeftX + vx, box.upperRightY - vy
                     )
                 }
-                // v1.7.66 (user's model: «текст наложился на правую границу»).
-                // A value longer than the room left on the line used to run off
-                // the sheet. It is measured against the space that is actually
-                // there and shrunk to fit — smaller but readable beats missing.
+                // . A value longer than the room left on the line used to run
+                // off the sheet. It is measured against the space that is
+                // actually there and shrunk to fit — smaller but readable beats
+                // missing.
                 val font = uni ?: PDType1Font.HELVETICA
                 val shown = if (uni != null) m.text else latin(m.text)
                 var fontSize = m.size
@@ -394,9 +380,6 @@ object AiPdf {
 
     /**
      * A printed line and where it sits, in percent of the page.
-     *
-     * v1.7.65 (user's model, correctly: «алгоритм ставит значение на самый
-     * правый край строки»).
      *
      * [xEndPercent] is where the whole LINE ends, and that was the bug: on a
      * form, "Nom de naissance : ......................" is one line, so
@@ -433,8 +416,8 @@ object AiPdf {
     /**
      * A place on a paper form where something is meant to be written.
      *
-     * v1.7.66. Looking at how this is actually solved — DocuSeal, OpenSign and
-     * GSA's pdf-filler all do the same two things — settled the design:
+     * Looking at how this is actually solved — DocuSeal, OpenSign and GSA's
+     * pdf-filler all do the same two things — settled the design:
      *
      *  - nobody matches label text at fill time. They locate the BLANK (the
      *    dotted leader, the underscore run, the empty box), because the blank
@@ -503,10 +486,9 @@ object AiPdf {
     /**
      * Pick the line a label refers to.
      *
-     * v1.7.65 (user's model: «запретить искать слишком короткие слова типа At,
-     * Le — иначе цепляет случайные буквы в тексте»). It was right: the first
-     * line merely *containing* the key won, so "Le" matched the middle of a
-     * word in the document's title and a date landed in the heading.
+     * . It was right: the first line merely *containing* the key won, so "Le"
+     * matched the middle of a word in the document's title and a date landed
+     * in the heading.
      *
      * The scoring is small but does the work of a rule nobody has to configure:
      *
@@ -525,9 +507,8 @@ object AiPdf {
         var key = label.trim()
         if (key.isEmpty()) return null
 
-        // v1.7.66 (user's model: «„Nom de naissance" встречается дважды — для
-        // хоста и для гостя, часть текста улетела»). "Label#2" names the second
-        // one. Without it, both values fought over the same line.
+        // . "Label#2" names the second one. Without it, both values fought over
+        // the same line.
         var wanted = 1
         Regex("""^(.*?)#(\d+)$""").find(key)?.let { m ->
             key = m.groupValues[1].trim()

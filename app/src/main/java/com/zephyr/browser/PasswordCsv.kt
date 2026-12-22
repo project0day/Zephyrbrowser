@@ -1,8 +1,8 @@
 package com.zephyr.browser
 
 /**
- * v1.9.23: password CSV in the format Chromium browsers read and write
- * (Kiwi, Chrome, Edge, Brave, Yandex): `name,url,username,password,note`.
+ * Password CSV in the format Chromium browsers read and write (Kiwi,
+ * Chrome, Edge, Brave, Yandex): `name,url,username,password,note`.
  *
  * Import also understands the columns other managers use (Firefox `url`,
  * Bitwarden `login_uri`/`login_username`/`login_password`, our own older

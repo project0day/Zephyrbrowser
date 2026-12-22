@@ -4,7 +4,7 @@ import android.content.Context
 import com.zephyr.browser.R
 
 /**
- * v1.7.82: colour themes for the home-screen widget.
+ * Colour themes for the home-screen widget.
  *
  * A widget is drawn by the launcher, in the launcher's process, from a
  * RemoteViews description — so it cannot be styled the way the rest of the app
@@ -41,7 +41,6 @@ object WidgetThemes {
             0xFFFFFFFF.toInt(), 0xFF6B4BD6.toInt()),
         Theme("glass", R.string.wg_theme_glass, R.drawable.widget_pill_glass,
             0xFFFFFFFF.toInt(), 0x66FFFFFF),
-        // v1.7.91 (user: «только тёмный, хотелось бы больше цветов»)
         Theme("ocean", R.string.wg_theme_ocean, R.drawable.widget_pill_ocean,
             0xFFFFFFFF.toInt(), 0xFF1B3A6B.toInt()),
         Theme("teal", R.string.wg_theme_teal, R.drawable.widget_pill_teal,
@@ -59,10 +58,9 @@ object WidgetThemes {
         // the only light-on-dark-text entry besides "light": a warm paper tone
         Theme("sand", R.string.wg_theme_sand, R.drawable.widget_pill_sand,
             0xFF3A3226.toInt(), 0xFFEFE7DA.toInt()),
-        // v1.7.92 (user: «добавить цвета и прозрачности на выбор»). Steps of
-        // translucency rather than a slider: RemoteViews cannot set alpha on a
-        // shape at runtime, so every level has to exist as its own drawable,
-        // and four well-chosen ones cover what a slider would.
+        // . Steps of translucency rather than a slider: RemoteViews cannot set
+        // alpha on a shape at runtime, so every level has to exist as its own
+        // drawable, and four well-chosen ones cover what a slider would.
         Theme("clear25", R.string.wg_theme_clear25, R.drawable.widget_pill_clear25,
             0xFFFFFFFF.toInt(), 0x40000000),
         Theme("clear50", R.string.wg_theme_clear50, R.drawable.widget_pill_clear50,
@@ -71,7 +69,6 @@ object WidgetThemes {
             0xFFFFFFFF.toInt(), 0xBF000000.toInt()),
         Theme("frost", R.string.wg_theme_frost, R.drawable.widget_pill_frost,
             0xFF1B1B1F.toInt(), 0x59FFFFFF),
-        // v1.7.95 (user: «во всех виджетах добавил бы больше цветов»)
         Theme("indigo", R.string.wg_theme_indigo, R.drawable.widget_pill_indigo,
             0xFFFFFFFF.toInt(), 0xFF2E2F7A.toInt()),
         Theme("steel", R.string.wg_theme_steel, R.drawable.widget_pill_steel,

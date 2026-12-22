@@ -13,13 +13,12 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.7.25b: the model picker, redesigned.
+ * The model picker, redesigned.
  *
  * It used to be an AlertDialog with a radio list and THREE stacked buttons
- * («Добавить модель» / «Управление» / «Отмена») eating half the dialog (user:
- * «три кнопки подряд много место занимают»). Now it is a proper sheet: one tap
- * on a row switches the model, the pencil on the row edits it, and a single
- * full-width button at the bottom adds a new one. Nothing else.
+ * eating half the dialog. Now it is a proper sheet: one tap on a row switches
+ * the model, the pencil on the row edits it, and a single full-width button at
+ * the bottom adds a new one. Nothing else.
  */
 object AiModelsSheet {
 
@@ -42,10 +41,9 @@ object AiModelsSheet {
         fun rebuild() {
             col.removeAllViews()
 
-            // ── the swarm sits at the top, as a pickable "model" of its own ──
-            // v1.7.37 (user: «в выборе моделей нету роя — как мне писаться?»):
-            // the swarm could only be switched on from Settings, so from the
-            // chat it was invisible and there was no way to tell what would
+            // ── the swarm sits at the top, as a pickable "model" of its own
+            // ──: the swarm could only be switched on from Settings, so from
+            // the chat it was invisible and there was no way to tell what would
             // answer. It is now the first entry here, exactly like a model.
             val team = AiSwarm.members()
             val swarmOn = Prefs.swarmEnabled && team.isNotEmpty()

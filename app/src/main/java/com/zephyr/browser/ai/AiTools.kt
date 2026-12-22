@@ -15,7 +15,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.7.41: the assistant stops being a chat box and starts DOING things.
+ * The assistant stops being a chat box and starts DOING things.
  *
  * The tool loop was already built for `web_search` / `open_page`, so every new
  * capability is just a definition plus a branch — the expensive part was done.
@@ -36,6 +36,20 @@ import java.util.concurrent.TimeUnit
  * touches those tables.
  */
 object AiTools {
+
+    /**
+     * How a tool's answer to the model begins when the action did not happen:
+     * the user refused it, or it failed. The action log reads outcomes through
+     * [isFailure], so the two never drift apart.
+     */
+    object ToolText {
+        private val FAILURE_STARTS = listOf(
+            "The user refused", "The user rejected", "The user did not allow",
+            "Unknown tool", "Tool failed", "Could not", "Failed", "Did not work", "Scripts unavailable",
+        )
+
+        fun isFailure(result: String): Boolean = FAILURE_STARTS.any { result.startsWith(it) }
+    }
 
     /** Set while the browser is alive; tools are inert without it. */
     @Volatile
@@ -63,7 +77,7 @@ object AiTools {
     private fun int_(desc: String) = JSONObject().put("type", "integer").put("description", desc)
 
     /**
-     * v1.7.97: is any browser tool group switched on?
+     * Is any browser tool group switched on?
      *
      * Asked before a request, to decide whether the `tools` field is worth
      * sending at all. `host` is part of the answer: the tools act through the
@@ -110,10 +124,10 @@ object AiTools {
                 JSONObject().put("to", str("bottom, top, or a number of pixels")),
                 listOf("to")
             ))
-            // v1.7.55 (user: "I am on a foreign site and do not understand the language —
-            // could the AI register or fill the fields itself?"). page_fill needs a
-            // selector, and guessing one from a page in a language the model is
-            // skimming is how it fills the wrong box. This hands it the form.
+            // (user: "I am on a foreign site and do not understand the language — could
+            // the AI register or fill the fields itself?"). page_fill needs a selector,
+            // and guessing one from a page in a language the model is skimming is how it
+            // fills the wrong box. This hands it the form.
             arr.put(fn(
                 "page_forms",
                 "Form fields on the page: a ready CSS selector, the type, the label or placeholder, " +
@@ -133,8 +147,8 @@ object AiTools {
         }
 
 
-        // v1.7.60 (user: "we support scripts — let the AI create any it likes,
-        // and let them actually run").
+        // (user: "we support scripts — let the AI create any it likes, and let
+        // them actually run").
         //
         // This is where the "scripts cannot run on Android" limit stops
         // applying: a userscript is not a file the OS executes, it is JS the
@@ -221,8 +235,8 @@ object AiTools {
                 JSONObject().put("path", str("Full path to the file")), listOf("path")))
         }
 
-        // v1.7.57: memory that outlives the chat. Gated by its own switch, and
-        // the description is explicit about WHAT belongs here — a model left to
+        // Memory that outlives the chat. Gated by its own switch, and the
+        // description is explicit about WHAT belongs here — a model left to
         // guess saves the current task and pollutes every later answer.
         if (Prefs.aiMemoryOn) {
             arr.put(fn(
@@ -240,8 +254,8 @@ object AiTools {
                 JSONObject().put("id", int_("Fact number")), listOf("id")))
         }
 
-        // v1.7.61: the assistant can write the user a command. No new runtime —
-        // a scenario is an instruction, and running one means sending it back
+        // The assistant can write the user a command. No new runtime — a
+        // scenario is an instruction, and running one means sending it back
         // through this same tool loop.
         arr.put(fn(
             "save_workflow",
@@ -258,9 +272,8 @@ object AiTools {
             JSONObject(), emptyList()))
         arr.put(fn("delete_workflow", "Deletes a workflow by name.",
             JSONObject().put("name", str("Workflow name")), listOf("name")))
-        // v1.9.23 (user: «скажу „собери тему в стиле Kiwi“ — он соберёт, а я
-        // применю из карточки»; «и фон тоже»). Nothing is applied here: the
-        // result is a card under the answer with «Применить» / «Отмена».
+        // . Nothing is applied here: the result is a card under the answer
+        // with "Apply" / "Cancel".
         if (Prefs.aiToolsDesign) {
             val hex = "Colour as #RRGGBB"
             arr.put(fn(
@@ -320,9 +333,9 @@ object AiTools {
             ))
         }
 
-        // v1.7.54: writing code on the phone. Descriptions say plainly that a
-        // script is SAVED, not run — Android will not execute a file the app
-        // wrote, and a model told otherwise will promise the user a run.
+        // Writing code on the phone. Descriptions say plainly that a script
+        // is SAVED, not run — Android will not execute a file the app wrote,
+        // and a model told otherwise will promise the user a run.
         if (Prefs.aiToolsWrite) {
             arr.put(fn(
                 "write_file",
@@ -365,12 +378,12 @@ object AiTools {
             ))
         }
 
-        // v1.7.54: tasks and rendezvous. The current local time goes INTO the
-        // description because the model has no clock — without it "tomorrow at 9"
-        // is unanswerable and it invents a date.
+        // Tasks and rendezvous. The current local time goes INTO the description
+        // because the model has no clock — without it "tomorrow at 9" is
+        // unanswerable and it invents a date.
 
-        // v1.7.61 (user: "so the assistant can pull data out of a PDF, fill it in,
-        // sign and date it — I downloaded Adobe and ticked the boxes by hand").
+        // (user: "so the assistant can pull data out of a PDF, fill it in, sign
+        // and date it — I downloaded Adobe and ticked the boxes by hand").
         //
         // Gated by the write switch: reading a PDF is harmless, but filling one
         // produces a file, and that belongs to the same permission as any other
@@ -687,8 +700,8 @@ object AiTools {
     fun run(name: String, args: JSONObject, onStatus: (String) -> Unit): String {
         host?.let { AiActionLog.init(it) }
         val out = runInner(name, args, onStatus)
-        // v1.7.50: every action the assistant takes is recorded, so "what did
-        // it just do?" has an answer instead of a guess
+        // Every action the assistant takes is recorded, so "what did it just
+        // do?" has an answer instead of a guess
         AiActionLog.add(name, args.toString(), out)
         return out
     }
@@ -723,12 +736,12 @@ object AiTools {
                 "page_forms" -> { onStatus(a.getString(R.string.st_page_forms)); pageForms(args.optInt("limit", MAX_ROWS)) }
                 "page_screenshot" -> { onStatus(a.getString(R.string.st_page_shot)); pageScreenshot() }
 
-                // v1.7.60: scripts
-                // SECURITY (audit A-006, fixed 1.8.5): this is the most powerful
-                // tool here and it was the only page tool that never asked.
-                // page_click confirms. page_fill confirms. Arbitrary JavaScript
-                // on whatever page is open — able to read the DOM of a logged-in
-                // session, reach document.cookie and POST it anywhere — did not.
+                // Scripts SECURITY (audit A-006, fixed 1.8.5): this is the most
+                // powerful tool here and it was the only page tool that never
+                // asked. page_click confirms. page_fill confirms. Arbitrary
+                // JavaScript on whatever page is open — able to read the DOM of
+                // a logged-in session, reach document.cookie and POST it
+                // anywhere — did not.
                 //
                 // It matters because the model's input is not trusted: the
                 // assistant reads page text, and a page can carry instructions
@@ -736,7 +749,7 @@ object AiTools {
                 // arbitrary script execution on the user's own session.
                 "run_js" -> {
                     val code = args.optString("code")
-                    if (!confirm(a, a.getString(R.string.ai_act_run_js), code.take(400)))
+                    if (!confirmAlways(a, a.getString(R.string.ai_act_run_js), code.take(400)))
                         "The user refused."
                     else { onStatus(a.getString(R.string.st_run_js)); runJs(code) }
                 }
@@ -748,7 +761,7 @@ object AiTools {
                 "toggle_userscript" -> toggleUserscript(a, args.optLong("id", -1), args.optBoolean("enabled", true))
                 "delete_userscript" -> deleteUserscript(a, args.optLong("id", -1))
 
-                // v1.7.57: memory across chats
+                // Memory across chats
                 "remember_fact" -> rememberFact(args.optString("fact"))
                 "list_memory" -> listMemory()
                 "forget_fact" -> forgetFact(args.optLong("id", -1))
@@ -811,7 +824,7 @@ object AiTools {
                 }
                 "use_ai_model" -> useAiModel(args.optString("name"))
 
-                // v1.7.54: workbench
+                // Workbench
                 "write_file" -> {
                     onStatus(a.getString(R.string.st_write_file))
                     writeFile(a, args.optString("path"), args.optString("content"), args.optBoolean("append", false))
@@ -821,8 +834,7 @@ object AiTools {
                 "delete_path" -> { onStatus(a.getString(R.string.st_delete)); deletePath(a, args.optString("path")) }
                 "copy_path" -> { onStatus(a.getString(R.string.st_copy)); copyPath(args.optString("from"), args.optString("to"), move = false) }
                 "move_path" -> { onStatus(a.getString(R.string.st_move)); copyPath(args.optString("from"), args.optString("to"), move = true) }
-                // v1.7.61: PDF
-                // v1.7.61: scenarios
+                // PDF scenarios
                 "save_workflow" -> saveWorkflow(a, args.optString("name"), args.optString("prompt"))
                 "list_workflows" -> listWorkflows()
                 "delete_workflow" -> deleteWorkflow(args.optString("name"))
@@ -889,7 +901,7 @@ object AiTools {
                     zipProject(a, args.optString("path"), args.optString("name"))
                 }
 
-                // v1.7.54: tasks
+                // Tasks
                 "add_reminder" -> {
                     onStatus(a.getString(R.string.st_task_new))
                     addReminder(
@@ -998,7 +1010,7 @@ object AiTools {
 
 
     /**
-     * v1.7.55: describe the page's forms so the model can fill them on purpose.
+     * Describe the page's forms so the model can fill them on purpose.
      *
      * The selector is built here, in the page, rather than left to the model:
      * an id when there is one, then a name, then a positional
@@ -1119,7 +1131,7 @@ object AiTools {
             sb.toString().take(MAX_TEXT)
         } catch (_: Throwable) { raw.take(MAX_TEXT) }
     }
-    // ---------------- v1.7.60: userscripts the assistant writes ----------------
+    // Userscripts the assistant writes ----------------
 
     /**
      * Run JS once on the current page.
@@ -1158,10 +1170,10 @@ object AiTools {
         if (code.isBlank()) return "Empty code."
         val where = domains.trim().ifBlank { "*" }
         val title = name.trim().ifBlank { "script" }
-        // v1.7.61: the same review as a file write — code is code, and this one
-        // keeps running on every matching page afterwards, so it deserves the
-        // diff at least as much as a throwaway .txt did. Never covered by a
-        // blanket "apply all" given for a batch of project files.
+        // The same review as a file write — code is code, and this one keeps
+        // running on every matching page afterwards, so it deserves the diff at
+        // least as much as a throwaway .txt did. Never covered by a blanket
+        // "apply all" given for a batch of project files.
         val choice = AiWriteReview.review(
             a,
             title = title,
@@ -1230,7 +1242,7 @@ object AiTools {
             )
             if (choice != AiWriteReview.Choice.APPLY) return@runBlocking "The user refused."
             dao.delete(s)
-            com.zephyr.browser.userscripts.GmStore.clear(a.applicationContext, s.id)   // v1.9.27
+            com.zephyr.browser.userscripts.GmStore.clear(a.applicationContext, s.id)
             com.zephyr.browser.userscripts.ScriptInjector.refresh()
             "Script \"" + s.name + "\" deleted."
         } catch (t: Throwable) { "Did not work: " + t.localizedMessage }
@@ -1239,11 +1251,11 @@ object AiTools {
     // ---------------- browser ----------------
 
     /**
-     * v1.7.46 FIX (user: "I say open the link, it answers that it did, and
-     * nothing actually opens"): the page DID open. It opened behind the
-     * assistant window, which covers the whole screen, so nothing was visible
-     * and the answer looked like a lie. Opening a page now collapses the chat
-     * into the floating bubble, so the user actually sees what happened.
+     * (user: "I say open the link, it answers that it did, and nothing
+     * actually opens"): the page DID open. It opened behind the assistant
+     * window, which covers the whole screen, so nothing was visible and the
+     * answer looked like a lie. Opening a page now collapses the chat into
+     * the floating bubble, so the user actually sees what happened.
      */
     private fun openTab(a: MainActivity, url: String): String {
         if (!url.startsWith("http", true)) return "A full address starting with http is required."
@@ -1358,6 +1370,9 @@ object AiTools {
     private fun readFile(path: String): String = try {
         val f = java.io.File(path)
         when {
+            // the browser's own data (VPN keys, API keys, cookies, the vault) and
+            // the system's are never the model's to read
+            f.canonicalPath.startsWith("/data/") -> "This file is not available to the assistant."
             !f.exists() -> "No such file: $path"
             !f.canRead() -> "File is not readable: $path"
             f.length() > 4L * 1024 * 1024 -> "File is too large (" + human(f.length()) + ")."
@@ -1371,7 +1386,7 @@ object AiTools {
         }
     } catch (t: Throwable) { "Could not read: " + t.localizedMessage }
 
-    // ---------------- v1.7.54: workbench (writing code on the phone) ----------------
+    // Workbench (writing code on the phone) ----------------
 
     /**
      * Write a file the model composed.
@@ -1387,9 +1402,9 @@ object AiTools {
             is AiWorkspace.Target.Refused -> t.reason
             is AiWorkspace.Target.Ok -> {
                 if (t.file.isDirectory) return "That path is a folder, not a file: " + t.file.absolutePath
-                // v1.7.55: the review sheet replaces the "here are 600 characters,
-                // press OK" alert — and its "apply all" makes a hundred-file
-                // project one decision instead of a hundred.
+                // The review sheet replaces the "here are 600 characters, press
+                // OK" alert — and its "apply all" makes a hundred-file project one
+                // decision instead of a hundred.
                 //
                 // A write LANDING OUTSIDE the workspace is the exception: it is
                 // never covered by a blanket yes, because each one can overwrite
@@ -1415,8 +1430,8 @@ object AiTools {
                     // captured BEFORE the write, so the answer can be undone
                     val before = try { if (t.file.isFile) t.file.readText() else null }
                     catch (_: Throwable) { null }
-                    // v1.7.60: a copy of the old bytes, so the log can offer a
-                    // real "undo" days later — not only while the app lives
+                    // A copy of the old bytes, so the log can offer a real
+                    // "undo" days later — not only while the app lives
                     val backup = if (before != null) AiActionLog.stashFile(t.file.absolutePath) else null
                     AiActionLog.offerUndo(
                         JSONObject().put("kind", AiActionLog.Kind.FILE_WRITE)
@@ -1439,7 +1454,7 @@ object AiTools {
 
 
     /**
-     * v1.7.58: copy or move inside the workspace.
+     * Copy or move inside the workspace.
      *
      * Their absence was the real cause behind the assistant's "I can only zip a
      * folder" workaround: with no copy tool, gathering scattered files meant
@@ -1526,7 +1541,7 @@ object AiTools {
     }
 
     /**
-     * v1.7.58: one path, or several separated by commas.
+     * One path, or several separated by commas.
      *
      * The single-path form drove the assistant to invent a workaround —
      * "create a folder, copy everything in, then I can zip it" — which cost
@@ -1559,7 +1574,7 @@ object AiTools {
 
 
     /**
-     * v1.7.57: let a vision model SEE the page, not just read its text.
+     * Let a vision model SEE the page, not just read its text.
      *
      * page_text loses everything that is not a string — layout, charts, a
      * captcha, a screenshot someone posted. This renders the visible viewport
@@ -1607,7 +1622,7 @@ object AiTools {
             "message. Describe what is on it, or use it to answer."
     }
 
-    // ---------------- v1.7.57: memory across chats ----------------
+    // Memory across chats ----------------
 
     /**
      * Saving a fact is not confirmed the way an action is: it changes nothing
@@ -1638,7 +1653,7 @@ object AiTools {
     }
 
     /**
-     * v1.7.61 "find everything about this".
+     * "find everything about this".
      *
      * Every one of these stores was already searchable on its own, and that was
      * the problem: answering "what do I have about Paris" meant four tool calls
@@ -1722,7 +1737,7 @@ object AiTools {
             "tasks or memory." else sb.toString().take(MAX_TEXT)
     }
 
-    // ---------------- v1.7.61: scenarios ----------------
+    // Scenarios ----------------
 
     private fun saveWorkflow(a: MainActivity, name: String, prompt: String): String {
         if (name.isBlank() || prompt.isBlank()) return "Both a name and an instruction are required."
@@ -1758,7 +1773,7 @@ object AiTools {
         return if (AiWorkflows.remove(f.id)) "Workflow \"" + f.name + "\" deleted."
         else "Could not delete."
     }
-    // ---------------- v1.7.70: templates ----------------
+    // Templates ----------------
 
     private fun saveTemplate(
         a: MainActivity, name: String, category: String, kind: String, html: String, note: String
@@ -1897,16 +1912,16 @@ object AiTools {
     ): String {
         val t = AiTemplates.byName(name) ?: return "There is no template \"$name\". Check list_templates."
 
-        // v1.7.73: an imported .docx or .pdf keeps its own format, so filling it
-        // goes through the machinery that understands that format rather than
-        // through HTML rendering, which would throw the user's layout away.
+        // An imported .docx or .pdf keeps its own format, so filling it goes
+        // through the machinery that understands that format rather than through
+        // HTML rendering, which would throw the user's layout away.
         if (t.isDocx) return useDocxTemplate(a, t, values, path)
         if (t.isPdf) return usePdfTemplate(a, t, values, path)
 
         var html = try { t.file.readText() } catch (_: Throwable) { return "Could not read the template." }
 
-        // v1.7.75: a signature the user asked for goes in even when the template
-        // has no slot for it — see AiTemplates.ensureSignature
+        // A signature the user asked for goes in even when the template has no
+        // slot for it — see AiTemplates.ensureSignature
         if (sign && AiBusiness.hasSignature(a)) {
             AiBusiness.signatureDataUri(a)?.let { img ->
                 html = AiTemplates.ensureSignature(
@@ -1929,10 +1944,10 @@ object AiTools {
 
         val filled = AiTemplates.fill(html, given)
         if (filled.missing.isNotEmpty()) {
-            // v1.7.74: this is where the model learns the template's fields, so
-            // the user never has to be shown them. Said plainly, because the
-            // model is expected to derive most of them from what the user wrote
-            // rather than asking twenty-eight questions.
+            // This is where the model learns the template's fields, so the user
+            // never has to be shown them. Said plainly, because the model is
+            // expected to derive most of them from what the user wrote rather
+            // than asking twenty-eight questions.
             return "The template still has unfilled fields: " + filled.missing.joinToString(", ") +
                 ".\nMost of them follow from what the user has already said — " +
                 "map their words onto these fields yourself (work out the amounts and totals). " +
@@ -2003,10 +2018,10 @@ object AiTools {
     }
 
 
-    // ---------------- v1.7.67: beautiful CVs ----------------
+    // Beautiful CVs ----------------
 
     /**
-     * v1.7.68: the CV path that cannot break.
+     * The CV path that cannot break.
      *
      * Two things went wrong with "write me the HTML": it was slow, because the
      * model had to emit the whole page before anything happened, and it was
@@ -2206,7 +2221,7 @@ object AiTools {
     }
 
     /**
-     * v1.7.63: one CV, two files.
+     * One CV, two files.
      *
      * The request behind this was "make good-looking CVs and convert docx
      * to pdf, to print". Converting an arbitrary .docx faithfully needs
@@ -2262,7 +2277,7 @@ object AiTools {
         }
     }
 
-    // ---------------- v1.7.62: Word / Excel / PowerPoint ----------------
+    // Word / Excel / PowerPoint ----------------
 
     private fun officeRead(a: MainActivity, path: String): String {
         val f = pdfFile(path) ?: return "Document not found: $path"
@@ -2355,7 +2370,7 @@ object AiTools {
         }
     }
 
-    // ---------------- v1.7.61: PDF documents ----------------
+    // PDF documents ----------------
 
     /**
      * A PDF path is resolved leniently: unlike a write, READING one has to work
@@ -2454,8 +2469,8 @@ object AiTools {
     }
 
     /**
-     * v1.7.63: every mark on the page in ONE call, and anchors instead of
-     * invented coordinates.
+     * Every mark on the page in ONE call, and anchors instead of invented
+     * coordinates.
      *
      * Both failures the user saw came from here. One model wrote each value
      * with a separate call, so each output was built from the blank original
@@ -2533,7 +2548,7 @@ object AiTools {
     }
 
     /**
-     * v1.7.66: list the blanks, not the labels.
+     * List the blanks, not the labels.
      *
      * Every tool that fills paper forms reliably works this way — find where
      * writing goes, number it, fill by number. Matching label text at fill time
@@ -2564,7 +2579,7 @@ object AiTools {
     }
 
     /**
-     * v1.7.64: fill a whole paper form in ONE tool call.
+     * Fill a whole paper form in ONE tool call.
      *
      * The user watched a model spend an entire answer on this and still run out
      * of steps: read the layout, look at the page, stamp, look again, stamp
@@ -2619,8 +2634,8 @@ object AiTools {
                 continue
             }
 
-            // v1.7.66: "#3" addresses a blank found by pdf_form_scan. This is
-            // the reliable path — a number cannot be ambiguous the way a label
+            // "#3" addresses a blank found by pdf_form_scan. This is the
+            // reliable path — a number cannot be ambiguous the way a label
             // repeated twice on the same form is.
             val byNumber = Regex("""^#(\d+)$""").find(label.trim())
             if (byNumber != null) {
@@ -2645,8 +2660,8 @@ object AiTools {
                 continue
             }
 
-            // v1.7.65: the same scoring the stamper uses, so the preview shows
-            // the line that will actually receive the value
+            // The same scoring the stamper uses, so the preview shows the line
+            // that will actually receive the value
             val hit = AiPdf.bestAnchor(lines, label)
             if (hit == null) {
                 unmatched.add(label)
@@ -2757,7 +2772,7 @@ object AiTools {
     }
 
 
-    // ---------------- v1.7.54: tasks & reminders ----------------
+    // Tasks & reminders ----------------
 
     /** Local "now" handed to the model, because it has no clock of its own. */
     private fun nowStamp(): String = java.text.SimpleDateFormat(
@@ -2826,15 +2841,15 @@ object AiTools {
     /**
      * The Russian words here are deliberate and must stay.
      *
-     * v1.9.5: this file was translated to English, and these are the one thing
-     * that was left. They are not output — they are INPUT the assistant is
-     * expected to recognise. A Russian-speaking user says "напомни каждый
-     * день", the model passes that straight through as `repeat`, and it has to
-     * land on DAILY. Translate them away and the phrase stops working, which
-     * would be a regression dressed up as tidying.
+     * This file was translated to English, and these are the one thing that
+     * was left. They are not output — they are INPUT the assistant is expected
+     * to recognise. A Russian-speaking user says "remind me every day" in Russian, the
+     * model passes that straight through as `repeat`, and it has to land on
+     * DAILY. Translate them away and the phrase stops working, which would be
+     * a regression dressed up as tidying.
      *
-     * The same applies to the `м`/`ч`/`д` suffixes in [parseWhen] above, for
-     * relative times such as `+30м`.
+     * The same applies to the Russian minute/hour/day suffixes in [parseWhen] above, for
+     * relative times such as `+30m` written in Cyrillic.
      */
     private fun repeatCode(raw: String): Int = when (raw.trim().lowercase()) {
         "daily", "day", "каждый день", "ежедневно" -> Reminders.DAILY
@@ -2924,8 +2939,8 @@ object AiTools {
                 Reminders.schedule(app, r.copy(dueAt = next))
                 "Task #$id closed for today; the next one is " + Reminders.whenText(a, next)
             }
-            // v1.9.14: the assistant changed the list, so the assistant repaints
-            // the widget — add_reminder already did, these two did not
+            // The assistant changed the list, so the assistant repaints the
+            // widget — add_reminder already did, these two did not
             com.zephyr.browser.widget.TasksWidgetProvider.refreshAll(app)
             out
         } catch (t: Throwable) { "Did not work: " + t.localizedMessage }
@@ -2950,8 +2965,8 @@ object AiTools {
     // ---------------- model profiles ----------------
 
     /**
-     * v1.7.42: the assistant can set ITSELF up (user: "if I tell the agent to
-     * add such-and-such an API key to a new profile, can it?").
+     * The assistant can set ITSELF up (user: "if I tell the agent to add
+     * such-and-such an API key to a new profile, can it?").
      *
      * Keys go IN but never come OUT: [listAiModels] reports only whether a key
      * is present. Otherwise any model in the swarm could read the others'
@@ -3001,7 +3016,7 @@ object AiTools {
         return "Active model: " + items[idx].name
     }
 
-    // ---------------- v1.9.23: themes and home backgrounds ----------------
+    // Themes and home backgrounds ----------------
 
     private fun hexColor(raw: String?): Int? {
         val h = raw?.trim()?.removePrefix("#") ?: return null
@@ -3036,6 +3051,19 @@ object AiTools {
     }
 
     /** Confirmation that ignores the «trust» switch — for credentials. */
+    /**
+     * Asks before [tool] sends a request out of the browser (see AiRunGuard).
+     * Shows exactly where it goes, since that address is what could carry data away.
+     */
+    fun confirmOutbound(tool: String, args: JSONObject): Boolean {
+        val a = host ?: return false
+        val target = when (tool) {
+            "web_search", "browser_search" -> args.optString("query").ifBlank { args.optString("q") }
+            else -> args.optString("url")
+        }
+        return confirmAlways(a, a.getString(R.string.ai_act_send_out), a.getString(R.string.ai_act_send_out_msg, target.take(600)))
+    }
+
     private fun confirmAlways(a: MainActivity, title: String, body: String): Boolean {
         var ok = false
         val latch = CountDownLatch(1)

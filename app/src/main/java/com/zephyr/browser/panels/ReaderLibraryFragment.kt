@@ -34,10 +34,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.7.7 (user: «Reader Mode++ — офлайн-библиотека красивых статей»): the saved
- * EXTRACTED articles (reader_articles) as premium cards — accent-tinted reading
- * time badge, site + byline, date. Tap → offline reader (same premium typography
- * as the live reader); long-press → delete / open online.
+ * The saved EXTRACTED articles (reader_articles) as premium cards —
+ * accent-tinted reading time badge, site + byline, date. Tap → offline reader
+ * (same premium typography as the live reader); long-press → delete / open
+ * online.
  */
 class ReaderLibraryFragment : Fragment() {
 
@@ -48,9 +48,7 @@ class ReaderLibraryFragment : Fragment() {
     override fun onCreateView(i: LayoutInflater, c: ViewGroup?, s: Bundle?): View {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        // v1.7.8 (user: «что за функция библиотека статей? она пустая, даже баннера
-        // который объясняет что к чему нет»): explanation banner + a proper empty
-        // state instead of a blank screen.
+        // Explanation banner + a proper empty state instead of a blank screen.
         PanelUi.hintBanner(ctx, "reader_hint", R.drawable.ic_reader,
             ctx.getString(R.string.reader_hint_title), ctx.getString(R.string.reader_hint_body))
             ?.let { root.addView(it) }
@@ -60,7 +58,7 @@ class ReaderLibraryFragment : Fragment() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
         }
         root.addView(recycler)
-        // v1.7.8: friendly empty state (was a blank screen)
+        // Friendly empty state (was a blank screen)
         emptyState = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -190,7 +188,7 @@ class ReaderLibraryFragment : Fragment() {
                     }
                     .setNeutralButton(R.string.reader_open_online) { _, _ ->
                         if (a.url.isNotEmpty()) {
-                            ctx.startActivity(android.content.Intent(ctx, MainActivity::class.java).apply {
+                            ctx.startActivity(com.zephyr.browser.InternalEntry.intent(ctx).apply {
                                 action = android.content.Intent.ACTION_VIEW
                                 data = android.net.Uri.parse(a.url)
                                 addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)

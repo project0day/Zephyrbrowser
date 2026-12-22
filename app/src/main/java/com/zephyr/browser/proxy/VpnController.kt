@@ -10,7 +10,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * v1.9.22: the app's one owner of "the VPN" above the tunnel engine.
+ * The app's one owner of "the VPN" above the tunnel engine.
  *
  * The VPN screen, the home-screen widget and the toggle activity all go through
  * it, so they agree on which profile is "the" profile, see the same state and

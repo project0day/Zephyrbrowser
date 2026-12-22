@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Site settings and the site sheet (SiteSetting). -->
+<resources>
+    <string name="ss_location">Standort</string>
+    <string name="ss_camera">Kamera</string>
+    <string name="ss_mic">Mikrofon</string>
+    <string name="ss_motion">Bewegungssensoren</string>
+    <string name="ss_clipboard">Zwischenablage</string>
+    <string name="ss_sound">Ton</string>
+    <string name="ss_downloads">Automatische Downloads</string>
+    <string name="ss_protected">Geschützte Inhalte</string>
+    <string name="ss_js">JavaScript</string>
+    <string name="ss_images">Bilder</string>
+    <string name="ss_popups">Pop-ups und Weiterleitungen</string>
+    <string name="ss_cookies">Cookies</string>
+    <string name="ss_desktop">Desktop-Website</string>
+    <string name="ss_location_about">Websites fragen, bevor sie Ihren Standort verwenden. Legen Sie fest, ob sie überhaupt fragen dürfen.</string>
+    <string name="ss_camera_about">Websites fragen, bevor sie die Kamera verwenden, etwa für Videoanrufe.</string>
+    <string name="ss_mic_about">Websites fragen, bevor sie das Mikrofon verwenden, etwa für Anrufe und Spracheingabe.</string>
+    <string name="ss_motion_about">Websites dürfen Bewegungs- und Lagesensoren lesen, etwa für Spiele und Karten. Blockieren verhindert auch Tracking über die Gerätebewegung.</string>
+    <string name="ss_clipboard_about">Websites dürfen die Zwischenablage per Skript lesen und schreiben. Ihr eigenes Kopieren und Einfügen funktioniert immer.</string>
+    <string name="ss_sound_about">Websites dürfen Ton abspielen. Auf einer stummgeschalteten Website laufen Medien ohne Ton.</string>
+    <string name="ss_downloads_about">Was passiert, wenn eine Website einen Download startet: erst fragen, sofort laden oder ablehnen.</string>
+    <string name="ss_protected_about">Lizenzierte Videos und Musik (DRM). Die Wiedergabe lässt die Website dieses Gerät erkennen.</string>
+    <string name="ss_js_about">Die meisten Websites brauchen JavaScript. Ohne es sind Seiten schneller und sicherer, funktionieren aber oft nicht.</string>
+    <string name="ss_images_about">Bilder auf Seiten anzeigen. Ohne Bilder sparen Sie Daten.</string>
+    <string name="ss_popups_about">Websites dürfen neue Fenster öffnen und Sie weiterleiten. Blockieren stoppt die meiste lästige Werbung.</string>
+    <string name="ss_cookies_about">Websites dürfen Cookies speichern: Anmeldungen, Warenkörbe, Einstellungen. Ohne sie werden Sie meist abgemeldet.</string>
+    <string name="ss_desktop_about">Die Computerversion von Seiten statt der mobilen anfordern.</string>
+    <string name="st_ask">Erst fragen</string>
+    <string name="st_allow">Erlaubt</string>
+    <string name="st_block">Blockiert</string>
+    <string name="st_muted">Stumm</string>
+    <string name="st_on">An</string>
+    <string name="st_off">Aus</string>
+    <string name="st_default">Standard: %1$s</string>
+    <string name="ss_group_permissions">Berechtigungen</string>
+    <string name="ss_group_content">Inhalte</string>
+    <string name="ss_all_sites">Alle Websites</string>
+    <string name="ss_default_title">Standard für alle Websites</string>
+    <string name="ss_exceptions">Ausnahmen für Websites</string>
+    <string name="ss_no_exceptions">Hier hat keine Website eigene Einstellungen. Ändern Sie eine Website über das Schloss in der Adressleiste oder fügen Sie sie unten hinzu.</string>
+    <string name="ss_add_site">Website hinzufügen</string>
+    <string name="ss_remove">Entfernen</string>
+    <string name="ss_reset_site">Website-Einstellungen zurücksetzen</string>
+    <string name="ss_reset_all">Alle Websites zurücksetzen</string>
+    <string name="ss_reset_all_msg">Alle Websites verwenden wieder die Standardwerte.</string>
+    <string name="ss_unsupported">Benachrichtigungen, NFC, USB, Bluetooth und Hintergrundsynchronisierung gibt es in Android WebView nicht: Keine Website kann sie in diesem Browser nutzen.</string>
+    <string name="ss_download_blocked">%1$s darf keine Dateien herunterladen</string>
+    <string name="ss_security_sum">Kamera, Mikrofon, Standort, Ton und mehr für jede Website</string>
+    <string name="ss_all_settings">Alle Website-Einstellungen</string>
+    <plurals name="ss_sites_count">
+        <item quantity="one">%d Website mit eigenen Einstellungen</item>
+        <item quantity="other">%d Websites mit eigenen Einstellungen</item>
+    </plurals>
+</resources>

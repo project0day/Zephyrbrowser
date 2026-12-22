@@ -35,18 +35,17 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * History panel (v1.7.3 premium v2):
- * - v1.7.3 FIX (user: «в истории при нажатии на три кнопки справа окно появляется
- *   слева снизу!»): the entry PopupMenu used the WHOLE list as its anchor, so it
- *   popped at the bottom-left corner. It is now anchored on the ⋮ button itself
- *   (long-press anchors on the row) with END gravity.
- * - v1.7.3 premium: 44dp favicon tiles, bold titles + gray single-line URLs, a
- *   time/date column above the ⋮ button («14:32» for today/yesterday, «13 сен»
- *   otherwise), period headers with per-period counters («Сегодня · 12»), a rich
- *   entry menu (open / new tab / bookmark / copy link / delete / delete domain),
- *   a real empty state and a search field with a leading search icon.
- * - kept from v1.4.1: human period grouping (Сегодня / Вчера / За 7 дней / За 30
- *   дней / Ранее), per-period deletion, clear-all, swipe-to-delete, live search.
+ * History panel:
+ * - The entry PopupMenu used the WHOLE list as its anchor, so it popped at the
+ *   bottom-left corner. It is now anchored on the ⋮ button itself (long-press
+ *   anchors on the row) with END gravity.
+ * - Premium: 44dp favicon tiles, bold titles + gray single-line URLs, a
+ *   time/date column above the ⋮ button, period headers with per-period
+ *   counters, a rich entry menu (open / new tab / bookmark / copy link / delete
+ *   / delete domain), a real empty state and a search field with a leading
+ *   search icon.
+ * - Kept: human period grouping (Today / Yesterday / Last 7 days / Last 30 days /
+ *   Earlier), per-period deletion, clear-all, swipe-to-delete, live search.
  */
 class HistoryPanelFragment : Fragment() {
 
@@ -58,9 +57,8 @@ class HistoryPanelFragment : Fragment() {
     private lateinit var list: LinearLayout
     private val searchHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
-    // v1.9.16 (user: «история долго грузилась, при листании фризит»): the whole
-    // history used to be inflated at once with favicons decoded on the main
-    // thread. Now cards are rendered in pages as the user scrolls.
+    // The whole history used to be inflated at once with favicons decoded on
+    // the main thread. Now cards are rendered in pages as the user scrolls.
     private var filtered: List<HistoryEntity> = emptyList()
     private var rendered = 0
     private var lastPeriod = -1
@@ -91,7 +89,7 @@ class HistoryPanelFragment : Fragment() {
             setSingleLine(true)
             setPadding(dp(14), dp(9), dp(14), dp(9))
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-            // v1.7.3: leading search icon inside the field (gray-tinted compound drawable).
+            // Leading search icon inside the field (gray-tinted compound drawable).
             try {
                 val icon = ctx.getDrawable(R.drawable.ic_search)?.mutate()
                 icon?.setTint(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
@@ -122,11 +120,10 @@ class HistoryPanelFragment : Fragment() {
         root.addView(top)
 
         val scroll = android.widget.ScrollView(ctx)
-        // v1.9.23 (user: «в истории при скролле внизу иногда сам чуть вверх
-        // проскролит»): the next page arrived only 900dp before the end — a
-        // fling reached the bottom first, the edge «stretch» started, and the
-        // rows added under it made the release look like a jump up. Pages now
-        // come two screens ahead, and the list has no edge stretch.
+        // The next page arrived only 900dp before the end — a fling reached
+        // the bottom first, the edge «stretch» started, and the rows added
+        // under it made the release look like a jump up. Pages now come two
+        // screens ahead, and the list has no edge stretch.
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
         scroll.setOnScrollChangeListener { v, _, sy, _, _ ->
             val sv = v as android.widget.ScrollView
@@ -145,9 +142,8 @@ class HistoryPanelFragment : Fragment() {
         reload()
     }
 
-    // v1.9.16 (user: «история грузится разом вся за весь период»): the panel
-    // now reads the DB in pages of [dbPage] rows; period counters come from
-    // COUNT queries, search runs in SQL with a cap.
+    // The panel now reads the DB in pages of [dbPage] rows; period counters
+    // come from COUNT queries, search runs in SQL with a cap.
     private val dbPage = 150
     private var dbDone = false
     private var dbLoading = false
@@ -276,14 +272,14 @@ class HistoryPanelFragment : Fragment() {
         rendered = 0
         lastPeriod = -1
         if (filtered.isEmpty()) {
-            // v1.7.3: real empty state (tinted icon circle + title + gray subtext).
-            // While searching, the old plain "Пусто" stays — the list filtered to nothing.
+            // Real empty state (tinted icon circle + title + gray subtext). While
+            // searching, the old plain "Empty" stays — the list filtered to nothing.
             if (query.isBlank()) list.addView(emptyState(ctx))
             else list.addView(PanelUi.emptyView(ctx, R.string.empty_list))
             return
         }
 
-        // per-period counters («Сегодня · N») were computed in reload()
+        // Per-period counters were computed in reload()
         appendPage()
     }
 
@@ -306,7 +302,7 @@ class HistoryPanelFragment : Fragment() {
 
     /** Premium v2 entry card: favicon tile + bold title + gray URL + time column + ⋮. */
     private fun entryCard(ctx: android.content.Context, h: HistoryEntity, period: Int): View {
-        // 44dp favicon tile, 12dp corners (v1.5.1 tile look, kept)
+        // 44dp favicon tile, 12dp corners
         val tile = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
@@ -335,7 +331,7 @@ class HistoryPanelFragment : Fragment() {
             })
         }
 
-        // ⋮ button — the ANCHOR of the entry menu (v1.7.3 popup fix)
+        // ⋮ button — the ANCHOR of the entry menu
         val moreBtn = ImageButton(ctx).apply {
             setImageResource(R.drawable.ic_more_vert)
             background = PanelUi.ripple(ctx)
@@ -347,13 +343,13 @@ class HistoryPanelFragment : Fragment() {
             setOnClickListener { v -> entryMenu(h, v) }
         }
 
-        // right column: time («14:32» for today/yesterday, «13 сен» otherwise) above ⋮
+        // Right column: time above ⋮
         val timeText = TextView(ctx).apply {
             text = if (period <= 1) timeFmt.format(Date(h.visitedAt))
             else dateFmt.format(Date(h.visitedAt))
             textSize = 12f
             gravity = Gravity.END
-            // v1.9.16: «12:2» — the time wrapped its last digit under the ⋮ button
+            // «12:2» — the time wrapped its last digit under the ⋮ button
             setSingleLine(true)
             setPadding(dp(4), dp(2), dp(6), dp(0))
             setTextColor(PanelUi.themedColor(ctx, R.attr.colorOnSurfaceVariant))
@@ -407,8 +403,8 @@ class HistoryPanelFragment : Fragment() {
                 withContext(Dispatchers.Main) { reload() }
             }
         }
-        // v1.5.1 FIX: explicit spacing between cards (the swipe wrapper used to
-        // swallow cardRow's bottom margin → touching borders).
+        // Explicit spacing between cards (the swipe wrapper used to swallow
+        // cardRow's bottom margin → touching borders).
         wrap.layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = dp(10)
@@ -416,7 +412,7 @@ class HistoryPanelFragment : Fragment() {
         return wrap
     }
 
-    /** Accent period header with an entry counter («Сегодня · 12») + delete action. */
+    /** Accent period header with an entry counter + delete action. */
     private fun periodHeader(ctx: android.content.Context, period: Int, count: Int): LinearLayout {
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -424,7 +420,7 @@ class HistoryPanelFragment : Fragment() {
             setPadding(dp(6), dp(14), dp(4), dp(6))
         }
         header.addView(TextView(ctx).apply {
-            // v1.7.3: «Сегодня · N» — the period label plus its entry count
+            // "Today · N" — the period label plus its entry count
             text = periodTitle(period) + " · " + getString(R.string.hist_visits_fmt, count)
             textSize = 12.5f
             letterSpacing = 0.08f
@@ -443,7 +439,7 @@ class HistoryPanelFragment : Fragment() {
         return header
     }
 
-    /** v1.7.3: tinted icon circle + bold title + gray subtext (no results at all). */
+    /** Tinted icon circle + bold title + gray subtext (no results at all). */
     private fun emptyState(ctx: android.content.Context): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
@@ -483,10 +479,9 @@ class HistoryPanelFragment : Fragment() {
     // ------------------------------------------------------------------
 
     /**
-     * v1.7.3 ROOT FIX (user: «окно появляется слева снизу!»): the PopupMenu is
-     * anchored on the PRESSED VIEW (the ⋮ button, or the card on long-press)
-     * with END gravity — previously the anchor was the whole list container,
-     * so the menu appeared at the list's bottom-left corner.
+     * The PopupMenu is anchored on the PRESSED VIEW (the ⋮ button, or the card
+     * on long-press) with END gravity — previously the anchor was the whole
+     * list container, so the menu appeared at the list's bottom-left corner.
      */
     private fun entryMenu(h: HistoryEntity, anchor: View) {
         val ctx = context ?: return
@@ -517,7 +512,7 @@ class HistoryPanelFragment : Fragment() {
         try { menu.show() } catch (_: Exception) {}
     }
 
-    /** v1.7.3: one-tap bookmark from a history entry (duplicate-guarded). */
+    /** One-tap bookmark from a history entry (duplicate-guarded). */
     private fun addBookmarkFromHistory(ctx: android.content.Context, h: HistoryEntity) {
         io.launch {
             val db = AppDb.get(ctx.applicationContext)
@@ -568,8 +563,7 @@ class HistoryPanelFragment : Fragment() {
             .show()
     }
 
-    /** v1.9.23 (user: «в истории добавь удалить только за последний час, день,
-     *  неделю, месяц и за всё»): the trash button asks for the period first. */
+    /** The trash button asks for the period first. */
     private fun confirmClearAll() {
         val ctx = context ?: return
         val hour = 3600_000L
@@ -599,16 +593,16 @@ class HistoryPanelFragment : Fragment() {
 
     private fun openInBrowser(url: String, newTab: Boolean = false) {
         val ctx = context ?: return
-        // v1.5.1 ROOT FIX (same as bookmarks): REORDER_TO_FRONT + a delayed finish()
-        // instead of CLEAR_TOP + immediate finish() (which raced the singleTask
-        // relaunch and could swallow the ACTION_VIEW intent).
-        // v1.7.20: PLUS the PendingOpen backup channel (see PendingOpen.kt) —
-        // if the shell still loses onNewIntent, MainActivity.onResume() opens it.
-        // v1.7.21: PRIMARY — hand the URL straight into the live MainActivity
-        // (same process); the intent is then a payload-free bring-to-front only.
+        // (same as bookmarks): REORDER_TO_FRONT + a delayed finish() instead of
+        // CLEAR_TOP + immediate finish() (which raced the singleTask relaunch and
+        // could swallow the ACTION_VIEW intent). PLUS the PendingOpen backup channel
+        // (see PendingOpen.kt) — if the shell still loses onNewIntent,
+        // MainActivity.onResume() opens it. PRIMARY — hand the URL straight into the
+        // live MainActivity (same process); the intent is then a payload-free
+        // bring-to-front only.
         com.zephyr.browser.PendingOpen.put(url, newTab, "history")
         val delivered = com.zephyr.browser.PendingOpen.deliver(url, newTab)
-        startActivity(Intent(ctx, MainActivity::class.java).apply {
+        startActivity(com.zephyr.browser.InternalEntry.intent(ctx).apply {
             if (!delivered) {
                 action = Intent.ACTION_VIEW
                 data = Uri.parse(url)
@@ -616,7 +610,7 @@ class HistoryPanelFragment : Fragment() {
             }
             addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         })
-        // v1.7.22: capture the host NOW — same hardening as bookmarks
+        // Capture the host NOW — same hardening as bookmarks
         val host = activity
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             try { host?.finish() } catch (_: Exception) {}

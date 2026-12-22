@@ -5,8 +5,6 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * v1.8.2 (user: «также в уведомление надо добавить отменить»).
- *
  * The Cancel button on a download's own notification.
  *
  * A broadcast rather than an activity: stopping a transfer should not open the

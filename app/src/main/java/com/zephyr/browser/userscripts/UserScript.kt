@@ -32,11 +32,11 @@ data class UserScriptMeta(
     val noframes: Boolean,
     val description: String,
     val version: String,
-    /** v1.9.27: hosts GM_xmlhttpRequest may reach (Tampermonkey's @connect) */
+    /** Hosts GM_xmlhttpRequest may reach (Tampermonkey's @connect) */
     val connects: List<String> = emptyList(),
-    /** v1.9.27: libraries loaded before the script (https only, see ScriptInstaller) */
+    /** Libraries loaded before the script (https only, see ScriptInstaller) */
     val requires: List<String> = emptyList(),
-    /** v1.9.27: identity and update source, as Greasy Fork serves them */
+    /** Identity and update source, as Greasy Fork serves them */
     val namespace: String = "",
     val updateUrl: String = "",
     val downloadUrl: String = "",
@@ -225,10 +225,10 @@ data class UserScriptMeta(
             }
             val ph = pHost.lowercase(Locale.ROOT)
             when {
-                // v1.7.8 FIX (user: «скрипты не работают вообще»): the MOST common
-                // userscript pattern `*://*/*` (and `http*://*/*`) matches ANY host —
-                // the old matcher required uHost == "*" and rejected every URL, so
-                // every all-sites script (the majority of GreasyFork scripts) never ran.
+                // The MOST common userscript pattern `*://*/*` (and `http*://*/*`)
+                // matches ANY host — the old matcher required uHost == "*" and rejected
+                // every URL, so every all-sites script (the majority of GreasyFork
+                // scripts) never ran.
                 ph == "*" -> { /* any host */ }
                 ph.startsWith("*.") -> {
                     val base = ph.removePrefix("*.")

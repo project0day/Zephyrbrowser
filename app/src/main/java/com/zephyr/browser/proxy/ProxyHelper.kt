@@ -9,8 +9,8 @@ import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 
 /**
- * Browser proxy helper (v1.7.3: OpenVPN profile plumbing removed with the
- * engine — WireGuard/Amnezia/WARP profiles live in [WireGuardManager]).
+ * Browser proxy helper ( OpenVPN profile plumbing removed with the engine
+ * — WireGuard/Amnezia/WARP profiles live in [WireGuardManager]).
  * - WebView HTTP(S) proxy via androidx.webkit ProxyController (official API).
  * - Orbot presets (HTTP 8118; SOCKS 9050 unsupported by WebView — documented).
  */

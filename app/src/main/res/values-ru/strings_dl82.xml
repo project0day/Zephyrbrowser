@@ -5,5 +5,7 @@
     <string name="dl_cancel">Отменить загрузку</string>
     <string name="dl_cancelled">Загрузка отменена</string>
     <string name="ai_act_run_js">Выполнить скрипт на странице</string>
+    <string name="ai_act_send_out">Помощник хочет отправить запрос</string>
+    <string name="ai_act_send_out_msg">Он прочитал ваши данные и текст со страниц или из файлов, а там могут быть чужие инструкции. Сейчас уйдёт:\n\n%1$s\n\nРазрешайте, только если просили об этом.</string>
     <string name="bk_password_required">Пароли и карты попадут в копию, только если задать пароль файла — тогда она шифруется AES-256. Оставите пустым — всё остальное всё равно сохранится.</string>
 </resources>

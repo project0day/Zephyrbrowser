@@ -17,8 +17,8 @@ import com.zephyr.browser.R
 import com.zephyr.browser.settings.SettingsUi
 
 /**
- * v1.7.25b: shared chrome for the AI sheets (chat, chat list, model picker) so
- * they all look like one product instead of three different dialogs.
+ * Shared chrome for the AI sheets (chat, chat list, model picker) so they all
+ * look like one product instead of three different dialogs.
  */
 object AiUi {
 
@@ -30,10 +30,9 @@ object AiUi {
     fun onSurface(ctx: Context) = SettingsUi.themedColor(ctx, R.attr.colorOnSurface, 0xFFE8E8F0.toInt())
     fun onVariant(ctx: Context) = SettingsUi.themedColor(ctx, R.attr.colorOnSurfaceVariant, 0xFF9A9AB0.toInt())
     /**
-     * The chat panel's color. v1.9.23 (user: «окно ИИ ровно в один цвет с
-     * темой — сливается; пусть чуть светлее или темнее»): a theme whose
-     * surface is (almost) its page color — every AI-made theme is — gets a
-     * clear step away from the page: lighter on dark pages, darker on light.
+     * The chat panel's color. A theme whose surface is (almost) its page
+     * color — every AI-made theme is — gets a clear step away from the page:
+     * lighter on dark pages, darker on light.
      */
     fun surface(ctx: Context): Int {
         val s = SettingsUi.themedColor(ctx, R.attr.colorSurface, 0xFF15151F.toInt())
@@ -57,9 +56,8 @@ object AiUi {
     private fun lumaGap(a: Int, b: Int) = kotlin.math.abs(luma(a) - luma(b))
 
     /**
-     * v1.9.23 (user: «в выпадающем меню ИИ нужны иконки»): shows the icons of
-     * a [android.widget.PopupMenu] — hidden by the platform unless asked for —
-     * tinted like the labels beside them.
+     * Shows the icons of a [android.widget.PopupMenu] — hidden by the platform
+     * unless asked for — tinted like the labels beside them.
      */
     fun withIcons(ctx: Context, menu: android.widget.PopupMenu) {
         if (android.os.Build.VERSION.SDK_INT >= 29) {
@@ -134,12 +132,11 @@ object AiUi {
     /**
      * Scrollable body that takes the remaining height of a [panel].
      *
-     * v1.7.47 FIX (user: «в окне выбора модели скролл вверх срабатывает плохо,
-     * лист хочет закрыться»): a plain ScrollView does not cooperate with
-     * BottomSheetBehavior, so an upward drag inside the list was read as a drag
-     * on the sheet itself and started dismissing it. NestedScrollView reports
-     * its scroll position to the behaviour, so the sheet only moves once the
-     * list is genuinely at the top.
+     * A plain ScrollView does not cooperate with BottomSheetBehavior, so an
+     * upward drag inside the list was read as a drag on the sheet itself and
+     * started dismissing it. NestedScrollView reports its scroll position to
+     * the behaviour, so the sheet only moves once the list is genuinely at the
+     * top.
      */
     fun body(ctx: Context): Pair<androidx.core.widget.NestedScrollView, LinearLayout> {
         val col = LinearLayout(ctx).apply {
@@ -248,10 +245,9 @@ object AiUi {
 
     /** Build a bottom sheet already wearing the AI chrome. */
     /**
-     * Height of the system navigation bar, or 0 when there is none.
-     * v1.7.34: a BottomSheetDialog lays out edge-to-edge, so its last row sits
-     * UNDER the gesture bar (user: «внизу панель навигации перекрывает кнопку
-     * Отключить агента»). Every sheet reserves this much at the bottom.
+     * Height of the system navigation bar, or 0 when there is none. A
+     * BottomSheetDialog lays out edge-to-edge, so its last row sits UNDER the
+     * gesture bar. Every sheet reserves this much at the bottom.
      */
     fun navBarHeight(ctx: Context): Int = try {
         val id = ctx.resources.getIdentifier("navigation_bar_height", "dimen", "android")
@@ -266,12 +262,11 @@ object AiUi {
         val screenH = ctx.resources.displayMetrics.heightPixels
         val root: LinearLayout
         if (heightRatio >= 0.85f) {
-            // v1.7.25b KEYBOARD FIX (user: «при тапе по полю ввода клавиатура
-            // открывается, а поле ввода остаётся внизу»): a panel with a FIXED
-            // pixel height cannot shrink when the IME appears, so the composer
-            // stayed behind the keyboard. A full-height sheet (MATCH_PARENT +
-            // expandedOffset for the top gap) shrinks together with the resized
-            // window, and the weighted message list gives the space up.
+            // A panel with a FIXED pixel height cannot shrink when the IME
+            // appears, so the composer stayed behind the keyboard. A
+            // full-height sheet (MATCH_PARENT + expandedOffset for the top gap)
+            // shrinks together with the resized window, and the weighted
+            // message list gives the space up.
             d.behavior.isFitToContents = false
             d.behavior.expandedOffset = (screenH * (1f - heightRatio)).toInt()
             root = panel(ctx, -1f)
@@ -281,7 +276,7 @@ object AiUi {
         } else {
             root = panel(ctx, heightRatio)
         }
-        // v1.7.34: keep the last row clear of the gesture bar
+        // Keep the last row clear of the gesture bar
         root.setPadding(
             root.paddingLeft, root.paddingTop,
             root.paddingRight, root.paddingBottom + navBarHeight(ctx)
@@ -298,14 +293,13 @@ object AiUi {
     }
 
     /**
-     * v1.7.26: the chat window is a FULL-SCREEN dialog, not a bottom sheet.
+     * The chat window is a FULL-SCREEN dialog, not a bottom sheet.
      *
-     * The sheet misbehaved with the keyboard (user: «диалог открывается наверху
-     * и обрезанный… потом резко опустился и уже за клавой»): BottomSheetBehavior
-     * re-settles itself while the window is being resized for the IME, so the
-     * panel jumped and the composer ended up under the keyboard. A plain dialog
-     * with MATCH_PARENT content and ADJUST_RESIZE simply shrinks — the message
-     * list gives up the space and the composer always sits on the keyboard.
+     * The sheet misbehaved with the keyboard: BottomSheetBehavior re-settles
+     * itself while the window is being resized for the IME, so the panel jumped
+     * and the composer ended up under the keyboard. A plain dialog with
+     * MATCH_PARENT content and ADJUST_RESIZE simply shrinks — the message list
+     * gives up the space and the composer always sits on the keyboard.
      *
      * Returns the dialog plus the content column; tapping the strip above the
      * panel calls [onScrimTap] (used to minimize into the floating bubble).
@@ -338,19 +332,15 @@ object AiUi {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
-            // v1.7.31: OUR OWN scrim, painted inside the dialog content.
-            // The window-level dim used to darken the activity BEHIND the
-            // dialog — including its navigation bar — so the bar could never
-            // match the panel no matter what colour it was set to (user: «так
-            // и не смог добиться цвета панели навигации»). Drawing the scrim
-            // ourselves leaves the system bar untouched and exactly on tone.
-            // v1.7.38 (user: «взади чёрный прозрачный экран окрашивается — можно
-            // ли убрать?»): no scrim at all. The panel covers almost everything
-            // anyway, and the strip above it now shows the page unchanged.
-            // v1.9.23 (user: «ИИ открывается — верх сливается с верхней панелью,
-            // один цвет; можно чтобы верх затенялся»): the strip above the panel
-            // is shaded again. It is painted only here, in the dialog's own
-            // content, so the system bars keep their colours (the v1.7.31 rule).
+            // OUR OWN scrim, painted inside the dialog content. The window-level
+            // dim used to darken the activity BEHIND the dialog — including its
+            // navigation bar — so the bar could never match the panel no matter
+            // what colour it was set to. Drawing the scrim ourselves leaves the
+            // system bar untouched and exactly on tone. No scrim at all. The
+            // panel covers almost everything anyway, and the strip above it now
+            // shows the page unchanged. The strip above the panel is shaded
+            // again. It is painted only here, in the dialog's own content, so
+            // the system bars keep their colours (the rule).
             setBackgroundColor(SCRIM)
             setOnClickListener { onScrimTap() }
             addView(panel)
@@ -366,24 +356,21 @@ object AiUi {
             setDimAmount(0f)
             clearFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            // v1.7.27 (user: «почему чёрная панель навигации, а не в цвет
-            // темы?»): a plain Dialog window does not inherit the activity's
+            // A plain Dialog window does not inherit the activity's
             // system-bar colors, so the gesture bar fell back to black.
             try {
-                // v1.7.28: navigationBarColor is IGNORED unless the window is
-                // allowed to draw the system-bar backgrounds itself — without
-                // these flags the gesture bar stayed black (user: «выхожу назад
-                // на главное окно ИИ — всё ещё чёрная панель навигации»).
+                // NavigationBarColor is IGNORED unless the window is allowed to
+                // draw the system-bar backgrounds itself — without these flags
+                // the gesture bar stayed black.
                 clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
                 clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
                 addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
                 val bg = surface(ctx)
                 statusBarColor = Color.TRANSPARENT
                 navigationBarColor = bg
-                // v1.7.29 (user: «панель навигации чуть светлее — хочу прям в
-                // цвет диалога»): Android 10+ paints a translucent contrast
-                // scrim over the gesture bar unless this is switched off, and
-                // that scrim was the lighter tint on top of our surface color.
+                // Android 10+ paints a translucent contrast scrim over the
+                // gesture bar unless this is switched off, and that scrim was
+                // the lighter tint on top of our surface color.
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
                     isNavigationBarContrastEnforced = false
                 }
@@ -395,69 +382,25 @@ object AiUi {
             } catch (_: Throwable) {}
         }
 
-        // v1.7.30 — the gesture bar, take three (user: «ты так и не одолел её,
-        // хотя при нажатии на Историю диалогов она окрашивается»).
-        //
-        // That observation was the answer: the history sheet is a
-        // BottomSheetDialog, and Material's edge-to-edge helper recolors the
-        // bar THROUGH THE HOSTING ACTIVITY. A plain Dialog cannot — its own
-        // navigationBarColor is only honoured while the dialog window itself
-        // owns the bar, which a dimmed, transparent-background dialog does not.
-        // So stop fighting the dialog window and tint the activity's bar for as
-        // long as the chat is open, restoring it verbatim afterwards.
+        // a plain Dialog cannot color the bars while the activity owns them:
+        // the activity shows the chat's cover on its own bars instead
         tintHostBars(ctx, d)
         return d to panel
     }
 
-    /** Recolor the HOST activity's system bars while [d] is showing. */
+    /**
+     * While [d] is on screen the host's bars show the chat: the strip's shade over
+     * the status bar, the panel's color in the navigation bar. The host keeps
+     * them so through its own repaints (returning to the app, a site color).
+     */
     private fun tintHostBars(ctx: Context, d: android.app.Dialog) {
-        val act = ctx as? android.app.Activity ?: return
-        val host = act.window ?: return
-        val bg = surface(ctx)
-        val prevNav = host.navigationBarColor
-        val prevStatus = host.statusBarColor
-        val prevContrast =
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q)
-                host.isNavigationBarContrastEnforced else false
-        val controller = androidx.core.view.WindowCompat.getInsetsController(host, host.decorView)
-        val prevLightNav = controller.isAppearanceLightNavigationBars
-        val prevLightStatus = controller.isAppearanceLightStatusBars
-
-        fun apply() {
-            try {
-                host.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-                host.clearFlags(android.view.WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
-                host.navigationBarColor = bg
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                    host.isNavigationBarContrastEnforced = false
-                }
-                controller.isAppearanceLightNavigationBars = !isDarkSurface(bg)
-                // v1.9.23 (user: «строка состояния у ИИ так и не затемняется»):
-                // the status bar belongs to the host as well — the same shade as
-                // the strip above the panel goes over its colour, icons turn light
-                host.statusBarColor = androidx.core.graphics.ColorUtils.compositeColors(SCRIM, prevStatus)
-                controller.isAppearanceLightStatusBars = false
-            } catch (_: Throwable) {}
-        }
-        fun restore() {
-            try {
-                host.navigationBarColor = prevNav
-                host.statusBarColor = prevStatus
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                    host.isNavigationBarContrastEnforced = prevContrast
-                }
-                controller.isAppearanceLightNavigationBars = prevLightNav
-                controller.isAppearanceLightStatusBars = prevLightStatus
-            } catch (_: Throwable) {}
-        }
-
-        // Hook the decor view's attach state, NOT setOnShowListener /
-        // setOnDismissListener: the caller installs its own dismiss handler
-        // right after this and would silently replace ours.
+        val bars = (ctx as? com.zephyr.browser.SystemBars.Host)?.systemBars ?: return
+        val cover = com.zephyr.browser.SystemBars.Cover(SCRIM, surface(ctx))
+        // the decor view's attach state, not show/dismiss listeners: callers set their own
         d.window?.decorView?.addOnAttachStateChangeListener(
             object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) = apply()
-                override fun onViewDetachedFromWindow(v: View) = restore()
+                override fun onViewAttachedToWindow(v: View) = bars.cover(cover)
+                override fun onViewDetachedFromWindow(v: View) = bars.uncover(cover)
             }
         )
     }

@@ -55,16 +55,20 @@ class ChromeClient(private val activity: MainActivity) : WebChromeClient() {
         origin: String?, callback: GeolocationPermissions.Callback?
     ) {
         if (origin == null || callback == null) return
-        activity.requestGeolocation(origin, callback)
+        activity.webPermissions.onGeolocationPrompt(origin, callback)
+    }
+
+    override fun onGeolocationPermissionsHidePrompt() {
+        activity.webPermissions.onGeolocationPromptCanceled()
     }
 
     override fun onPermissionRequest(request: PermissionRequest?) {
         if (request == null) return
-        activity.requestWebPermission(request)
+        activity.webPermissions.onPermissionRequest(request)
     }
 
     override fun onPermissionRequestCanceled(request: PermissionRequest?) {
-        activity.cancelPermissionRequest(request)
+        activity.webPermissions.onPermissionRequestCanceled(request)
     }
 
     // ---------------- fullscreen video ----------------
@@ -100,7 +104,7 @@ class ChromeClient(private val activity: MainActivity) : WebChromeClient() {
         return false
     }
 
-    /** v1.7.18 floating player: the LIVE fullscreen video view while chromium
+    /** Floating player: the LIVE fullscreen video view while chromium
      *  keeps its fullscreen state (null otherwise). The float window hosts this
      *  view directly; the pending CustomViewCallback stays honored. */
     fun activeCustomView(): View? = customView
@@ -108,17 +112,17 @@ class ChromeClient(private val activity: MainActivity) : WebChromeClient() {
     // ---------------- misc ----------------
 
     override fun onReceivedIcon(view: WebView?, icon: android.graphics.Bitmap?) {
-        // v1.9.20: the icon belongs to THIS WebView's page — not to whatever tab
-        // is current (a background/floating tab stamped its logo on other sites)
+        // The icon belongs to THIS WebView's page — not to whatever tab is
+        // current (a background/floating tab stamped its logo on other sites)
         val u = view?.url ?: return
         if (u.startsWith("http") && icon != null) {
             FaviconLoader.store(u, icon)
-            // v1.9.24: the address bar showed the letter it drew before the icon came
+            // The address bar showed the letter it drew before the icon came
             activity.onFaviconChanged(view)
         }
     }
 
-    /** v1.7.38: drive the hairline progress bar under the omnibox. */
+    /** Drive the hairline progress bar under the omnibox. */
     override fun onProgressChanged(view: WebView?, newProgress: Int) {
         if (view != null) activity.onPageProgress(view, newProgress)
         super.onProgressChanged(view, newProgress)

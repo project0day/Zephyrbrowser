@@ -14,12 +14,11 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * v1.7.28: export / import of the AI Assistant setup.
+ * Export / import of the AI Assistant setup.
  *
- * User: «хочу дать другу доступ к помощнику — он импортирует, и у него всё
- * появится: API-ключи, модели и т.д.». One file carries the model profiles
- * (name / endpoint / model / key), the system prompt and the generation
- * settings; the saved conversations are optional and off by default.
+ * . One file carries the model profiles (name / endpoint / model / key),
+ * the system prompt and the generation settings; the saved conversations
+ * are optional and off by default.
  *
  * API keys are credentials, so the file can — and by default should — be
  * AES-256-GCM encrypted with a passphrase (PBKDF2-SHA256, 120k iterations),
@@ -144,13 +143,13 @@ object AiBackup {
         val text = if (isEncrypted(raw)) {
             if (password.isBlank()) return ImportResult(false, needsPassword = true)
             decrypt(raw, password)
-                ?: return ImportResult(false, needsPassword = true, error = "Неверный пароль")
+                ?: return ImportResult(false, needsPassword = true, error = ctx.getString(com.zephyr.browser.R.string.ai_import_wrong_password))
         } else raw
 
         return try {
             val doc = JSONObject(text)
             if (doc.optString("format") != FORMAT) {
-                return ImportResult(false, error = "Это не файл ИИ-помощника Zephyr")
+                return ImportResult(false, error = ctx.getString(com.zephyr.browser.R.string.ai_import_not_ours))
             }
 
             val incoming = ArrayList<AiProfile>()
@@ -160,14 +159,14 @@ object AiBackup {
                 val model = o.optString("model")
                 incoming.add(
                     AiProfile(
-                        name = o.optString("name").ifBlank { model.ifBlank { "Модель" } },
+                        name = o.optString("name").ifBlank { model.ifBlank { ctx.getString(com.zephyr.browser.R.string.ai_model_default_name) } },
                         endpoint = o.optString("endpoint"),
                         model = model,
                         key = o.optString("key")
                     )
                 )
             }
-            if (incoming.isEmpty()) return ImportResult(false, error = "В файле нет моделей")
+            if (incoming.isEmpty()) return ImportResult(false, error = ctx.getString(com.zephyr.browser.R.string.ai_import_no_models))
 
             val merged: MutableList<AiProfile>
             if (replace) {
@@ -208,7 +207,7 @@ object AiBackup {
                     val co = chats.getJSONObject(i)
                     val id = co.optString("id").ifBlank { System.nanoTime().toString() }
                     if (store.any { it.id == id }) continue
-                    val chat = AiChat(id, co.optString("title", "Диалог"), co.optLong("updated", 0L))
+                    val chat = AiChat(id, co.optString("title", ctx.getString(com.zephyr.browser.R.string.ai_untitled_chat)), co.optLong("updated", 0L))
                     val ms = co.optJSONArray("messages") ?: JSONArray()
                     for (j in 0 until ms.length()) {
                         val m = ms.getJSONObject(j)
@@ -234,7 +233,7 @@ object AiBackup {
                 hadKeys = doc.optBoolean("hasKeys", incoming.any { it.key.isNotBlank() })
             )
         } catch (t: Throwable) {
-            ImportResult(false, error = t.localizedMessage ?: "Файл повреждён")
+            ImportResult(false, error = t.localizedMessage ?: ctx.getString(com.zephyr.browser.R.string.ai_import_corrupt))
         }
     }
 

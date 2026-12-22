@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → General → Speed (Net, SpeedEngine). -->
+<resources>
+    <string name="spd_section">Speed</string>
+    <string name="spd_prerender">Instant page openings</string>
+    <string name="h_spd_prerender">Pages may load the link you are likely to open next (search results, articles), so it opens at once. Not in private tabs.</string>
+    <string name="spd_preconnect">Connect ahead</string>
+    <string name="h_spd_preconnect">While you type in the address bar, the connection to the search engine or the site is opened in advance. Not in private tabs.</string>
+    <string name="spd_quic">HTTP/3 (QUIC) for downloads and services</string>
+    <string name="h_spd_quic">Downloads, filter lists, scripts and the assistant use the faster QUIC protocol (Android 14+). With a proxy turned on they go through the proxy.</string>
+    <string name="spd_warmup">Fast start</string>
+    <string name="h_spd_warmup">The page engine starts in the background with the app, so the first page opens sooner. Takes effect on the next start.</string>
+</resources>

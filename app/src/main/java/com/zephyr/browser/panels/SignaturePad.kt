@@ -17,9 +17,9 @@ import com.zephyr.browser.R
 import com.zephyr.browser.ai.AiBusiness
 
 /**
- * v1.7.73: draw a signature with a finger, once.
+ * Draw a signature with a finger, once.
  *
- * "Подпиши за меня" needs an image, and the shortest path from a person to an
+ * "Sign for me" needs an image, and the shortest path from a person to an
  * image of their signature is their own finger — not a scanner, not a photo of
  * paper that arrives rotated and grey.
  *

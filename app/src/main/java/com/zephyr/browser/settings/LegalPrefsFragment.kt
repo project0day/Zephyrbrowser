@@ -10,7 +10,7 @@ import androidx.fragment.app.Fragment
 import com.zephyr.browser.R
 
 /**
- * v1.7.84: shows one of the legal documents that ship with the app.
+ * Shows one of the legal documents that ship with the app.
  *
  * The texts live in `assets/legal` rather than in `strings.xml`. They are long,
  * they are paragraphs rather than labels, and they have to be read and revised

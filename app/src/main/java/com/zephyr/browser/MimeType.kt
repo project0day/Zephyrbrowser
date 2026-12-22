@@ -1,6 +1,6 @@
 package com.zephyr.browser
 
-/** v1.7.3 shared content-type detection for downloads.
+/** Shared content-type detection for downloads.
  *
  *  Servers frequently answer media requests with a generic binary type (or hand one
  *  over with an empty type), and URL file names often carry no extension at all

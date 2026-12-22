@@ -13,10 +13,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.7.33: REMOTE AGENT PAIRING — an AI agent instead of an API key.
- *
- * User: «моя цель — чтобы ИИ-агент был доступен для чата и заменил мне API-ключи;
- * у меня много моделей, у них sandbox, они могут выполнять команды и подключаться».
+ * REMOTE AGENT PAIRING — an AI agent instead of an API key.
  *
  * A phone cannot be dialled into: no public address, carrier NAT, no inbound
  * sockets. So neither side listens — BOTH send outbound to a shared mailbox.
@@ -55,9 +52,9 @@ object AgentLink {
     @Volatile private var running = false
 
     /**
-     * v1.7.34: when the agent's sandbox is reset or times out, it simply stops
-     * answering — there is no disconnect event to observe. Without a heartbeat
-     * the indicator would keep claiming "online" over a dead link, and the user
+     * When the agent's sandbox is reset or times out, it simply stops answering
+     * — there is no disconnect event to observe. Without a heartbeat the
+     * indicator would keep claiming "online" over a dead link, and the user
      * would only find out by asking a question and waiting out the timeout.
      */
     @Volatile private var lastHeard = 0L
@@ -131,7 +128,7 @@ object AgentLink {
         listener = null
         heartbeat?.interrupt()
         heartbeat = null
-        pending.values.forEach { it.error = "Связь с агентом закрыта"; it.latch.countDown() }
+        pending.values.forEach { it.error = com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_link_closed); it.latch.countDown() }
         pending.clear()
         partials.clear()
         setState(State.OFFLINE)
@@ -152,6 +149,7 @@ object AgentLink {
     private fun send(obj: JSONObject): Boolean {
         val k = key ?: return false
         return try {
+            obj.put("ts", System.currentTimeMillis())   // see [isFresh]
             val wire = AgentCrypto.encrypt(k, obj.toString().toByteArray(Charsets.UTF_8))
             val id = java.util.UUID.randomUUID().toString().take(8)
             val total = (wire.length + CHUNK - 1) / CHUNK
@@ -169,7 +167,7 @@ object AgentLink {
     private fun publish(topic: String, body: String): Boolean {
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(server() + "/" + topic).openConnection() as HttpURLConnection).apply {
+            conn = com.zephyr.browser.Net.open(server() + "/" + topic).apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 12000
@@ -197,7 +195,7 @@ object AgentLink {
         while (running) {
             var conn: HttpURLConnection? = null
             try {
-                conn = (URL(server() + "/" + topicDown + "/json").openConnection() as HttpURLConnection).apply {
+                conn = com.zephyr.browser.Net.open(server() + "/" + topicDown + "/json").apply {
                     requestMethod = "GET"
                     connectTimeout = 15000
                     readTimeout = 0          // stream stays open
@@ -241,9 +239,28 @@ object AgentLink {
         partials.remove(id)
 
         val k = key ?: return
-        val plain = AgentCrypto.decrypt(k, slots.joinToString("")) ?: return
+        val wire = slots.joinToString("")
+        val plain = AgentCrypto.decrypt(k, wire) ?: return
         val msg = try { JSONObject(String(plain, Charsets.UTF_8)) } catch (_: Throwable) { return }
+        if (!isFresh(msg, wire)) return
         dispatch(msg)
+    }
+
+    /** Ciphertexts already accepted, with when: the same one again is a replay. */
+    private val seen = ConcurrentHashMap<String, Long>()
+    private const val MAX_AGE_MS = 10 * 60_000L
+
+    /**
+     * The topic is public, so anyone can publish an old ciphertext again. A
+     * message counts once, and only while it is recent ("ts", set by the sender;
+     * connectors from before it carry none and are checked for repeats only).
+     */
+    private fun isFresh(msg: JSONObject, wire: String): Boolean {
+        val now = System.currentTimeMillis()
+        val ts = msg.optLong("ts", 0L)
+        if (ts > 0 && kotlin.math.abs(now - ts) > MAX_AGE_MS) return false
+        seen.entries.removeIf { now - it.value > MAX_AGE_MS }
+        return seen.putIfAbsent(wire, now) == null
     }
 
     private fun dispatch(msg: JSONObject) {
@@ -251,7 +268,7 @@ object AgentLink {
         lastHeard = System.currentTimeMillis()
         when (msg.optString("type")) {
             "ready", "pong" -> {
-                agentName = msg.optString("agent").ifBlank { agentName.ifBlank { "Агент" } }
+                agentName = msg.optString("agent").ifBlank { agentName.ifBlank { com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_default_name) } }
                 setState(State.ONLINE)
             }
             "bye" -> { agentName = ""; setState(State.LISTENING) }
@@ -299,7 +316,7 @@ object AgentLink {
         onDelta: (String) -> Unit,
         isActive: () -> Boolean
     ): Answer {
-        if (!isPaired()) return Answer("Агент не подключён.", false, true)
+        if (!isPaired()) return Answer(com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_not_paired), false, true)
         if (!running) start()
 
         val id = "req_" + System.currentTimeMillis().toString(36) +
@@ -308,8 +325,8 @@ object AgentLink {
         pending[id] = w
 
         onStatus(
-            if (state == State.ONLINE) "Отправляю агенту " + agentName.ifBlank { "" } + "…"
-            else "Жду агента…"
+            if (state == State.ONLINE) com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_sending, agentName.ifBlank { com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_default_name) })
+            else com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_waiting)
         )
 
         val ok = send(
@@ -322,7 +339,7 @@ object AgentLink {
         )
         if (!ok) {
             pending.remove(id)
-            return Answer("Не удалось отправить запрос агенту (нет сети или сервис недоступен).", false, true)
+            return Answer(com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_send_failed), false, true)
         }
 
         val timeout = Prefs.agentTimeoutSec.coerceIn(10, 600)
@@ -332,21 +349,20 @@ object AgentLink {
             if (!isActive()) { pending.remove(id); return Answer(w.text, true, false) }
             if (w.latch.await(1, TimeUnit.SECONDS)) break
             waited++
-            if (w.text.isNotEmpty() && !announced) { announced = true; onStatus("Агент отвечает…") }
-            else if (waited == 3 && state != State.ONLINE) onStatus("Агент пока не отозвался…")
+            if (w.text.isNotEmpty() && !announced) { announced = true; onStatus(com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_answering)) }
+            else if (waited == 3 && state != State.ONLINE) onStatus(com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_no_reply_yet))
         }
         pending.remove(id)
 
         if (w.latch.count > 0L && w.text.isBlank()) {
             setState(if (running) State.LISTENING else State.OFFLINE)
             return Answer(
-                "⌛ Агент не ответил за " + timeout + " с.\n" +
-                    "Проверьте, что коннектор запущен в его песочнице.",
+                com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_reply_timeout, timeout),
                 false, true
             )
         }
-        w.error?.let { return Answer("Агент сообщил об ошибке: $it", false, false) }
-        return Answer(w.text.ifBlank { "Агент вернул пустой ответ." }, w.text.isNotBlank(), false)
+        w.error?.let { return Answer(com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_error, it), false, false) }
+        return Answer(w.text.ifBlank { com.zephyr.browser.App.str(com.zephyr.browser.R.string.agent_empty) }, w.text.isNotBlank(), false)
     }
 
     /** Fire-and-forget liveness check used by the pairing screen. */

@@ -12,9 +12,6 @@ import com.zephyr.browser.Prefs
 import com.zephyr.browser.R
 
 /**
- * v1.7.80 (user: «надо, чтобы уведомление Push вышло, когда я свернул приложение
- * и ушёл в другое, а ИИ мне ответил»).
- *
  * Inside the browser the answer announces itself — the bubble badges, the chat
  * scrolls. Outside it, nothing did: [AiKeepAliveService] keeps the request
  * alive while the app is in the background, so the answer really does arrive,
@@ -48,7 +45,7 @@ object AiReplyNotice {
 
             val open = PendingIntent.getActivity(
                 app, NOTIF_ID,
-                Intent(app, MainActivity::class.java)
+                com.zephyr.browser.InternalEntry.intent(app)
                     .setAction(Intent.ACTION_VIEW)
                     .putExtra(MainActivity.EXTRA_ACTION, "ai")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),

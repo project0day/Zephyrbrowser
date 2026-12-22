@@ -3,7 +3,7 @@ package com.zephyr.browser.ai
 import android.content.Context
 
 /**
- * v1.7.86: the name of the user's language, written in English.
+ * The name of the user's language, written in English.
  *
  * Instructions to the model are in English — that is what models follow most
  * reliably, and it is what the tool schemas are in. But an instruction like

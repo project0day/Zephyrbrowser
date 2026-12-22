@@ -40,10 +40,10 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * User scripts panel, v1.7.2 rewrite (Via-browser style). THE key change: scripts
- * are no longer just stored — they are parsed (userscripts.UserScriptMeta),
- * matched per-page and INJECTED by ScriptInjector from MainActivity.onPageStarted
- * and onPageFinished. This panel manages them:
+ * User scripts panel, rewrite (Via-browser style). THE key change: scripts are no
+ * longer just stored — they are parsed (userscripts.UserScriptMeta), matched
+ * per-page and INJECTED by ScriptInjector from MainActivity.onPageStarted and
+ * onPageFinished. This panel manages them:
  *  - list rows: name from the metadata header (fallback: table name), domain
  *    pattern summary, run-at badge, enable toggle, an overflow menu;
  *  - editor dialog: name + legacy domain restriction + a big monospace code
@@ -64,9 +64,9 @@ class ScriptsPanelFragment : Fragment() {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
-        // top actions: + Add script (premium filled pill), import .user.js, export JSON, catalog
-        // v1.7.4 (user: «скругли углы кнопки Добавить скрипт»): the plain android
-        // Button became an accent-filled rounded pill with a leading + icon.
+        // Top actions: + Add script (premium filled pill), import .user.js, export JSON,
+        // catalog: the plain android Button became an accent-filled rounded pill with a leading
+        // + icon.
         val actions = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -112,13 +112,11 @@ class ScriptsPanelFragment : Fragment() {
         }
         actions.addView(ib(R.drawable.ic_upload, R.string.scr_import_us) { pickImport() })
         actions.addView(ib(R.drawable.ic_download, R.string.scr_export) { exportJson() })
-        // v1.7.5 (user: «убери кнопку windows с предустановкой — работает топорно»):
-        // the preset CATALOG button is gone. "Добавить скрипт" now opens a chooser:
+        // The preset CATALOG button is gone. "Add script" now opens a chooser:
         // new / from file / BY LINK.
         root.addView(actions)
 
-        // v1.7.8 (user: «сделай пояснения — можно ли скрипты параллельно запускать
-        // с блокировщиком или это отдельно»): HOW-IT-WORKS banner, dismissable.
+        // HOW-IT-WORKS banner, dismissable.
         PanelUi.hintBanner(ctx, "scripts_hint", R.drawable.ic_script,
             ctx.getString(R.string.scr_hint_title), ctx.getString(R.string.scr_hint_body))
             ?.let { root.addView(it) }
@@ -137,9 +135,7 @@ class ScriptsPanelFragment : Fragment() {
     }
 
 
-    // ------------------------------------------------------------------
-    // v1.7.5: ADD BY URL (user: «пресеты убери — сделай возможность добавить
-    // по ссылке»). The built-in preset catalog was REMOVED entirely; the Add
+    // ADD BY URL. The built-in preset catalog was REMOVED entirely; the Add
     // button offers: blank editor / .user.js file / download from a URL.
     // ------------------------------------------------------------------
 
@@ -187,7 +183,7 @@ class ScriptsPanelFragment : Fragment() {
         dialog.show()
     }
 
-    /** v1.7.5: download a .user.js from a URL and open it in the review editor. */
+    /** Download a .user.js from a URL and open it in the review editor. */
     private fun addByUrlDialog() {
         val ctx = context ?: return
         val input = PanelUi.dialogField(ctx, getString(R.string.scr_add_url_hint), "https://").apply {
@@ -212,7 +208,7 @@ class ScriptsPanelFragment : Fragment() {
             var text = ""
             var ok = false
             try {
-                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                val conn = com.zephyr.browser.Net.open(url)
                 conn.connectTimeout = 15000
                 conn.readTimeout = 20000
                 conn.instanceFollowRedirects = true
@@ -245,7 +241,7 @@ class ScriptsPanelFragment : Fragment() {
         ScriptInjector.ensureLoaded(ctx.applicationContext)
         io.launch {
             // ALL scripts (not only enabled): a disabled script must stay visible
-            // so it can be re-enabled — the v1.7.1 panel dropped it from the list.
+            // so it can be re-enabled — the panel dropped it from the list.
             items = try { AppDb.get(ctx.applicationContext).scriptDao().all().first() }
                 catch (_: Exception) { emptyList() }
             withContext(Dispatchers.Main) { rebuild() }
@@ -370,7 +366,7 @@ class ScriptsPanelFragment : Fragment() {
                 val appCtx = ctx.applicationContext
                 io.launch {
                     try { AppDb.get(appCtx).scriptDao().delete(s) } catch (_: Exception) {}
-                    com.zephyr.browser.userscripts.GmStore.clear(appCtx, s.id)   // v1.9.27: its data goes too
+                    com.zephyr.browser.userscripts.GmStore.clear(appCtx, s.id)   // Its data goes too
                     ScriptInjector.refresh()
                     withContext(Dispatchers.Main) { reload() }
                 }
@@ -475,8 +471,8 @@ class ScriptsPanelFragment : Fragment() {
         io.launch {
             try {
                 val db = AppDb.get(ctx.applicationContext)
-                // v1.9.27: an edit keeps the script's id (REPLACE on the same row) — its
-                // GM storage (GmStore) is keyed by that id and used to be lost on every edit
+                // An edit keeps the script's id (REPLACE on the same row) — its GM storage
+                // (GmStore) is keyed by that id and used to be lost on every edit
                 db.scriptDao().insert(ScriptEntity(
                     id = existing?.id ?: 0L,
                     name = n, code = code, domains = d,
@@ -546,7 +542,7 @@ class ScriptsPanelFragment : Fragment() {
     private fun exportJson() {
         val ctx = context ?: return
         io.launch {
-            // v1.7.2: export ALL scripts (the v1.7.1 export silently skipped disabled ones)
+            // Export ALL scripts (the export silently skipped disabled ones)
             val all = try { AppDb.get(ctx.applicationContext).scriptDao().all().first() }
                 catch (_: Exception) { emptyList() }
             val arr = JSONArray()
@@ -576,11 +572,11 @@ class ScriptsPanelFragment : Fragment() {
          */
         private const val EXAMPLE_SCRIPT = """
 // ==UserScript==
-// @name         Тёмный фон для example.com
+// @name         Dark background for example.com
 // @match        https://example.com/*
 // @run-at       document-end
 // @version      1.0
-// @description  Пример: тёмный фон на сайте example.com
+// @description  Example: a dark background on example.com
 // ==/UserScript==
 (function(){
   document.body.style.background = '#222';

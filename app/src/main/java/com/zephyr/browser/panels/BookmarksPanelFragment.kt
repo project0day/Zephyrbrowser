@@ -39,14 +39,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Bookmarks panel — v1.5.1 rework.
+ * Bookmarks panel — rework.
  *  - private group REMOVED (the "add to private" checkbox never worked; legacy private
  *    rows are auto-migrated into the regular list once on load);
  *  - pretty premium rows: rounded favicon tile + title + domain, correct spacing;
  *  - LIST / GRID display modes (persisted), live SEARCH, folders, import/export.
- *  - TAP opens the bookmark in a new browser tab (v1.5.1 root fix for "tap does not
- *    open": the old immediate finish() raced the singleTask relaunch and could swallow
- *    the ACTION_VIEW intent — now the panel closes only after the launch settles).
+ *  - TAP opens the bookmark in a new browser tab ( root fix for "tap does not open":
+ *    the old immediate finish() raced the singleTask relaunch and could swallow the
+ *    ACTION_VIEW intent — now the panel closes only after the launch settles).
  */
 class BookmarksPanelFragment : Fragment() {
 
@@ -64,8 +64,8 @@ class BookmarksPanelFragment : Fragment() {
     private lateinit var list: LinearLayout
     private lateinit var searchInput: EditText
 
-    // v1.9.23 (user: «в Bookmarks добавь функцию выделить всё»): selection mode —
-    // tap toggles a bookmark, the bar on top acts on all of them at once
+    // Selection mode — tap toggles a bookmark, the bar on top acts on all of them
+    // at once
     private val selected = LinkedHashSet<Long>()
     private var selecting = false
     private var visibleItems: List<BookmarkEntity> = emptyList()
@@ -181,8 +181,8 @@ class BookmarksPanelFragment : Fragment() {
         io.launch {
             val db = AppDb.get(ctx.applicationContext)
             val all = try { db.bookmarkDao().allOnce() } catch (_: Exception) { emptyList() }
-            // v1.5.1: one-time auto-migration — legacy "private" bookmarks (the group is
-            // gone) fold into the regular list so nothing saved earlier is lost.
+            // One-time auto-migration — legacy "private" bookmarks (the group is gone)
+            // fold into the regular list so nothing saved earlier is lost.
             for (b in all.filter { it.incognito }) {
                 try { db.bookmarkDao().delete(b); db.bookmarkDao().insert(b.copy(incognito = false)) } catch (_: Exception) {}
             }
@@ -265,7 +265,7 @@ class BookmarksPanelFragment : Fragment() {
         else for (b in visible) {
             list.addView(listRow(b))
         }
-        // v1.5.1: gentle cascade entrance of the refreshed list
+        // Gentle cascade entrance of the refreshed list
         com.zephyr.browser.ui.Anim.stagger(list)
     }
 
@@ -314,8 +314,8 @@ class BookmarksPanelFragment : Fragment() {
             return row
         }
         row.setOnLongClickListener { itemMenuAnchor(b, moreBtn); true }
-        // v1.5.1 FIX: proper bottom spacing between cards (the swipeable wrapper used to
-        // swallow cardRow's margin → borders visually touched each other).
+        // Proper bottom spacing between cards (the swipeable wrapper used to swallow
+        // cardRow's margin → borders visually touched each other).
         val wrap = PanelUi.swipeable(ctx, row) {
             io.launch {
                 try { AppDb.get(ctx.applicationContext).bookmarkDao().delete(b) } catch (_: Exception) {}
@@ -401,24 +401,23 @@ class BookmarksPanelFragment : Fragment() {
     // ---------------- actions ----------------
 
     /**
-     * v1.5.1 ROOT FIX ("tap on bookmark did nothing"): the old flow called finish()
-     * synchronously right after startActivity() with CLEAR_TOP against the singleTask
-     * MainActivity — the panel teardown raced the relaunch and could swallow the
-     * ACTION_VIEW intent. Now: REORDER_TO_FRONT (no destructive clear) + the panel
-     * closes itself 260 ms later, after the launch has settled.
-     * v1.7.20: PLUS the PendingOpen backup channel — some shells still lose the
-     * onNewIntent delivery; MainActivity.onResume() now self-heals (see PendingOpen).
-     * v1.7.21 PRIMARY FIX: the URL is handed STRAIGHT into the live MainActivity
-     * (same process — PendingOpen.deliver()); when that succeeds the intent below
-     * is only a payload-free bring-to-front signal, so NO shell can lose the URL
-     * anymore. The full ACTION_VIEW intent is kept as the fallback for the case
-     * where MainActivity is not alive (sink == null).
+     * ("tap on bookmark did nothing"): the old flow called finish() synchronously
+     * right after startActivity() with CLEAR_TOP against the singleTask MainActivity
+     * — the panel teardown raced the relaunch and could swallow the ACTION_VIEW
+     * intent. Now: REORDER_TO_FRONT (no destructive clear) + the panel closes itself
+     * 260 ms later, after the launch has settled. PLUS the PendingOpen backup channel
+     * — some shells still lose the onNewIntent delivery; MainActivity.onResume() now
+     * self-heals (see PendingOpen). The URL is handed STRAIGHT into the live
+     * MainActivity (same process — PendingOpen.deliver()); when that succeeds the
+     * intent below is only a payload-free bring-to-front signal, so NO shell can lose
+     * the URL anymore. The full ACTION_VIEW intent is kept as the fallback for the
+     * case where MainActivity is not alive (sink == null).
      */
     private fun openInNewTab(url: String) {
         val ctx = context ?: return
         com.zephyr.browser.PendingOpen.put(url, true, "bookmarks")
         val delivered = com.zephyr.browser.PendingOpen.deliver(url, true)
-        startActivity(Intent(ctx, MainActivity::class.java).apply {
+        startActivity(com.zephyr.browser.InternalEntry.intent(ctx).apply {
             if (!delivered) {
                 action = Intent.ACTION_VIEW
                 data = Uri.parse(url)
@@ -426,9 +425,8 @@ class BookmarksPanelFragment : Fragment() {
             }
             addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         })
-        // v1.7.22: capture the host NOW — the lambda must close the panel even if
-        // the fragment got detached meanwhile (a stuck-open panel reads to the
-        // user as «закладка не открылась»)
+        // Capture the host NOW — the lambda must close the panel even if the
+        // fragment got detached meanwhile
         val host = activity
         Handler(Looper.getMainLooper()).postDelayed({
             try { host?.finish() } catch (_: Exception) {}
@@ -451,9 +449,9 @@ class BookmarksPanelFragment : Fragment() {
                 2 -> {
                     val ctx2 = context ?: return@setOnMenuItemClickListener true
                     com.zephyr.browser.PendingOpen.put(b.url, false, "bookmarks")
-                    // v1.7.21: same in-process-first delivery as openInNewTab()
+                    // Same in-process-first delivery as openInNewTab()
                     val delivered = com.zephyr.browser.PendingOpen.deliver(b.url, false)
-                    startActivity(Intent(ctx2, MainActivity::class.java).apply {
+                    startActivity(com.zephyr.browser.InternalEntry.intent(ctx2).apply {
                         if (!delivered) {
                             action = Intent.ACTION_VIEW
                             data = Uri.parse(b.url)
@@ -608,7 +606,7 @@ class BookmarksPanelFragment : Fragment() {
             .show()
     }
 
-    /** v1.9.23: an imported file often repeats bookmarks — keeps the oldest of each address. */
+    /** An imported file often repeats bookmarks — keeps the oldest of each address. */
     private fun confirmDedupe() {
         val ctx = context ?: return
         io.launch {

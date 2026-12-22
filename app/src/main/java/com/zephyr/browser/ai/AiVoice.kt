@@ -19,9 +19,6 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 /**
- * v1.7.55 (user, on microG: «Голосовой поиск недоступен, так как у меня телефон
- * на microG и нет гугл-хлама. Писать свой встроенный голосовой долго/трудно?»).
- *
  * Android's voice input is not part of Android — it is a RecognitionService,
  * and on a de-Googled phone nothing provides one, so ACTION_RECOGNIZE_SPEECH
  * has nobody to answer it. Writing a recogniser means shipping an acoustic
@@ -173,9 +170,9 @@ object AiVoice {
     /** One multipart POST. Blocking — never call from the UI thread. */
     private fun transcribe(file: File): Result<String> {
         val url = endpoint()
-        if (url.isBlank()) return Result.failure(IllegalStateException("Не задан адрес распознавания речи"))
+        if (url.isBlank()) return Result.failure(IllegalStateException(com.zephyr.browser.App.str(R.string.ai_voice_no_endpoint)))
         val boundary = "----zephyr" + System.currentTimeMillis()
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        val conn = com.zephyr.browser.Net.open(url).apply {
             requestMethod = "POST"
             doOutput = true
             connectTimeout = 20000

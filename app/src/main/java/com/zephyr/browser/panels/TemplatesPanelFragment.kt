@@ -25,12 +25,11 @@ import com.zephyr.browser.ai.AiTools
 import com.zephyr.browser.ai.TemplatePreview
 
 /**
- * v1.7.73 rewrite (user: «я бы хотел видеть визуально миниатюрно, как вкладки у
- * хрома… а тут абсолютно непонятно и ничего нету»).
+ * Rewrite.
  *
  * The first version was a list of names, and the user was right that it fails
  * the moment there is more than one template: a name does not tell you what the
- * document looks like, and a folder called "Коммерция" does not tell you which
+ * document looks like, and a folder called "Commerce" does not tell you which
  * of the two quotes inside is the one for stonework.
  *
  * So the screen became a board of THUMBNAILS grouped into coloured sections —
@@ -41,7 +40,7 @@ import com.zephyr.browser.ai.TemplatePreview
  * asked the user to speak the template's internal language. What the user
  * actually has is an email from a client. So the tap now asks for exactly that,
  * in their words, and the field list goes to the ASSISTANT — which is the party
- * that can turn "поменять дверь на первом и втором этаже, 600 евро" into rows
+ * that can turn "replace the door on the first and second floor, 600 euros" into rows
  * of a quote.
  */
 class TemplatesPanelFragment : Fragment() {
@@ -149,9 +148,9 @@ class TemplatesPanelFragment : Fragment() {
         val ctx = requireContext()
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
-        // v1.7.95 (F-016): the concept here is the least obvious in the app —
-        // a "template" is not a file you open, it is a document the assistant
-        // fills in for you. Dismissible, so it costs nothing after the first read.
+        // (F-016): the concept here is the least obvious in the app — a "template"
+        // is not a file you open, it is a document the assistant fills in for you.
+        // Dismissible, so it costs nothing after the first read.
         PanelUi.hintBanner(ctx, "templates_hint", R.drawable.ic_file,
             ctx.getString(R.string.tpl_hint_title), ctx.getString(R.string.tpl_hint_body))
             ?.let { root.addView(it) }
@@ -174,10 +173,10 @@ class TemplatesPanelFragment : Fragment() {
             ?.getChildAt(1) as? TextView
         root.addView(bizRow)
 
-        // v1.7.74 (user: «кнопка добавить подпись не работает»). It was the last
-        // line of a long scrolling dialog, where it was easy to miss and easy to
-        // mis-tap. A signature is used as often as the details themselves, so it
-        // gets its own row here instead of hiding inside another screen.
+        // . It was the last line of a long scrolling dialog, where it was easy
+        // to miss and easy to mis-tap. A signature is used as often as the
+        // details themselves, so it gets its own row here instead of hiding
+        // inside another screen.
         val sigRow = PanelUi.cardRow(
             ctx,
             iconRes = R.drawable.ic_edit,
@@ -185,10 +184,8 @@ class TemplatesPanelFragment : Fragment() {
             subtitle = sigLine(),
             onClick = {
                 SignaturePad.show(requireActivity()) {
-                    // v1.7.75 (user: «подписал, нажал создать — надо выйти и
-                    // зайти снова, и тогда „не задана" меняется»). render()
-                    // rebuilds the board only; this row is built once, so it
-                    // has to be told.
+                    // . render() rebuilds the board only; this row is built
+                    // once, so it has to be told.
                     sigSummary?.text = sigLine()
                     bizSummary?.text = bizLine()
                 }
@@ -204,8 +201,7 @@ class TemplatesPanelFragment : Fragment() {
             ?.getChildAt(1) as? TextView
         root.addView(sigRow)
 
-        // v1.7.73 (user: «многие уже имеют свои шаблоны и не хотят создавать
-        // другие») — adopt an existing form instead of rebuilding it
+        // Adopt an existing form instead of rebuilding it
         root.addView(PanelUi.cardRow(
             ctx,
             iconRes = R.drawable.ic_folder_add,
@@ -440,15 +436,14 @@ class TemplatesPanelFragment : Fragment() {
             })
             .setPositiveButton(R.string.tpl_ask_go) { _, _ ->
                 val said = field.text.toString().trim()
-                // v1.7.74 (user: «и плюс тот шаблон тоже отправился и появился в
-                // бабле»): the field list was moved off the user and into the
-                // request — but the request IS the message they see. So it says
-                // only what a person would say. The assistant learns the fields
-                // from use_template, which already reports what is missing.
+                // The field list was moved off the user and into the request —
+                // but the request IS the message they see. So it says only what
+                // a person would say. The assistant learns the fields from
+                // use_template, which already reports what is missing.
                 val request = buildString {
-                    append("Подготовь документ по шаблону «").append(t.name).append("». ")
+                    append(getString(R.string.tpl_prepare_request, t.name)).append(' ')
                     // the tool needs the flag; the sentence is what the user sees
-                    if (sign.isChecked) append("Вызови use_template с sign: true. ")
+                    if (sign.isChecked) append("use_template sign: true. ")
                     append("\n\n").append(said.ifBlank { "—" })
                 }
                 activity?.finish()
@@ -462,7 +457,7 @@ class TemplatesPanelFragment : Fragment() {
         val main = AiTools.host ?: return
         activity?.finish()
         AiAssistantSheet.askAbout(
-            main, "Открой мини-приложение «" + t.name + "» через use_template.", ask = false
+            main, getString(R.string.tpl_open_app, t.name), ask = false
         )
     }
 
@@ -658,8 +653,6 @@ class TemplatesPanelFragment : Fragment() {
     // ---------------- requisites ----------------
 
     /**
-     * v1.7.72 FIX (user: «заполнял всё, но кнопок нету — как сохранять?»).
-     *
      * Twelve fields in a ScrollView make an AlertDialog grow until its own
      * button bar is pushed off the screen. The height is capped, the fields
      * scroll, and the buttons sit outside the scrolling area.

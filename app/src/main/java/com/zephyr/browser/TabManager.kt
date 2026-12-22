@@ -23,9 +23,9 @@ import java.util.ArrayDeque
 class TabManager(private val context: Context) {
 
     companion object {
-        // v1.4.2 FIX 5: more live tabs kept in memory (6 → 8) before LRU eviction;
-        // evicted tabs are restorable from savedState instead of reloading.
-        /** v1.9.22: where the home screen sits in a tab's history next to the page
+        // More live tabs kept in memory (6 → 8) before LRU eviction; evicted tabs
+        // are restorable from savedState instead of reloading.
+        /** Where the home screen sits in a tab's history next to the page
          *  its WebView still holds (see [Tab.homeLink]). */
         const val HOME_NONE = 0
         /** Home was opened ON TOP of the page (Home button): Back returns to it. */
@@ -48,45 +48,45 @@ class TabManager(private val context: Context) {
         var appearance: Int = -1   // -1 = global default
         var lastUsed: Long = System.currentTimeMillis()
         var thumbnail: Bitmap? = null   // page preview for the tab switcher
-        // v1.7.6: tab group name in the switcher ("" = ungrouped); persisted with the session
+        // Tab group name in the switcher ("" = ungrouped); persisted with the session
         var group: String = ""
-        // v1.7.7: PINNED tab — first section in the switcher, never LRU-evicted,
-        // skipped by "close all" unless explicitly selected in the group-aware dialog
+        // PINNED tab — first section in the switcher, never LRU-evicted, skipped by
+        // "close all" unless explicitly selected in the group-aware dialog
         var pinned: Boolean = false
-        // v1.7.7: inline page-translation state (originals are kept page-side)
+        // Inline page-translation state (originals are kept page-side)
         var translated: Boolean = false
         var translationTarget: String = ""
-        /** v1.9.23: a translation is running (percent in [translateProgress], -1 = starting) */
+        /** A translation is running (percent in [translateProgress], -1 = starting) */
         var translating: Boolean = false
         var translateProgress: Int = -1
-        /** v1.9.23: the user closed the translate bar on this page */
+        /** The user closed the translate bar on this page */
         var translateBarClosed: Boolean = false
-        // v1.4.2 FIX 5: WebView session snapshot — saved on LRU eviction, restored on select,
-        // so switching back NEVER reloads the page (back/forward history is preserved too).
+        // WebView session snapshot — saved on LRU eviction, restored on select, so switching
+        // back NEVER reloads the page (back/forward history is preserved too).
         var savedState: Bundle? = null
         // True while the tab has never been shown (session restore / evicted backup) and
         // still needs its initial loadUrl when its WebView is (re)created.
         var needsInitialLoad: Boolean = false
         var pendingScrollRestore: Boolean = false
-        /** v1.9.17: page background sampled after load — the nav bar takes it (0 = unknown). */
+        /** Page background sampled after load — the nav bar takes it (0 = unknown). */
         var siteColor: Int = 0
-        /** v1.9.18: preview changed since it was last written to disk */
+        /** Preview changed since it was last written to disk */
         var thumbDirty: Boolean = false
-        /** v1.9.22: what the page's media last reported (MEDIA_HOOK). The video
+        /** What the page's media last reported (MEDIA_HOOK). The video
          *  size is 0×0 for audio. Drives PiP, background playback and sleeping. */
         var mediaPlaying: Boolean = false
-        /** v1.9.22: the color the page declares for the browser chrome (0 = none). */
+        /** The color the page declares for the browser chrome (0 = none). */
         var themeColor: Int = 0
         var videoW: Int = 0
         var videoH: Int = 0
-        /** v1.9.22: the WebView was rebuilt from savedState. Until its first page
+        /** The WebView was rebuilt from savedState. Until its first page
          *  finishes it reads the HTTP cache first (a history navigation, the same as
          *  the Back button), so the page comes back at once instead of reloading. */
         var cacheFirst: Boolean = false
-        /** v1.9.22: HOME_NONE / HOME_AFTER / HOME_BEFORE. The home screen is not a
+        /** HOME_NONE / HOME_AFTER / HOME_BEFORE. The home screen is not a
          *  WebView page, so it is kept as one virtual history entry here. */
         var homeLink: Int = HOME_NONE
-        /** v1.9.24: a page opened FROM the home screen while the home screen covered
+        /** A page opened FROM the home screen while the home screen covered
          *  another page of this tab: home is a step between them, as in Chrome.
          *  [homeSlot] is the WebView history index of that opened page (-1 = none),
          *  [homeSlotUrl] the address it was opened with (the slot is gone once that
@@ -94,32 +94,32 @@ class TabManager(private val context: Context) {
         var homeSlot: Int = -1
         var homeSlotUrl: String? = null
         var homeSlotBack: Boolean = false
-        /** v1.9.22: the live page the home screen covers (null when there is none). */
+        /** The live page the home screen covers (null when there is none). */
         val pageUnderHome: String?
             get() = if (!isHome) null else webView?.url?.takeIf { it.startsWith("http") } ?: savedUnder
-        /** v1.9.23: the page a home tab covered when the session was saved — only
-         *  for the «Продолжить» card; the tab itself reopens on the home screen. */
+        /** The page a home tab covered when the session was saved — only
+         *  for the "Continue" card; the tab itself reopens on the home screen. */
         var savedUnder: String? = null
-        /** v1.9.23: the tab was opened by a link from another app (Prefs.backToApp):
+        /** The tab was opened by a link from another app (Prefs.backToApp):
          *  Back from its first page closes it and returns to that app, as in Chrome. */
         var fromApp: Boolean = false
-        /** v1.9.27: GM_registerMenuCommand buttons of the scripts on the open page */
+        /** GM_registerMenuCommand buttons of the scripts on the open page */
         val scriptCommands = ArrayList<com.zephyr.browser.userscripts.GmBridge.Command>()
-        /** v1.9.27: this tab's userscript bridge (null in private tabs) */
+        /** This tab's userscript bridge (null in private tabs) */
         var gmBridge: com.zephyr.browser.userscripts.GmBridge? = null
-        /** v1.9.23: the panel this tab's page was opened from, and the WebView
+        /** The panel this tab's page was opened from, and the WebView
          *  history index of that page — Back from it shows the panel again. */
         var returnPanel: String? = null
         var returnPanelIndex: Int = -1
-        // v1.4.1 FIX: home state must track the CURRENT url, not the birth url —
-        // `startUrl == DEFAULT_HOME` kept every new tab "home" forever, which blanked the
-        // omnibox URL text and hid the lock icon even after navigating to a real site.
+        // Home state must track the CURRENT url, not the birth url — `startUrl ==
+        // DEFAULT_HOME` kept every new tab "home" forever, which blanked the omnibox URL
+        // text and hid the lock icon even after navigating to a real site.
         val isHome: Boolean get() = pageUrlSnapshot == Urls.DEFAULT_HOME || pageUrlSnapshot.isEmpty() && startUrl == Urls.DEFAULT_HOME
     }
 
     private val main = Handler(Looper.getMainLooper())
 
-    /** v1.9.22: live WebViews kept before the least recently used one sleeps,
+    /** Live WebViews kept before the least recently used one sleeps,
      *  by device memory (it was 8 on every phone: with 12 tabs a tab left a
      *  while ago reloaded). Memory pressure still puts background tabs to sleep
      *  (MainActivity.onTrimMemory → [sleepAllBackground]). */
@@ -132,18 +132,18 @@ class TabManager(private val context: Context) {
     val tabs = mutableListOf<Tab>()
     var current: Tab? = null
     var listener: ((Tab?) -> Unit)? = null   // called on tab switch/create/close
-    /** v1.9.22: the tab LIST changed but the current tab did not (a background
+    /** The tab LIST changed but the current tab did not (a background
      *  tab opened or closed). Re-attaching the current page for that made it
      *  flash like a reload. */
     var listChanged: (() -> Unit)? = null
-    // v1.7.17: the FLOATING-PLAYER tab (set by MainActivity while its WebView is
-    // detached into the floating overlay window). LRU eviction would destroy
-    // the playing WebView, killing the video/music
-    // mid-playback — the floating tab is protected for as long as it floats.
+    // The FLOATING-PLAYER tab (set by MainActivity while its WebView is detached
+    // into the floating overlay window). LRU eviction would destroy the playing
+    // WebView, killing the video/music mid-playback — the floating tab is
+    // protected for as long as it floats.
     var evictProtected: Tab? = null
 
-    // v1.7.7: registry of named groups — groups survive even while EMPTY (created
-    // via the «Создать группу» button), persisted with the session
+    // Registry of named groups — groups survive even while EMPTY, persisted with
+    // the session
     val groupNames = mutableListOf<String>()
     /** Set while the tab switcher overlay is on screen — persisted so a process
      *  death while browsing the switcher restores the switcher, not the page. */
@@ -154,9 +154,9 @@ class TabManager(private val context: Context) {
     fun newTab(url: String, incognito: Boolean, select: Boolean = true): Tab {
         val tab = Tab(++seq, url, incognito)
         tab.desktop = Prefs.desktopDefault   // honor the global toggle at birth
-        // v1.9.26 (user: «новые вкладки не создаются — счёт встал на 32»): no cap
-        // that silently closes the user's tabs. Memory is bounded where it is
-        // spent — only [maxLive] tabs keep a WebView, the rest sleep (evictLRU).
+        // No cap that silently closes the user's tabs. Memory is bounded where it
+        // is spent — only [maxLive] tabs keep a WebView, the rest sleep
+        // (evictLRU).
         tabs.add(tab)
         if (select) { current = tab; tab.lastUsed = System.currentTimeMillis(); listener?.invoke(tab) }
         else listChanged?.invoke()
@@ -166,45 +166,48 @@ class TabManager(private val context: Context) {
     fun restoreTab(url: String, incognito: Boolean, savedId: Long = 0): Tab {
         val id = if (savedId > 0) { seq = maxOf(seq, savedId); savedId } else ++seq
         val tab = Tab(id, url, incognito)
-        // v1.4.2 FIX 5: restored session tabs load their URL the first time they are shown
+        // Restored session tabs load their URL the first time they are shown
         tab.needsInitialLoad = true
         tabs.add(tab)
         return tab
     }
 
-    fun select(tab: Tab) {
+    /**
+     * Makes [tab] current. [deferHomePage]: when it is a home tab, its page is not
+     * created here; the caller creates it later with [ensureWebView].
+     */
+    fun select(tab: Tab, deferHomePage: Boolean = false) {
         if (current === tab) return
-        // capture preview of the tab we are leaving (for the switcher)
-        // v1.9.20 (user: «вкладка открывается с паузой ~1 сек»): from the switcher
-        // the previews were captured a moment ago when it opened — redrawing a
-        // heavy page in software here was most of the delay
+        // Capture preview of the tab we are leaving (for the switcher): from the
+        // switcher the previews were captured a moment ago when it opened —
+        // redrawing a heavy page in software here was most of the delay
         if (!switcherOpen) current?.let { captureThumbnail(it) }
         current = tab
         tab.lastUsed = System.currentTimeMillis()
-        ensureWebView(tab)
+        if (!(deferHomePage && tab.isHome)) ensureWebView(tab)
         listener?.invoke(tab)
     }
 
-    /** [remember]: v1.9.27 — the tab goes to RecentlyClosed (false for tabs the
+    /** [remember]: the tab goes to RecentlyClosed (false for tabs the
      *  user never chose to open: an ad popup, the blank start tab). Returns its
      *  entry there, or null. */
     fun closeTab(tab: Tab, selectReplacement: Boolean = true, remember: Boolean = true): RecentlyClosed.Entry? {
-        MediaControls.clear(tab.id)   // v1.9.20: its media card goes with it
+        MediaControls.clear(tab.id)   // Its media card goes with it
         val idx = tabs.indexOf(tab)
         val closed = if (!remember) null else RecentlyClosed.record(context, tab, idx, historyOf(tab))
         captureThumbnail(tab)
-        deleteThumbnail(tab)   // v1.4.2 FIX 4: no orphaned preview files
+        deleteThumbnail(tab)   // No orphaned preview files
         destroy(tab)
         tabs.remove(tab)
         tab.savedState = null
         if (current === tab) {
-            // v1.9.22: `current` is set BEFORE the listener runs — the UI reads
-            // tabs.current while switching (counter, mode); it used to still see
-            // the closed tab (an incognito window showed the normal-tab count).
-            // The replacement stays in the SAME mode: closing a normal tab must not
-            // drop the user into a private one (or the reverse). The neighbour
-            // after the closed position wins, else the one before; another mode
-            // only when this one has no tabs left.
+            // `current` is set BEFORE the listener runs — the UI reads tabs.current
+            // while switching (counter, mode); it used to still see the closed tab
+            // (an incognito window showed the normal-tab count). The replacement
+            // stays in the SAME mode: closing a normal tab must not drop the user
+            // into a private one (or the reverse). The neighbour after the closed
+            // position wins, else the one before; another mode only when this one
+            // has no tabs left.
             val next = if (selectReplacement && tabs.isNotEmpty()) {
                 val same = { t: Tab -> t.incognito == tab.incognito }
                 tabs.drop(idx).firstOrNull(same)
@@ -221,18 +224,18 @@ class TabManager(private val context: Context) {
             // a background tab was closed: the current page stays attached
             listChanged?.invoke()
         }
-        // v1.9.27: the private session ends with its last tab
+        // The private session ends with its last tab
         if (tab.incognito && tabs.none { it.incognito }) PrivateProfile.clear()
         return closed
     }
 
-    /** v1.9.27: the tab's Back / Forward history, live or as it went to sleep. */
+    /** The tab's Back / Forward history, live or as it went to sleep. */
     private fun historyOf(tab: Tab): Bundle? {
         val wv = tab.webView ?: return tab.savedState
         return try { Bundle().also { wv.saveState(it) }.takeIf { !it.isEmpty } } catch (_: Exception) { null }
     }
 
-    /** v1.9.27: brings a closed tab back where it stood, with its history when this
+    /** Brings a closed tab back where it stood, with its history when this
      *  process still has it (a reopened tab is restored as a slept one is). */
     fun reopenClosed(e: RecentlyClosed.Entry, select: Boolean = true): Tab {
         val tab = Tab(++seq, e.url, false)
@@ -250,16 +253,15 @@ class TabManager(private val context: Context) {
     fun regularTabs(): List<Tab> = tabs.filter { !it.incognito }
     fun privateTabs(): List<Tab> = tabs.filter { it.incognito }
 
-    /** v1.7.7: every group that exists (registry + any tab still carrying the name). */
+    /** Every group that exists (registry + any tab still carrying the name). */
     fun allGroups(): List<String> =
         (groupNames + tabs.map { it.group }).filter { it.isNotEmpty() }.distinct().sorted()
 
-    /** v1.7.7: creates a named group (visible even while empty) — returns false on dupes.
-     *  v1.7.8 (user: «группы-папки с иконками и цветами — выбор эмодзи/цвета»):
-     *  every group carries an EMOJI + COLOR badge. */
+    /** Creates a named group (visible even while empty) — returns false on dupes.
+     *  Every group carries an EMOJI + COLOR badge. */
     class GroupMeta(val emoji: String, val color: Int)
 
-    /** name → emoji + color (v1.7.8); survives restarts via the session JSON. */
+    /** Name → emoji + color; survives restarts via the session JSON. */
     val groupMeta = HashMap<String, GroupMeta>()
 
     fun createGroup(name: String, emoji: String = "📁", color: Int = 0xFF10B981.toInt()): Boolean {
@@ -280,7 +282,7 @@ class TabManager(private val context: Context) {
         return true
     }
 
-    /** v1.7.8: change just the badge of an existing group. */
+    /** Change just the badge of an existing group. */
     fun setGroupMeta(name: String, emoji: String, color: Int) {
         if (!groupNames.contains(name) && tabs.none { it.group == name }) return
         groupMeta[name] = GroupMeta(emoji, color)
@@ -301,7 +303,7 @@ class TabManager(private val context: Context) {
         tab.webView?.let { return it }
         val wv = createWebView(tab)
         tab.webView = wv
-        // v1.4.2 FIX 5/6: bring an evicted/restored tab back WITHOUT a reload —
+        // /6: bring an evicted/restored tab back WITHOUT a reload —
         // 1) restore the saved WebView state (back/forward list + current entry);
         // 2) only as a LAST resort load the URL (first show of a restored session tab).
         val st = tab.savedState
@@ -330,16 +332,16 @@ class TabManager(private val context: Context) {
     private var privateWarned = false
 
     private fun createWebView(tab: Tab): WebView {
-        // v1.7.15: SelWebView — text-selection ActionMode with the extra actions
-        // (Перевести / Найти / Поделиться / Вслух). The context TabManager holds
+        // SelWebView — text-selection ActionMode with the extra actions
+        // (Translate / Find / Share / Read aloud). The context TabManager holds
         // IS the MainActivity that constructed it; the safe cast keeps every
         // other caller shape working. Everything below still treats it as a
         // plain WebView (it is one).
         val wv = SelWebView(context) { action, text ->
             (context as? MainActivity)?.onSelectionAction(action, text)
         }
-        // v1.9.27: a private tab gets its own cookies / site data / cache (PrivateProfile)
-        // — set before anything else touches the WebView
+        // A private tab gets its own cookies / site data / cache (PrivateProfile) — set
+        // before anything else touches the WebView
         if (tab.incognito && !PrivateProfile.attach(wv) && !privateWarned) {
             privateWarned = true
             android.widget.Toast.makeText(context, R.string.private_not_isolated, android.widget.Toast.LENGTH_LONG).show()
@@ -362,45 +364,55 @@ class TabManager(private val context: Context) {
         s.allowFileAccess = false
         s.allowContentAccess = true
         // User-Agent: DEFAULT (system WebView mobile UA) unless desktop/custom explicitly set.
-        // v1.3.2 bug: unconditional desktopUA() made Google serve PC pages with the toggle OFF.
+        // Bug: unconditional desktopUA() made Google serve PC pages with the toggle OFF.
         s.userAgentString = uaFor(tab)
         applyBrowserIdentity(s, tab.desktop || Prefs.uaMode == 2)
-        // v1.9.16: many "supported browser" checks test `window.chrome`, which every
-        // Chromium browser exposes but a bare WebView does not — provide the basic
-        // object at document start (only when the page has none).
+        // Many "supported browser" checks test `window.chrome`, which every Chromium
+        // browser exposes but a bare WebView does not — provide the basic object at
+        // document start (only when the page has none).
         try {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, CHROME_SHIM, setOf("*"))
-                // v1.9.20: play/pause reports for the media notification (all frames)
+                // Play/pause reports for the media notification (all frames)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, MEDIA_HOOK, setOf("*"))
-                // v1.9.22: cookie banners answered (mode read per page, see CookieBanners.kt)
+                // Cookie banners answered (mode read per page, see CookieBanners.kt)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, COOKIE_HOOK, setOf("*"))
-                // v1.9.22: the site's theme-color for the toolbar (SiteColor.kt)
+                // The site's theme-color for the toolbar (SiteColor.kt)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, SiteColor.HOOK, setOf("*"))
-                // v1.9.24: the page's bottom color for the navigation bar (NavColor.kt)
+                // The page's bottom color for the navigation bar (NavColor.kt)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, NavColor.HOOK, setOf("*"))
-                // v1.9.24: page looks by palette (PageTheme.kt) — before the first paint
+                // Page looks by palette (PageTheme.kt) — before the first paint
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, PageTheme.HOOK, setOf("*"))
-                // v1.9.26: the playing tab stays «visible» while the browser is away (BackgroundPlay.kt)
+                // The playing tab stays «visible» while the browser is away (BackgroundPlay.kt)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, BackgroundPlay.HOOK, setOf("*"))
-                // v1.9.27: files a page builds in JS stay readable for the download (Scripts.BLOB_KEEP)
+                // Files a page builds in JS stay readable for the download (Scripts.BLOB_KEEP)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, Scripts.BLOB_KEEP, setOf("*"))
-                // v1.9.27: the userscript bridge pinned before any page script (GmBridge.BOOT);
-                // private tabs run no userscripts and get no bridge
-                if (!tab.incognito) androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv,
-                    com.zephyr.browser.userscripts.GmBridge.BOOT, setOf("*"))
-                // v1.9.26: the YouTube ad blocker before the player's first line (JsBridge.YT_ADBLOCK)
+                // The userscript bridge pinned before any page script (GmBridge.BOOT); private
+                // tabs run no userscripts and get no bridge
+                if (!tab.incognito) {
+                    androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv,
+                        com.zephyr.browser.userscripts.GmBridge.BOOT, setOf("*"))
+                    // the userscripts themselves, after the bridge they call
+                    com.zephyr.browser.userscripts.ScriptInjector.ensureLoaded(context)
+                    com.zephyr.browser.userscripts.ScriptInjector.attach(wv)
+                }
+                // what Settings → Site settings blocks for the page (PagePolicy)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, PagePolicy.SCRIPT, setOf("*"))
+                // filter-list scriptlets, before any page script (Scriptlets)
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, Scriptlets.RUNTIME, setOf("*"))
+                // The YouTube ad blocker before the player's first line (JsBridge.YT_ADBLOCK)
                 androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, Scripts.YT_ADBLOCK,
                     setOf("https://youtube.com", "https://*.youtube.com"))
             }
         } catch (_: Throwable) {}
-        // v1.9.22: back/forward cache — Back and Forward show the page exactly
-        // as it was left (scroll, playing video, typed text), no reload.
+        // Back/forward cache — Back and Forward show the page exactly as it
+        // was left (scroll, playing video, typed text), no reload.
         try {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.BACK_FORWARD_CACHE)) {
                 WebSettingsCompat.setBackForwardCacheEnabled(s, Prefs.instantBack)
             }
         } catch (_: Throwable) {}
+        SpeedEngine.onWebViewCreated(s, tab.incognito)
         applySettingsFor(wv, tab)
         return wv
     }
@@ -409,15 +421,14 @@ class TabManager(private val context: Context) {
         val s = wv.settings
         val host = Urls.domainOf(tab.pageUrlSnapshot.ifEmpty { tab.startUrl })
         val ds = runBlockingDomain(host)
-        // v1.7.5: PER-SITE page appearance (user: «взял сепию на википедии — на ютубе
-        // она тоже сепия, вернуть не получалось»). domain_settings.appearance wins,
-        // no override → the global pref. "System/Light" now really resets (the old
-        // menu picker injected an EMPTY script for them, so the sepia style tag
-        // stayed in the DOM forever — that was the leak).
+        // PER-SITE page appearance. domain_settings.appearance wins, no override →
+        // the global pref. "System/Light" now really resets (the old menu picker
+        // injected an EMPTY script for them, so the sepia style tag stayed in the DOM
+        // forever — that was the leak).
         tab.appearance = ds?.appearance ?: -1
         val eff = effectiveAppearance(tab)
-        // v1.9.24: dark looks are PageTheme palettes now — WebView's own darkening
-        // stacked on top of them (and on the old invert filter) undid each other
+        // Dark looks are PageTheme palettes now — WebView's own darkening stacked
+        // on top of them (and on the old invert filter) undid each other
         try {
             if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
                 WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, false)
@@ -444,12 +455,11 @@ class TabManager(private val context: Context) {
         } catch (_: Exception) {}
     }
 
-    // v1.9.16 (user: «сайт не поддерживает наш браузер» — Clerk/Turnstile sign-up
-    // said "Please try again from a supported browser"): the stock WebView UA carries
-    // "; wv" + "Version/4.0", Client Hints advertise the "Android WebView" brand and
-    // every request has X-Requested-With: <package>. Bot-protection treats that as an
-    // embedded in-app view. We now present as a regular Chromium browser using the
-    // REAL engine version (reduced UA format, exactly like Chrome for Android).
+    // The stock WebView UA carries "; wv" + "Version/4.0", Client Hints advertise the
+    // "Android WebView" brand and every request has X-Requested-With: <package>.
+    // Bot-protection treats that as an embedded in-app view. We now present as a
+    // regular Chromium browser using the REAL engine version (reduced UA format,
+    // exactly like Chrome for Android).
     private val engineVersion: String get() = UserAgents.engineVersion(context)
     private val engineMajor: String get() = UserAgents.engineMajor(context)
 
@@ -481,7 +491,7 @@ class TabManager(private val context: Context) {
         Prefs.uaMode == 1 -> mobileUA()
         Prefs.uaMode == 2 -> desktopUA()
         Prefs.uaMode == 3 -> Prefs.customUa.ifEmpty { null }
-        else -> mobileUA()   // v1.9.16: clean browser UA instead of the raw WebView one
+        else -> mobileUA()   // Clean browser UA instead of the raw WebView one
     }
 
     /** Client Hints + X-Requested-With hardening (no-ops on WebViews without the features). */
@@ -524,11 +534,10 @@ class TabManager(private val context: Context) {
     fun captureThumbnail(tab: Tab) {
         val wv = tab.webView ?: return
         if (tab.isHome) { tab.thumbnail = null; return }
-        // v1.9.18 (user: «на главном было превью фильма, потом пропало — я включал
-        // плавающий плеер»): the floated WebView is a 16:9 mini window, and once it
-        // is closed it hangs detached — both drew an empty frame that REPLACED the
-        // good preview. The floating tab is skipped, and a blank capture (a single
-        // flat color: detached view, video surface) never overwrites a real one.
+        // The floated WebView is a 16:9 mini window, and once it is closed it hangs
+        // detached — both drew an empty frame that REPLACED the good preview. The
+        // floating tab is skipped, and a blank capture (a single flat color:
+        // detached view, video surface) never overwrites a real one.
         if (tab === evictProtected) return
         try {
             if (wv.width <= 0 || wv.height <= 0) return
@@ -539,9 +548,9 @@ class TabManager(private val context: Context) {
             canvas.scale(w.toFloat() / wv.width, h.toFloat() / wv.height)
             wv.draw(canvas)
             if (isBlank(bmp) && tab.thumbnail?.isRecycled == false) { bmp.recycle(); return }
-            // v1.9.18: the old preview is NOT recycled — the home card, a switcher
-            // card or a pending disk write may still hold it (crash: «recycled
-            // bitmap»; lost previews). The GC frees it once nobody does.
+            // The old preview is NOT recycled — the home card, a switcher card or
+            // a pending disk write may still hold it (crash: «recycled bitmap»;
+            // lost previews). The GC frees it once nobody does.
             tab.thumbnail = bmp
             tab.thumbDirty = true
         } catch (_: Exception) {}
@@ -568,13 +577,13 @@ class TabManager(private val context: Context) {
     }
 
     /**
-     * v1.5.0 FIX 3: capture the HOME screen (no WebView there) as the tab preview.
+     * Capture the HOME screen (no WebView there) as the tab preview.
      * captureThumbnail() keeps returning null for home tabs — this sibling method is
      * called by MainActivity.openTabSwitcher() for the CURRENT home tab so its card
-     * shows a real screenshot instead of the branded home mock.
-     * UI thread only (draws a live view).
+     * shows a real screenshot instead of the branded home mock. UI thread only
+     * (draws a live view).
      */
-    /** v1.9.22 (user: «превью домашней то фон, то макет — выбери одно»): every
+    /** Every
      *  home tab looks the same, so they share ONE picture of the home screen.
      *  It is taken whenever the switcher opens over the home screen, kept on
      *  disk, and loaded at start; until the very first capture the cards use
@@ -622,16 +631,16 @@ class TabManager(private val context: Context) {
         }
     }
 
-    // ---------------- v1.4.2 FIX 4: thumbnails persisted to filesDir/thumbs/<tabId>.png ----------------
-    // Survive LRU eviction AND app restarts (tab ids are saved with the session).
+    // Thumbnails persisted to filesDir/thumbs/<tabId>.png ---------------- Survive LRU eviction AND app
+    // restarts (tab ids are saved with the session).
 
     private fun thumbsDir(): File = File(context.filesDir, "thumbs").apply { mkdirs() }
     private fun thumbFile(id: Long): File = File(thumbsDir(), "$id.png")
     private fun thumbUrlFile(id: Long): File = File(thumbsDir(), "$id.url")
 
     /** Async write of the tab's in-memory preview to disk (fire-and-forget).
-     *  v1.5.1 PRIVACY FIX: incognito previews are NEVER written to disk —
-     *  the private section shows a blurred teaser instead of a real screenshot. */
+     *  Incognito previews are NEVER written to disk — the private section shows
+     *  a blurred teaser instead of a real screenshot. */
     fun persistThumbnail(tab: Tab) {
         val bmp = tab.thumbnail ?: return
         val f = thumbFile(tab.id)
@@ -642,9 +651,9 @@ class TabManager(private val context: Context) {
             }
             return
         }
-        // v1.7.5: the URL is written next to the image — loadPersistedThumbnail only
-        // trusts a file whose recorded URL matches (stale previews from a re-used
-        // tab id could otherwise put ANOTHER site's screenshot on a fresh tab card).
+        // The URL is written next to the image — loadPersistedThumbnail only trusts
+        // a file whose recorded URL matches (stale previews from a re-used tab id
+        // could otherwise put ANOTHER site's screenshot on a fresh tab card).
         val url = tab.pageUrlSnapshot.ifEmpty { tab.startUrl }
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
             try {
@@ -656,7 +665,7 @@ class TabManager(private val context: Context) {
     }
 
     /** Async load of a persisted preview — cb on the MAIN thread (null if none).
-     *  v1.5.1: incognito tabs never have persisted previews. */
+     *  Incognito tabs never have persisted previews. */
     fun loadPersistedThumbnail(tab: Tab, cb: (Bitmap?) -> Unit) {
         if (tab.thumbnail != null) { cb(tab.thumbnail); return }
         if (tab.incognito) { cb(null); return }
@@ -666,8 +675,8 @@ class TabManager(private val context: Context) {
             var bmp: Bitmap? = null
             try {
                 if (f.exists()) {
-                    // v1.7.5: sidecar URL check — a preview from a DIFFERENT page
-                    // (e.g. an old id collision) is discarded instead of shown.
+                    // Sidecar URL check — a preview from a DIFFERENT page (e.g.
+                    // an old id collision) is discarded instead of shown.
                     val uf = thumbUrlFile(tab.id)
                     val ok = if (uf.exists()) {
                         try { Urls.domainOf(uf.readText()) == Urls.domainOf(expectedUrl) } catch (_: Exception) { false }
@@ -676,22 +685,22 @@ class TabManager(private val context: Context) {
                         // tabs — a fresh home tab must never inherit an old screenshot.
                         expectedUrl != Urls.DEFAULT_HOME
                     }
-                    // v1.9.22: 16-bit — half the memory; a card-sized preview shows no difference
+                    // 16-bit — half the memory; a card-sized preview shows no difference
                     if (ok) bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath,
                         android.graphics.BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 })
                 }
             } catch (_: Exception) {}
             val result = bmp
             main.post {
-                // v1.9.20: keep the decoded preview — every switcher rebuild (closing a
-                // tab rebuilds the grid) showed placeholders, then the images: flicker
+                // Keep the decoded preview — every switcher rebuild (closing a tab
+                // rebuilds the grid) showed placeholders, then the images: flicker
                 if (result != null && tab.thumbnail == null && !tab.incognito) tab.thumbnail = result
                 cb(result)
             }
         }
     }
 
-    /** v1.9.22: decodes the saved previews of the session ahead of time (after the
+    /** Decodes the saved previews of the session ahead of time (after the
      *  start has settled), so the first opening of the tab switcher shows every
      *  card with its picture at once instead of filling them in one by one. */
     fun prewarmThumbnails() {
@@ -722,10 +731,10 @@ class TabManager(private val context: Context) {
 
     fun effectiveAppearance(tab: Tab): Int = if (tab.appearance >= 0) tab.appearance else Prefs.pageAppearance
 
-    /** v1.9.24: the look of [host] — its own setting, else the global one (any thread). */
+    /** The look of [host] — its own setting, else the global one (any thread). */
     fun appearanceFor(host: String): Int = runBlockingDomain(host)?.appearance ?: Prefs.pageAppearance
 
-    /** v1.9.22: called for every finished main-frame load of [view]. */
+    /** Called for every finished main-frame load of [view]. */
     fun onPageFinished(view: WebView) {
         val tab = tabs.firstOrNull { it.webView === view } ?: return
         if (tab.cacheFirst) {
@@ -751,9 +760,9 @@ class TabManager(private val context: Context) {
         val wv = tab.webView ?: return
         tab.scrollY = wv.scrollY
         captureThumbnail(tab)
-        persistThumbnail(tab)   // v1.4.2 FIX 4: preview survives eviction
-        // v1.4.2 FIX 5: snapshot WebView state BEFORE destroying it — selecting the
-        // tab again restores the session (history kept).
+        persistThumbnail(tab)   // Preview survives eviction
+        // Snapshot WebView state BEFORE destroying it — selecting the tab again
+        // restores the session (history kept).
         try {
             val b = Bundle()
             wv.saveState(b)
@@ -764,7 +773,7 @@ class TabManager(private val context: Context) {
         destroy(tab)
     }
 
-    /** v1.9.22: tabs not used for [idleMs] give their memory back. */
+    /** Tabs not used for [idleMs] give their memory back. */
     fun sleepIdle(idleMs: Long): Int {
         val now = System.currentTimeMillis()
         val victims = tabs.filter { canSleep(it) && now - it.lastUsed >= idleMs }
@@ -772,7 +781,7 @@ class TabManager(private val context: Context) {
         return victims.size
     }
 
-    /** v1.9.22: the system is short of memory: every tab that may sleep does. */
+    /** The system is short of memory: every tab that may sleep does. */
     fun sleepAllBackground(): Int {
         val victims = tabs.filter { canSleep(it) }
         victims.forEach { sleep(it) }
@@ -786,7 +795,10 @@ class TabManager(private val context: Context) {
     }
 
     private fun destroy(tab: Tab) {
+        tab.gmBridge?.dispose()
+        tab.gmBridge = null
         val wv = tab.webView ?: return
+        com.zephyr.browser.userscripts.ScriptInjector.detach(wv)
         try {
             (wv.parent as? ViewGroup)?.removeView(wv)
             wv.stopLoading()
@@ -835,36 +847,33 @@ class TabManager(private val context: Context) {
 
     fun domainSettingFor(host: String): com.zephyr.browser.db.DomainSettingsEntity? = runBlockingDomain(host)
 
-    // ---------------- session persistence ----------------
-    // v1.7.7 FIX (user: «свернул браузер на экране вкладок — вернулся на главную»):
-    // the OLD save went through DataStore's ASYNC editor — a process kill right after
-    // onPause could land BEFORE the write, wiping the whole session (fresh start = home).
-    // The session is now ALSO written to a plain file SYNCHRONOUSLY (few KB, sub-ms),
-    // and it carries the CURRENT tab id + the switcher-open flag + pinned flags + the
-    // group registry, so a kill anywhere restores the exact state (page or switcher).
+    // Session persistence ---------------- FIX: the OLD save went through DataStore's
+    // ASYNC editor — a process kill right after onPause could land BEFORE the write,
+    // wiping the whole session (fresh start = home). The session is now ALSO written to a
+    // plain file SYNCHRONOUSLY (few KB, sub-ms), and it carries the CURRENT tab id + the
+    // switcher-open flag + pinned flags + the group registry, so a kill anywhere restores
+    // the exact state (page or switcher).
 
     private fun sessionFile(): File = File(context.filesDir, "session.json")
 
     fun saveSession() {
         try {
             val arr = JSONArray()
-            // v1.9.27: private tabs are never written to disk — they end with the
-            // process (their profile is wiped at the next start anyway)
+            // Private tabs are never written to disk — they end with the process
+            // (their profile is wiped at the next start anyway)
             for (t in tabs) {
                 if (t.incognito) continue
                 arr.put(JSONObject().apply {
-                    put("id", t.id)   // v1.4.2 FIX 4: stable ids → persisted thumbnails match after restart
-                    // v1.9.23 (user: «нажал домой, закрыл браузер — открывается
-                    // гугл, а не домашняя»): the tab is saved as what it SHOWS; the
-                    // page under the home screen goes in its own field, for the
-                    // «Продолжить» card only
+                    put("id", t.id)   // Stable ids → persisted thumbnails match after restart
+                    // The tab is saved as what it SHOWS; the page under the home
+                    // screen goes in its own field, for the "Continue" card only
                     put("url", t.pageUrlSnapshot.ifEmpty { t.startUrl })
                     t.pageUnderHome?.let { put("under", it) }
-                    put("lu", t.lastUsed)   // v1.9.23: «Продолжить» = the most recent tab, also after a restart
+                    put("lu", t.lastUsed)   // "Continue" = the most recent tab, also after a restart
                     put("incognito", t.incognito)
                     put("desktop", t.desktop)
-                    if (t.group.isNotEmpty()) put("g", t.group)   // v1.7.6: tab groups
-                    if (t.pinned) put("p", true)   // v1.7.7: pinned tabs
+                    if (t.group.isNotEmpty()) put("g", t.group)   // Tab groups
+                    if (t.pinned) put("p", true)   // Pinned tabs
                     // position memory: where the user stopped reading (live WebView first, else last known)
                     val sy = try { t.webView?.scrollY ?: t.scrollY } catch (_: Exception) { t.scrollY }
                     if (sy > 0) put("sy", sy)
@@ -872,12 +881,12 @@ class TabManager(private val context: Context) {
             }
             val root = JSONObject().apply {
                 put("tabs", arr)
-                current?.takeIf { !it.incognito }?.let { put("cur", it.id) }   // v1.7.7: WHICH tab was open
-                put("sw", switcherOpen)              // v1.7.7: switcher on screen?
+                current?.takeIf { !it.incognito }?.let { put("cur", it.id) }   // WHICH tab was open
+                put("sw", switcherOpen)              // Switcher on screen?
                 val gs = JSONArray()
                 for (g in groupNames) gs.put(g)
-                put("groups", gs)                    // v1.7.7: empty-group registry
-                // v1.7.8: emoji+color badges: {name: [emoji, colorInt]}
+                put("groups", gs)                    // Empty-group registry
+                // Emoji+color badges: {name: [emoji, colorInt]}
                 if (groupMeta.isNotEmpty()) {
                     val gm = JSONObject()
                     for ((name, meta) in groupMeta) {
@@ -900,13 +909,12 @@ class TabManager(private val context: Context) {
         } catch (_: Exception) {}
     }
 
-    /** v1.7.7: id of the tab that should be selected after a restore (0 = first non-private). */
+    /** Id of the tab that should be selected after a restore (0 = first non-private). */
     var restoreCurrentId: Long = 0
-    /** v1.7.7: whether the switcher overlay was on screen when the session was saved. */
+    /** Whether the switcher overlay was on screen when the session was saved. */
     var restoreSwitcherOpen: Boolean = false
 
-    /** v1.9.27 (user: «закрыл инкогнито — открылась первая вкладка, википедия»):
-     *  the tab to show after a restore — the saved current one, else the normal tab
+    /**  the tab to show after a restore — the saved current one, else the normal tab
      *  used LAST (not the first in the list), else whatever there is. */
     fun restoreSelection(restored: List<Tab>): Tab =
         restored.firstOrNull { it.id == restoreCurrentId && !it.incognito }
@@ -938,8 +946,8 @@ class TabManager(private val context: Context) {
                 val o = arr.getJSONObject(i)
                 val t = restoreTab(o.optString("url"), o.optBoolean("incognito"), o.optLong("id", 0))
                 t.desktop = o.optBoolean("desktop", Prefs.desktopDefault)
-                t.group = o.optString("g", "")   // v1.7.6: tab groups survive restarts
-                t.pinned = o.optBoolean("p", false)   // v1.7.7: pinned tabs survive restarts
+                t.group = o.optString("g", "")   // Tab groups survive restarts
+                t.pinned = o.optBoolean("p", false)   // Pinned tabs survive restarts
                 t.scrollY = o.optInt("sy", 0)
                 t.pendingScrollRestore = t.scrollY > 0
                 t.lastUsed = o.optLong("lu", t.lastUsed)
@@ -954,7 +962,7 @@ class TabManager(private val context: Context) {
                     val g = gs.optString(i)
                     if (g.isNotEmpty() && !groupNames.contains(g)) groupNames.add(g)
                 }
-                // v1.7.8: group badges
+                // Group badges
                 val gm = root.optJSONObject("gm")
                 if (gm != null) {
                     for (key in gm.keys()) {

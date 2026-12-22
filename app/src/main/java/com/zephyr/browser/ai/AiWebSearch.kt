@@ -8,11 +8,10 @@ import java.net.URLEncoder
 import java.util.zip.GZIPInputStream
 
 /**
- * v1.7.30: the AI Assistant's window onto the live web.
+ * The AI Assistant's window onto the live web.
  *
- * User: «хочу, чтобы помощник мог выйти в интернет, чтобы ответы были точные —
- * спрошу, какое сейчас время, а он не говорит». A language model has a training
- * cutoff and no clock, so anything current is a guess. Two things fix that:
+ * . A language model has a training cutoff and no clock, so anything current is
+ * a guess. Two things fix that:
  *
  *  1. the current date/time is injected into every request (see AiClient);
  *  2. the model can CALL these functions — [search] runs a DuckDuckGo query and
@@ -78,7 +77,7 @@ object AiWebSearch {
 
     /** Fetch [url] and return its readable text, capped at [maxChars]. Blocking. */
     fun readPage(url: String, maxChars: Int = 6000): String {
-        val html = fetch(url) ?: return "[страницу не удалось открыть]"
+        val html = fetch(url) ?: return "[the page could not be opened]"
         // drop everything that is not prose
         var body = html
         for (tag in listOf("script", "style", "noscript", "svg", "head", "nav", "footer")) {
@@ -103,7 +102,7 @@ object AiWebSearch {
     private fun fetch(url: String): String? {
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            conn = com.zephyr.browser.Net.open(url).apply {
                 requestMethod = "GET"
                 instanceFollowRedirects = true
                 connectTimeout = 12000
@@ -144,7 +143,7 @@ object AiWebSearch {
 
     /** Render results as the compact text block the model gets back. */
     fun format(results: List<Result>): String {
-        if (results.isEmpty()) return "Поиск не дал результатов."
+        if (results.isEmpty()) return "The search found nothing."
         return results.mapIndexed { i, r ->
             "[${i + 1}] ${r.title}\n${r.url}\n${r.snippet}"
         }.joinToString("\n\n")

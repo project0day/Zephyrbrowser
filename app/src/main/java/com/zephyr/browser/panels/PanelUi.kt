@@ -76,11 +76,11 @@ object PanelUi {
     fun fieldWrap(edit: TextInputEditText): TextInputLayout = edit.tag as TextInputLayout
 
     /**
-     * v1.5.0: dialog field with a FLOATING label + in-field placeholder.
-     * Replaces the broken pattern `dialogField(...).apply { hint = "MM/YY" }` — a hint set
-     * on the EditText AFTER it is wrapped by TextInputLayout overlaps the typed text
-     * (the layout cannot float it). Here the label floats on the layout and the
-     * placeholder only shows while the field is empty.
+     * Dialog field with a FLOATING label + in-field placeholder. Replaces the broken
+     * pattern `dialogField(...).apply { hint = "MM/YY" }` — a hint set on the EditText
+     * AFTER it is wrapped by TextInputLayout overlaps the typed text (the layout cannot
+     * float it). Here the label floats on the layout and the placeholder only shows while
+     * the field is empty.
      */
     fun dialogFieldLabeled(
         ctx: Context,
@@ -108,7 +108,7 @@ object PanelUi {
         return edit
     }
 
-    /** v1.9.22 (user: «тапаю по полю — оно меняется в другой цвет»): a focused field
+    /** A focused field
      *  took the XML theme's colorPrimary — not the accent / user theme in use. */
     private fun accentize(layout: TextInputLayout) {
         if (Prefs.customAccent == 0) return
@@ -118,11 +118,11 @@ object PanelUi {
         layout.setEndIconTintList(android.content.res.ColorStateList.valueOf(a))
     }
 
-    /** v1.7.1: custom accent when set, else theme colorPrimary — panels chrome follows it. */
+    /** Custom accent when set, else theme colorPrimary — panels chrome follows it. */
     fun accent(ctx: Context): Int =
         Prefs.accentOrDefault(themedColor(ctx, com.zephyr.browser.R.attr.colorPrimary))
 
-    /** Section header (small colored caps label). v1.7.1: follows the custom accent. */
+    /** Section header (small colored caps label). Follows the custom accent. */
     fun sectionHeader(ctx: Context, title: String): TextView = TextView(ctx).apply {
         text = title
         textSize = 12f
@@ -187,7 +187,7 @@ object PanelUi {
 
     /** Empty-state text. */
     /**
-     * v1.7.90: the one empty state.
+     * The one empty state.
      *
      * An empty list is the worst place to say nothing. Some panels had a single
      * grey line, some had a full icon-title-hint block, and a few had nothing at
@@ -262,7 +262,7 @@ object PanelUi {
     }
 
     // =====================================================================
-    // v1.4.1 premium list framework: card rows, thumbnails, swipe-to-dismiss
+    // premium list framework: card rows, thumbnails, swipe-to-dismiss
     // =====================================================================
 
     /** Rounded pill background for search fields in panels. */
@@ -280,7 +280,7 @@ object PanelUi {
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
-    // v1.7.7: shared premium surfaces (reader library cards etc.)
+    // Shared premium surfaces (reader library cards etc.)
     fun rounded(ctx: Context, radiusDp: Int): GradientDrawable = cardBg(ctx, radiusDp)
     fun roundedFill(ctx: Context, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
@@ -304,7 +304,7 @@ object PanelUi {
     fun cardBg(ctx: Context, radiusDp: Int = 16): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = ctx.dp(radiusDp).toFloat()
-        // v1.9.16 (user: «не нравятся контуры в пунктах»): no hairline — soft tonal fill
+        // No hairline — soft tonal fill
         setColor(tonal(ctx))
     }
 
@@ -370,7 +370,7 @@ object PanelUi {
         gravity = Gravity.CENTER
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            // v1.7.1: 12% custom accent when overridden, theme container otherwise
+            // 12% custom accent when overridden, theme container otherwise
             setColor(if (Prefs.customAccent != 0)
                 (accent(ctx) and 0x00FFFFFF) or 0x20000000
             else themedColor(ctx, com.zephyr.browser.R.attr.colorPrimaryContainer, 0x1F1A73E8.toInt()))
@@ -510,26 +510,20 @@ object PanelUi {
         return wrap
     }
 
-    // ------------------------------------------------------------------
-    // v1.7.8: dismissable explanation banners
-    // v1.7.9: PREMIUM aurora redesign; v1.7.14: made STATIC (light sweep removed)
+    // Dismissable explanation banners PREMIUM aurora redesign; made STATIC (light
+    // sweep removed)
     // ------------------------------------------------------------------
 
-    /** v1.7.9 PREMIUM REDESIGN (user: «Все подсказки которые ты сделал они мега
-     *  страшные!!!!! в какойто обводке круглой! что за дичь?? неужели нельзя
-     *  сделать красивые макеты градиентные с анимациями света взади или еще
-     *  чтото придумать красивое!!! я сказал премиум качество а не топорное
-     *  тап ляп!! переделай!!»): the old hairline-stroke card is gone. This now
-     *  builds an "aurora" insight card — a deep violet→indigo→teal gradient
-     *  (theme-agnostic, works on light and dark), two soft STATIC glow blobs
-     *  behind the text, a frosted icon chip and a frosted ripple close pill.
-     *  v1.7.14 (user: «анимация прохода прожектора убери её, не красиво»): ALL
-     *  continuous animation is GONE — the periodic skewed light sweep and the
+    /** The old hairline-stroke card is gone. This now builds an "aurora"
+     *  insight card — a deep violet→indigo→teal gradient (theme-agnostic, works
+     *  on light and dark), two soft STATIC glow blobs behind the text, a
+     *  frosted icon chip and a frosted ripple close pill. ALL continuous
+     *  animation is GONE — the periodic skewed light sweep and the
      *  drifting/breathing blob animators were removed; the blobs stay as static
      *  decoration, so the card keeps its premium depth with zero motion.
      *  Entrance is still a fade+rise; dismissal is still a fade+slide. API
-     *  unchanged: returns null when [key] was already dismissed — existing
-     *  call sites need no edits. */
+     *  unchanged: returns null when [key] was already dismissed — existing call
+     *  sites need no edits. */
     fun hintBanner(ctx: Context, key: String, iconRes: Int, title: String, body: String): View? {
         if (Prefs.isHintDismissed(key)) return null
         val dp = { v: Int -> (v * ctx.resources.displayMetrics.density + 0.5f).toInt() }
@@ -645,7 +639,7 @@ object PanelUi {
         card.addView(glowLayer)
         card.addView(content)
 
-        // ── 4. lifecycle: entrance on first attach (v1.7.14 — no continuous animators)
+        // ── 4. lifecycle: entrance on first attach
         //        the entrance anim is cancelled on detach — leak-safe ───────────────────
         var entered = false
         card.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings → Site settings and the site sheet (SiteSetting). -->
+<resources>
+    <string name="ss_location">Posizione</string>
+    <string name="ss_camera">Fotocamera</string>
+    <string name="ss_mic">Microfono</string>
+    <string name="ss_motion">Sensori di movimento</string>
+    <string name="ss_clipboard">Appunti</string>
+    <string name="ss_sound">Audio</string>
+    <string name="ss_downloads">Download automatici</string>
+    <string name="ss_protected">Contenuti protetti</string>
+    <string name="ss_js">JavaScript</string>
+    <string name="ss_images">Immagini</string>
+    <string name="ss_popups">Popup e reindirizzamenti</string>
+    <string name="ss_cookies">Cookie</string>
+    <string name="ss_desktop">Sito desktop</string>
+    <string name="ss_location_about">I siti chiedono prima di usare la tua posizione. Scegli se possono chiederlo.</string>
+    <string name="ss_camera_about">I siti chiedono prima di usare la fotocamera, per esempio per le videochiamate.</string>
+    <string name="ss_mic_about">I siti chiedono prima di usare il microfono, per esempio per chiamate e dettatura.</string>
+    <string name="ss_motion_about">I siti possono leggere i sensori di movimento e orientamento, per esempio in giochi e mappe. Bloccarli impedisce anche il tracciamento tramite i movimenti del dispositivo.</string>
+    <string name="ss_clipboard_about">I siti possono leggere e scrivere gli appunti con i loro script. Il tuo copia e incolla funziona sempre.</string>
+    <string name="ss_sound_about">I siti possono riprodurre audio. Su un sito silenziato i contenuti vengono riprodotti senza audio.</string>
+    <string name="ss_downloads_about">Cosa succede quando un sito avvia un download: chiedere, scaricare subito o rifiutare.</string>
+    <string name="ss_protected_about">Video e musica con licenza (DRM). La riproduzione permette al sito di identificare questo dispositivo.</string>
+    <string name="ss_js_about">La maggior parte dei siti richiede JavaScript. Senza, le pagine sono più veloci e sicure ma spesso non funzionano.</string>
+    <string name="ss_images_about">Mostra le immagini delle pagine. Senza risparmi dati.</string>
+    <string name="ss_popups_about">I siti possono aprire nuove finestre e reindirizzarti. Bloccarli ferma gran parte della pubblicità molesta.</string>
+    <string name="ss_cookies_about">I siti possono salvare cookie: accessi, carrelli, impostazioni. Senza, esci dalla maggior parte degli account.</string>
+    <string name="ss_desktop_about">Richiedi la versione desktop delle pagine invece di quella mobile.</string>
+    <string name="st_ask">Chiedi</string>
+    <string name="st_allow">Consentito</string>
+    <string name="st_block">Bloccato</string>
+    <string name="st_muted">Senza audio</string>
+    <string name="st_on">Attivo</string>
+    <string name="st_off">Disattivo</string>
+    <string name="st_default">Predefinito: %1$s</string>
+    <string name="ss_group_permissions">Autorizzazioni</string>
+    <string name="ss_group_content">Contenuti</string>
+    <string name="ss_all_sites">Tutti i siti</string>
+    <string name="ss_default_title">Predefinito per tutti i siti</string>
+    <string name="ss_exceptions">Eccezioni per i siti</string>
+    <string name="ss_no_exceptions">Qui nessun sito ha impostazioni proprie. Modifica un sito dal lucchetto nella barra degli indirizzi o aggiungilo qui sotto.</string>
+    <string name="ss_add_site">Aggiungi sito</string>
+    <string name="ss_remove">Rimuovi</string>
+    <string name="ss_reset_site">Reimposta le impostazioni del sito</string>
+    <string name="ss_reset_all">Reimposta tutti i siti</string>
+    <string name="ss_reset_all_msg">Tutti i siti useranno di nuovo i valori predefiniti.</string>
+    <string name="ss_unsupported">Notifiche, NFC, USB, Bluetooth e sincronizzazione in background non esistono in Android WebView: nessun sito può usarli in questo browser.</string>
+    <string name="ss_download_blocked">%1$s non può scaricare file</string>
+    <string name="ss_security_sum">Fotocamera, microfono, posizione, audio e altro, per ogni sito</string>
+    <string name="ss_all_settings">Tutte le impostazioni dei siti</string>
+    <plurals name="ss_sites_count">
+        <item quantity="one">%d sito con impostazioni proprie</item>
+        <item quantity="other">%d siti con impostazioni proprie</item>
+    </plurals>
+</resources>

@@ -21,9 +21,8 @@ import java.io.BufferedReader
 import java.io.File
 
 /**
- * v1.7.5: one-file backup/restore of the user's browser data.
- * v1.7.6 (user: «в резервную копию будем расширять возможности — копия чего:
- *  истории, конфигурации, VPN итд»): WHAT goes into the copy is now user-selected
+ * One-file backup/restore of the user's browser data.
+ *  WHAT goes into the copy is now user-selected
  *  (Prefs.backupInclude: bookmarks / quick tiles / history / settings / VPN
  *  configs), and AUTO-BACKUP writes weekly into the public Downloads/Zephyr
  *  folder via MediaStore ([exportAuto]) — no SAF picker, notification afterwards.
@@ -57,7 +56,7 @@ object BackupManager {
             // bookmarks, settings, history — still exports either way, so a
             // plain backup is still a plain backup.
             val includeVault = filePassword.isNotEmpty()
-            val json = buildJson(ctx, includePasswords = includeVault)
+            val json = buildJson(ctx, includeSecrets = includeVault)
             val bytes = json.toString(2).toByteArray(Charsets.UTF_8)
             val outBytes = if (filePassword.isNotEmpty()) encryptFile(bytes, filePassword) else bytes
             ctx.contentResolver.openOutputStream(uri, "wt")?.use { os ->
@@ -70,7 +69,7 @@ object BackupManager {
         }
     }
 
-    /** v1.7.7: AES-256-GCM file encryption — key = PBKDF2(password, salt, 120k).
+    /** AES-256-GCM file encryption — key = PBKDF2(password, salt, 120k).
      *  Output: JSON envelope {format, version, enc, salt, iv, payload(b64)}. */
     private fun encryptFile(plain: ByteArray, password: String): ByteArray {
         val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
@@ -90,7 +89,7 @@ object BackupManager {
         return env.toString(2).toByteArray(Charsets.UTF_8)
     }
 
-    /** v1.7.7: decrypts an envelope produced by [encryptFile]; null on wrong password. */
+    /** Decrypts an envelope produced by [encryptFile]; null on wrong password. */
     private fun decryptFile(text: String, password: String): ByteArray? = try {
         val env = JSONObject(text)
         if (env.optString("enc") != "AES-256-GCM") null
@@ -111,18 +110,18 @@ object BackupManager {
         return javax.crypto.spec.SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
     }
 
-    /** v1.7.7: is this backup file password-protected? (peeks the header only) */
+    /** Is this backup file password-protected? (peeks the header only) */
     fun isEncrypted(text: String): Boolean = try {
         JSONObject(text).optString("enc").isNotEmpty()
     } catch (_: Exception) { false }
 
-    /** v1.7.6: writes the backup into the PUBLIC Downloads/Zephyr folder (MediaStore
+    /** Writes the backup into the PUBLIC Downloads/Zephyr folder (MediaStore
      *  on API 29+, classic external dir on older devices). @return the display name
      *  or null on failure. Used by the weekly auto-backup. */
     suspend fun exportAuto(ctx: Context): String? = withContext(Dispatchers.IO) {
         try {
-            // v1.7.7: NEVER write decrypted passwords into the unencrypted auto file
-            val json = buildJson(ctx, includePasswords = false)
+            // NEVER write decrypted passwords into the unencrypted auto file
+            val json = buildJson(ctx, includeSecrets = false)
             val name = "zephyr-backup-" +
                 java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".json"
             val uri: Uri?
@@ -151,11 +150,13 @@ object BackupManager {
         }
     }
 
-    /** Builds the backup JSON honoring the include toggles.
-     *  v1.7.7: [includePasswords] false (auto-backup → plaintext file in the PUBLIC
-     *  Downloads folder!) silently drops the vault section — passwords only ever go
-     *  into a user-picked file, ideally password-encrypted. */
-    private suspend fun buildJson(ctx: Context, includePasswords: Boolean = true): JSONObject {
+    /**
+     * Builds the backup JSON honoring the include toggles.
+     * [includeSecrets]: passwords, cards and VPN configs (they hold private keys).
+     * Only a file encrypted with the user's password may carry them; a plain file
+     * (the weekly one lands in the public Downloads folder) never does.
+     */
+    private suspend fun buildJson(ctx: Context, includeSecrets: Boolean): JSONObject {
         val db = AppDb.get(ctx)
         val inc = Prefs.backupInclude
         val out = JSONObject()
@@ -201,12 +202,11 @@ object BackupManager {
             out.put("settings", settingsSnapshot())
         }
 
-        // v1.7.7 (user: «бэкап паролей в общий JSON + шифрование паролем файла»):
-        // passwords (decrypted via VaultCrypto), payments and autofill profiles —
+        // Passwords (decrypted via VaultCrypto), payments and autofill profiles —
         // the file itself can then be AES-GCM encrypted with a user password
         // (export(ctx, uri, password)); even without it the vault data lives
         // encrypted-at-rest in the app, and a merge-safe import dedupes everything.
-        if ("pw" in inc && includePasswords) {
+        if ("pw" in inc && includeSecrets) {
             val pws = ArrayList<JSONObject>()
             for (p in try { db.passwordDao().allOnce() } catch (_: Exception) { emptyList() }) {
                 val plain = try { com.zephyr.browser.VaultCrypto.decrypt(p.passwordEnc) ?: "" } catch (_: Exception) { "" }
@@ -237,8 +237,8 @@ object BackupManager {
             out.put("autofill", JSONArray(fills))
         }
 
-        // v1.7.6: VPN (WireGuard/Amnezia) .conf configs, base64
-        if ("vpn" in inc) {
+        // VPN (WireGuard/Amnezia) .conf configs, base64
+        if ("vpn" in inc && includeSecrets) {
             val vpn = ArrayList<JSONObject>()
             try {
                 val wgDir = File(ctx.filesDir, "wireguard")
@@ -283,6 +283,11 @@ object BackupManager {
         put("openInApps", Prefs.openInApps)
         put("adBlockMode", Prefs.adBlockMode)
         put("youtubeAdBlock", Prefs.youtubeAdBlock)
+        put("quicRequests", Prefs.quicRequests)
+        put("speedWarmUp", Prefs.speedWarmUp)
+        put("speedPreconnect", Prefs.speedPreconnect)
+        put("speedPrerender", Prefs.speedPrerender)
+        put("siteDefaults", JSONObject(Prefs.siteDefaults as Map<*, *>))
         put("sbSponsor", Prefs.sbSponsor)
         put("sbSelfpromo", Prefs.sbSelfpromo)
         put("sbInteraction", Prefs.sbInteraction)
@@ -385,7 +390,7 @@ object BackupManager {
                 } catch (_: Exception) {}
             }
 
-            // v1.7.6: VPN configs back into filesDir/wireguard (merge-safe by name)
+            // VPN configs back into filesDir/wireguard (merge-safe by name)
             val vArr = root.optJSONArray("vpn") ?: JSONArray()
             for (i in 0 until vArr.length()) {
                 try {
@@ -399,7 +404,7 @@ object BackupManager {
                 } catch (_: Exception) {}
             }
 
-            // v1.7.7: passwords (skip origin+username dupes), payments, autofill
+            // Passwords (skip origin+username dupes), payments, autofill
             val pwArr = root.optJSONArray("passwords") ?: JSONArray()
             for (i in 0 until pwArr.length()) {
                 try {
@@ -479,6 +484,13 @@ object BackupManager {
         try { if (s.has("openInApps")) Prefs.setOpenInApps(s.getInt("openInApps")) } catch (_: Exception) {}
         try { if (s.has("adBlockMode")) Prefs.setAdBlockMode(s.getInt("adBlockMode")) } catch (_: Exception) {}
         try { if (s.has("youtubeAdBlock")) Prefs.setYoutubeAdBlock(s.getBoolean("youtubeAdBlock")) } catch (_: Exception) {}
+        try { if (s.has("quicRequests")) Prefs.setQuicRequests(s.getBoolean("quicRequests")) } catch (_: Exception) {}
+        try { if (s.has("speedWarmUp")) Prefs.setSpeedWarmUp(s.getBoolean("speedWarmUp")) } catch (_: Exception) {}
+        try { if (s.has("speedPreconnect")) Prefs.setSpeedPreconnect(s.getBoolean("speedPreconnect")) } catch (_: Exception) {}
+        try { if (s.has("speedPrerender")) Prefs.setSpeedPrerender(s.getBoolean("speedPrerender")) } catch (_: Exception) {}
+        try {
+            s.optJSONObject("siteDefaults")?.let { o -> Prefs.setSiteDefaults(o.keys().asSequence().associateWith { o.getInt(it) }) }
+        } catch (_: Exception) {}
         try { if (s.has("jsEnabled")) Prefs.setJs(s.getBoolean("jsEnabled")) } catch (_: Exception) {}
         try { if (s.has("cookiesEnabled")) Prefs.setCookies(s.getBoolean("cookiesEnabled")) } catch (_: Exception) {}
         try { if (s.has("thirdPartyCookies")) Prefs.setThirdPartyCookies(s.getBoolean("thirdPartyCookies")) } catch (_: Exception) {}

@@ -5,8 +5,6 @@ import android.os.Looper
 import android.webkit.WebView
 
 /**
- * v1.9.22 (user: «жму на плей — страница обновляется, со второго раза играет»).
- *
  * Players on movie sites catch the first tap with window.open(ad). Before,
  * the popup tab was selected at once and then closed when its URL turned out
  * to be an ad. The user saw the page swapped out and back, which looks like

@@ -9,8 +9,6 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * v1.9.23 (user: «сделать дозатор появления ответа не резко а потихоньку»).
- *
  * The network hands a streamed answer over in uneven chunks — nothing for a
  * second, then three lines at once. Painting each chunk as it lands makes the
  * text jump. This sits between the stream and the TextView: [update] only

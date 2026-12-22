@@ -15,26 +15,23 @@ import kotlin.math.min
  * player) keep the size they had on screen and are DRAWN scaled down, cropped
  * to the video.
  *
- * v1.9.23 (user: «ютуб в плавающем: нажал плей — секунду играет и пауза»):
  * YouTube takes a page laid out at the size of a small window for a
  * picture-in-picture window and pauses it for anyone without Premium, so the
  * page is never laid out at the mini size.
  *
- * v1.9.26 (user: «после плавающего на ютубе снизу выезжает пустая панель»):
- * since M139 WebView shrinks the page's visible area by however far its
- * bottom reaches past the window's bottom — measured from where the view sits,
- * at its full, unscaled height — and does not grow it back when the view
- * returns. A full-size page scaled down with view transforms, in a window
- * near the bottom of the screen, reached far past it (measured: window at
- * y=874, player 2306 tall → 780 px → a 296 css px band). So the children are
- * not transformed: they are LAID OUT so their bottom never passes the
- * window's (top-aligned with it, or as low as fits), re-placed before every
- * frame as the window moves, and only the drawing and the touches go through
- * the scale-and-crop. Every child keeps its exact size (no relayout for the
- * page), the window shows the region where the video is: the top
- * [aspect]-shaped band of a page whose video is pinned to the top
- * (MediaControls focus mode), or the middle one of a fullscreen player
- * ([centered]).
+ * Since M139 WebView shrinks the page's visible area by however far its bottom
+ * reaches past the window's bottom — measured from where the view sits, at its
+ * full, unscaled height — and does not grow it back when the view returns. A
+ * full-size page scaled down with view transforms, in a window near the bottom
+ * of the screen, reached far past it (measured: window at y=874, player 2306
+ * tall → 780 px → a 296 css px band). So the children are not transformed:
+ * they are LAID OUT so their bottom never passes the window's (top-aligned
+ * with it, or as low as fits), re-placed before every frame as the window
+ * moves, and only the drawing and the touches go through the scale-and-crop.
+ * Every child keeps its exact size (no relayout for the page), the window
+ * shows the region where the video is: the top [aspect]-shaped band of a page
+ * whose video is pinned to the top (MediaControls focus mode), or the middle
+ * one of a fullscreen player ([centered]).
  */
 class FloatStage(
     context: Context,

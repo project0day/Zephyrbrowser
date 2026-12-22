@@ -15,8 +15,8 @@ import android.text.style.UnderlineSpan
 import android.view.View
 
 /**
- * v1.7.25: tiny Markdown → Spannable renderer for AI replies.
- * Supports: # headers, **bold**, *italic*, `inline code`, ```code blocks```,
+ * Tiny Markdown → Spannable renderer for AI replies. Supports: # headers,
+ * **bold**, *italic*, `inline code`, ```code blocks```,
  * - / * bullets, 1. numbered lists, [text](url) links and bare autolinks.
  * Links are real [ClickableSpan]s so a tap opens the page in the browser.
  */
@@ -33,9 +33,8 @@ object AiMarkdown {
         codeBg: Int,
         onLink: (String) -> Unit,
         /**
-         * v1.7.49: tap handler for a filesystem path found in the answer
-         * (user: «пусть путь будет кликабельным и открывает Файлы прямо на
-         * этом файле»). Null leaves paths as plain text.
+         * Tap handler for a filesystem path found in the answer. Null
+         * leaves paths as plain text.
          */
         onPath: ((String) -> Unit)? = null
     ): CharSequence {
@@ -98,7 +97,7 @@ object AiMarkdown {
             sb.append('\n')
         }
 
-        // v1.7.49: absolute device paths become tappable
+        // Absolute device paths become tappable
         if (onPath != null) linkifyPaths(sb, linkColor, onPath)
 
         // trailing newline trim
@@ -112,7 +111,7 @@ object AiMarkdown {
     )
 
     /**
-     * v1.7.49: turn filesystem paths in an answer into taps.
+     * Turn filesystem paths in an answer into taps.
      *
      * The assistant finds a file and prints where it is — and the user was left
      * to memorise the path and hunt for it by hand. Each path is now a link

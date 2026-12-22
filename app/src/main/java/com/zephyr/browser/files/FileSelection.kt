@@ -28,8 +28,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * v1.9.23 (user: «режим выделения в Файлах — Копировать, Сжать в ZIP, В корзину»).
- *
  * Long-press on a storage or media row starts a selection; the list then
  * toggles rows on tap and a floating bar acts on all of them at once. This file
  * holds the parts that do not need the activity: what a picked row is, the
@@ -58,7 +56,7 @@ sealed class Picked {
 class FileSelection {
     private val picked = LinkedHashMap<String, Picked>()
 
-    /** Copied rows waiting for «Вставить сюда»; null when nothing is copied. */
+    /** Copied rows waiting for "Paste here"; null when nothing is copied. */
     var clip: List<Picked>? = null
 
     val active: Boolean get() = picked.isNotEmpty()
@@ -264,10 +262,10 @@ class SelectionMark(
 }
 
 /**
- * The selection's views: a header that replaces the screen title («3 выбрано»,
- * «Все»), a floating action bar (copy / zip / share / trash) and a floating
- * paste bar while something is copied. They only show state and report taps;
- * the activity does the work.
+ * The selection's views: a header that replaces the screen title, a floating
+ * action bar (copy / zip / share / trash) and a floating paste bar while
+ * something is copied. They only show state and report taps; the activity does
+ * the work.
  */
 class FileSelectionBars(private val ctx: Context, private val host: Host) {
 

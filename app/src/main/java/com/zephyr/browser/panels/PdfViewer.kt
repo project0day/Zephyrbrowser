@@ -15,10 +15,10 @@ import com.zephyr.browser.R
 import java.io.File
 
 /**
- * v1.7.74: look at a PDF without leaving the app.
+ * Look at a PDF without leaving the app.
  *
  * The workspace exists so a document the assistant produced can be checked
- * immediately, and "это не текстовый файл" defeated exactly that. Android's own
+ * immediately, and "this is not a text file" defeated exactly that. Android's own
  * PdfRenderer draws the pages; there is no library and no dependency involved.
  *
  * Pages are rendered one at a time as they are needed rather than all at once:

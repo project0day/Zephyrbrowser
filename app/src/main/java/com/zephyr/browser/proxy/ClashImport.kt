@@ -1,11 +1,10 @@
 package com.zephyr.browser.proxy
 
 /**
- * v1.9.27 (user: «генерирую конфиг AmneziaWG, копирую, сохраняю .conf — "некорректный
- * конфиг"»): many generators (WARP, Telegram channels) hand out configs for
- * Clash / Mihomo — a YAML file with `proxies:`, `proxy-groups:` and `rules:`. Its
- * `type: wireguard` proxies hold exactly what a WireGuard / AmneziaWG `.conf` holds,
- * so each one becomes a profile of its own here.
+ * Many generators (WARP, Telegram channels) hand out configs for Clash / Mihomo — a
+ * YAML file with `proxies:`, `proxy-groups:` and `rules:`. Its `type: wireguard`
+ * proxies hold exactly what a WireGuard / AmneziaWG `.conf` holds, so each one
+ * becomes a profile of its own here.
  *
  * Mapping (Mihomo's field names → the `.conf` keys the engine reads):
  *  private-key → PrivateKey · ip / ipv6 → Address · dns → DNS · mtu → MTU ·

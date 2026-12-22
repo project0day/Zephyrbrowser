@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * v1.9.23: how fast each profile's server answers, for the VPN screen's list.
+ * How fast each profile's server answers, for the VPN screen's list.
  *
  * A WireGuard server only answers a handshake made with the profile's keys, so
  * the check is an ICMP echo to the Endpoint host — the system `ping` binary,

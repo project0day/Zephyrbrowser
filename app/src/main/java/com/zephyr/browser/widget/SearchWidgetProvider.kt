@@ -22,7 +22,7 @@ class SearchWidgetProvider : AppWidgetProvider() {
             return if (SearchEngines.builtIn.any { it.id == id }) id else "google"
         }
 
-        /** v1.7.82: the colour theme chosen for this particular widget. */
+        /** The colour theme chosen for this particular widget. */
         fun themeFor(context: Context, appWidgetId: Int): WidgetThemes.Theme =
             WidgetThemes.byId(
                 context.getSharedPreferences(SP, Context.MODE_PRIVATE)
@@ -61,7 +61,7 @@ class SearchWidgetProvider : AppWidgetProvider() {
         }
 
         private fun pi(context: Context, appWidgetId: Int, action: String, engine: String): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java).apply {
+            val intent = com.zephyr.browser.InternalEntry.intent(context).apply {
                 this.action = "com.zephyr.browser.widget.action.$action"
                 putExtra(MainActivity.EXTRA_ACTION, action)
                 putExtra(MainActivity.EXTRA_ENGINE, engine)

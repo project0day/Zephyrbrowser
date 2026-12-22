@@ -16,20 +16,20 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * AES-256-GCM vault crypto backed by Android Keystore.
  *
- * v1.7.0 CRITICAL FIX: since v1.3 encrypt() passed an explicit GCMParameterSpec(128, iv)
- * in ENCRYPT_MODE with a keystore key generated via setRandomizedEncryptionRequired(true).
- * AndroidKeyStore REJECTS caller-provided IVs for encryption
- * (InvalidAlgorithmParameterException "Caller-provided IV not permitted") — so EVERY
- * encrypt() threw on a real device: the save-password dialog's insert was swallowed by
- * `catch (_: Exception) {}` (silent no-op — user pressed "Да" and nothing was saved),
- * the passwords panel showed «Не удалось зашифровать пароль», and card saving failed the
- * same way. The fix: init the cipher WITHOUT an IV spec (the keystore generates a fresh
- * random IV, read back via cipher.iv), prepend that IV to the ciphertext. On any keystore
- * failure → delete the alias, regenerate, retry once → last resort: file-backed key
- * (32 random bytes in noBackupFilesDir) with an explicit IV and an "f:" ciphertext prefix.
- * Ciphertext format is otherwise unchanged (Base64(iv+ct)), so rows written by pre-v1.3
- * keystore keys still decrypt; decrypt() additionally tries the other backend once to
- * cover mixed history after a keystore wipe.
+ * Since v1.3 encrypt() passed an explicit GCMParameterSpec(128, iv) in ENCRYPT_MODE with a
+ * keystore key generated via setRandomizedEncryptionRequired(true). AndroidKeyStore
+ * REJECTS caller-provided IVs for encryption (InvalidAlgorithmParameterException
+ * "Caller-provided IV not permitted") — so EVERY encrypt() threw on a real device: the
+ * save-password dialog's insert was swallowed by `catch (_: Exception) {}` (silent no-op —
+ * user pressed "Yes" and nothing was saved), the passwords panel showed "Could not
+ * encrypt the password", and card saving failed the same way. The fix: init the cipher
+ * WITHOUT an IV spec (the keystore generates a fresh random IV, read back via cipher.iv),
+ * prepend that IV to the ciphertext. On any keystore failure → delete the alias,
+ * regenerate, retry once → last resort: file-backed key (32 random bytes in
+ * noBackupFilesDir) with an explicit IV and an "f:" ciphertext prefix. Ciphertext format
+ * is otherwise unchanged (Base64(iv+ct)), so rows written by pre-v1.3 keystore keys still
+ * decrypt; decrypt() additionally tries the other backend once to cover mixed history
+ * after a keystore wipe.
  */
 object VaultCrypto {
 
@@ -75,10 +75,10 @@ object VaultCrypto {
         return kg.generateKey()
     }
 
-    // v1.8.6: deleteKeystoreAlias() lived here and is gone rather than left
-    // unused. It wiped the alias so a failed encrypt could retry with a fresh
-    // key — which silently destroyed every password already stored under the
-    // old one (audit A-004). A dead helper for "recovery" is an invitation to
+    // DeleteKeystoreAlias() lived here and is gone rather than left unused.
+    // It wiped the alias so a failed encrypt could retry with a fresh key —
+    // which silently destroyed every password already stored under the old
+    // one (audit A-004). A dead helper for "recovery" is an invitation to
     // call it again; the recovery it offered was the loss.
 
     /**
