@@ -3330,7 +3330,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
             // while the omnibox was focused — github.com leaked into the fresh incognito
             // tab. Focus is never stolen here, only the text is cleared.
             val engine = Prefs.currentEngine()
-            omniboxInput.hint = getString(R.string.omnibox_engine_hint, getString(engine.nameRes))
+            omniboxInput.hint = getString(R.string.omnibox_engine_hint, SearchEngines.label(this, engine))
             omniboxInput.setText("")
             imgFavicon.visibility = View.GONE
         } else {
@@ -3765,9 +3765,9 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     // ---------------- engine actions ----------------
 
     private fun showEnginePicker() {
-        val engines = SearchEngines.builtIn
+        val engines = SearchEngines.choices()
         val current = Prefs.engineId
-        val names = engines.map { getString(it.nameRes) }.toTypedArray()
+        val names = engines.map { SearchEngines.label(this, it) }.toTypedArray()
         val checked = engines.indexOfFirst { it.id == current }.let { if (it < 0) 0 else it }
         ZDialogBuilder(this)
             .setTitle(R.string.search_engine)

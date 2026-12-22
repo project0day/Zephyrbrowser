@@ -63,10 +63,10 @@ class GeneralPrefsFragment : PrefsScreen() {
     }
 
     private fun search(ctx: Context, col: LinearLayout) {
-        val engine = try { getString(Prefs.currentEngine().nameRes) } catch (_: Exception) { "" }
+        val engine = try { com.zephyr.browser.SearchEngines.label(ctx, Prefs.currentEngine()) } catch (_: Exception) { "" }
         col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_search, getString(R.string.set_search_engine), engine) {
-            val engines = SearchEngines.builtIn
-            val names = engines.map { getString(it.nameRes) }.toTypedArray()
+            val engines = SearchEngines.choices()
+            val names = engines.map { SearchEngines.label(ctx, it) }.toTypedArray()
             val checked = engines.indexOfFirst { it.id == Prefs.engineId }.coerceAtLeast(0)
             ZDialogBuilder(ctx)
                 .setTitle(R.string.set_search_engine)
@@ -75,12 +75,17 @@ class GeneralPrefsFragment : PrefsScreen() {
                     d.dismiss()
                     rebuild()
                 }
-                .setNeutralButton(R.string.engine_custom) { _, _ -> customEngineDialog(ctx) }
+                .setNeutralButton(R.string.set_custom_engine_add) { _, _ -> customEngineDialog(ctx, null) }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         })
-        col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_globe, getString(R.string.set_custom_engine)) {
-            customEngineDialog(ctx)
+        col.addView(header(ctx, R.string.set_custom_engines))
+        for (e in Prefs.customEngines) {
+            col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_globe, e.name.ifBlank { getString(R.string.engine_custom) },
+                android.net.Uri.parse(e.url).host) { customEngineDialog(ctx, e) })
+        }
+        col.addView(SettingsUi.clickRow(ctx, R.drawable.ic_add, getString(R.string.set_custom_engine_add)) {
+            customEngineDialog(ctx, null)
         })
         col.addView(header(ctx, R.string.sx_suggestions))
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_search, getString(R.string.set_suggestions), getString(R.string.h_suggestions),
@@ -183,31 +188,42 @@ class GeneralPrefsFragment : PrefsScreen() {
         else -> getString(R.string.lang_system)
     }
 
-    private fun customEngineDialog(ctx: Context) {
-        val name = PanelUi.dialogField(ctx, getString(R.string.set_custom_engine_name), Prefs.customEngineName)
-        val url = PanelUi.dialogField(ctx, getString(R.string.set_custom_engine_url), Prefs.customEngineUrl)
+    /** Adds an engine ([edit] null) or edits / removes one the user added. */
+    private fun customEngineDialog(ctx: Context, edit: com.zephyr.browser.SearchEngines.Custom?) {
+        val name = PanelUi.dialogField(ctx, getString(R.string.set_custom_engine_name), edit?.name.orEmpty())
+        val url = PanelUi.dialogField(ctx, getString(R.string.set_custom_engine_url), edit?.url.orEmpty())
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ctx.dp(8), ctx.dp(4), ctx.dp(8), ctx.dp(4))
             addView(PanelUi.fieldWrap(name))
             addView(PanelUi.fieldWrap(url))
         }
-        ZDialogBuilder(ctx)
+        val dialog = ZDialogBuilder(ctx)
             .setTitle(R.string.set_custom_engine)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->
                 val n = name.text.toString().trim()
-                val u = url.text.toString().trim()
-                if (n.isNotEmpty() && u.contains("%s")) {
-                    Prefs.setCustomEngine(n, u)
-                    Prefs.setEngine("custom")
-                    rebuild()
-                } else {
-                    Toast.makeText(ctx, R.string.set_custom_engine_url, Toast.LENGTH_SHORT).show()
+                val template = com.zephyr.browser.SearchEngines.templateFrom(url.text.toString())
+                when {
+                    n.isEmpty() -> Toast.makeText(ctx, R.string.set_custom_engine_name, Toast.LENGTH_SHORT).show()
+                    template == null -> Toast.makeText(ctx, R.string.set_custom_engine_bad, Toast.LENGTH_LONG).show()
+                    else -> {
+                        val engine = com.zephyr.browser.SearchEngines.Custom(
+                            edit?.id ?: "custom-" + System.currentTimeMillis(), n, template)
+                        val list = Prefs.customEngines
+                        Prefs.setCustomEngines(if (edit == null) list + engine else list.map { if (it.id == edit.id) engine else it })
+                        Prefs.setEngine(engine.id)
+                        rebuild()
+                    }
                 }
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+        if (edit != null) dialog.setNeutralButton(R.string.delete) { _, _ ->
+            Prefs.setCustomEngines(Prefs.customEngines.filter { it.id != edit.id })
+            if (Prefs.engineId == edit.id) Prefs.setEngine(com.zephyr.browser.SearchEngines.google.id)
+            rebuild()
+        }
+        dialog.show()
     }
 }
 

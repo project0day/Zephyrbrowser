@@ -23,6 +23,7 @@ object Prefs {
         val engine = stringPreferencesKey("engine_id")
         val customEngineName = stringPreferencesKey("custom_engine_name")
         val customEngineUrl = stringPreferencesKey("custom_engine_url")
+        val customEngines = stringPreferencesKey("custom_engines")
         val theme = intPreferencesKey("theme_id")
         val homeBgColor = intPreferencesKey("home_bg_color")
         val homeBgColor2 = intPreferencesKey("home_bg_color2")
@@ -283,8 +284,7 @@ object Prefs {
 
     // ---- synchronous snapshot ----
     var engineId: String = "google"; private set
-    var customEngineName: String = ""; private set
-    var customEngineUrl: String = ""; private set
+    var customEngines: List<SearchEngines.Custom> = emptyList(); private set
     var themeId: Int = 0; private set
     var homeBgColor: Int = 0; private set           // 0 = none
     var homeBgColor2: Int = 0; private set          // Gradient end color, 0 = plain color
@@ -586,8 +586,12 @@ object Prefs {
     private fun applySnapshot(p: androidx.datastore.preferences.core.Preferences) {
         run {
             engineId = p[K.engine] ?: "google"
-            customEngineName = p[K.customEngineName] ?: ""
-            customEngineUrl = p[K.customEngineUrl] ?: ""
+            // the one engine of earlier versions becomes the first of the list
+            customEngines = SearchEngines.Custom.listFrom(p[K.customEngines]).ifEmpty {
+                val url = p[K.customEngineUrl].orEmpty()
+                if (url.contains("%s")) listOf(SearchEngines.Custom("custom", p[K.customEngineName].orEmpty(), url))
+                else emptyList()
+            }
             themeId = p[K.theme] ?: 0
             homeBgColor = p[K.homeBgColor] ?: 0
             homeBgColor2 = p[K.homeBgColor2] ?: 0
@@ -878,7 +882,10 @@ object Prefs {
     }
 
     fun setEngine(id: String) { engineId = id; mutate(K.engine, id) }
-    fun setCustomEngine(name: String, url: String) { customEngineName = name; customEngineUrl = url; edit { it[K.customEngineName] = name; it[K.customEngineUrl] = url } }
+    fun setCustomEngines(list: List<SearchEngines.Custom>) {
+        customEngines = list
+        mutate(K.customEngines, SearchEngines.Custom.toJson(list))
+    }
     fun setTheme(id: Int) {
         themeId = id
         mutate(K.theme, id)
@@ -1236,8 +1243,6 @@ object Prefs {
     }
 
     fun currentEngine(): SearchEngines.Engine {
-        return if (engineId == "custom" && customEngineUrl.isNotEmpty()) SearchEngines.Engine(
-            "custom", R.string.engine_custom, customEngineUrl, "https://lens.google.com/", "https://duck.ai/?origin=funnel_home_searchresults"
-        ) else SearchEngines.byId(engineId)
+        return SearchEngines.resolve(engineId)
     }
 }

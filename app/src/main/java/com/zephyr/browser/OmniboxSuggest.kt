@@ -198,7 +198,7 @@ object OmniboxSuggest {
 
     private fun searchRow(ctx: Context, q: String): Item {
         val engine = Prefs.currentEngine()
-        return Item(Kind.SEARCH, q, q, subtitle = ctx.getString(R.string.suggestion_search, ctx.getString(engine.nameRes)),
+        return Item(Kind.SEARCH, q, q, subtitle = ctx.getString(R.string.suggestion_search, SearchEngines.label(ctx, engine)),
             group = G_SEARCH)
     }
 

@@ -257,8 +257,7 @@ object BackupManager {
     /** Curated settings snapshot (import re-applies them through the setters). */
     private fun settingsSnapshot(): JSONObject = JSONObject().apply {
         put("engineId", Prefs.engineId)
-        put("customEngineName", Prefs.customEngineName)
-        put("customEngineUrl", Prefs.customEngineUrl)
+        put("customEngines", com.zephyr.browser.SearchEngines.Custom.toJson(Prefs.customEngines))
         put("themeId", Prefs.themeId)
         put("customAccent", Prefs.userAccent)
         put("pageAppearance", Prefs.pageAppearance)
@@ -458,8 +457,16 @@ object BackupManager {
     private fun applySettings(s: JSONObject?) {
         if (s == null) return
         try { if (s.has("engineId")) Prefs.setEngine(s.getString("engineId")) } catch (_: Exception) {}
-        try { if (s.has("customEngineName")) Prefs.setCustomEngine(s.getString("customEngineName"), Prefs.customEngineUrl) } catch (_: Exception) {}
-        try { if (s.has("customEngineUrl")) Prefs.setCustomEngine(Prefs.customEngineName, s.getString("customEngineUrl")) } catch (_: Exception) {}
+        try {
+            val engines = when {
+                s.has("customEngines") -> com.zephyr.browser.SearchEngines.Custom.listFrom(s.getString("customEngines"))
+                // a backup from before the list: its one engine
+                s.optString("customEngineUrl").contains("%s") -> listOf(com.zephyr.browser.SearchEngines.Custom(
+                    "custom", s.optString("customEngineName"), s.getString("customEngineUrl")))
+                else -> null
+            }
+            engines?.let { Prefs.setCustomEngines(it) }
+        } catch (_: Exception) {}
         try { if (s.has("engineId") && s.getString("engineId") == "custom") Prefs.setEngine("custom") } catch (_: Exception) {}
         try { if (s.has("themeId")) Prefs.setTheme(s.getInt("themeId")) } catch (_: Exception) {}
         try { if (s.has("customAccent")) Prefs.setCustomAccent(s.getInt("customAccent")) } catch (_: Exception) {}

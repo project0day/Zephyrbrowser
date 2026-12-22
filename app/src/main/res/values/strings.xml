@@ -309,7 +309,10 @@
     <string name="set_search_engine">Search engine</string>
     <string name="set_custom_engine">Custom search engine</string>
     <string name="set_custom_engine_name">Name</string>
-    <string name="set_custom_engine_url">URL with %s as the query</string>
+    <string name="set_custom_engine_url">Search address, e.g. https://site.com/search?q=</string>
+    <string name="set_custom_engine_bad">No search found in this address. Search for anything on the site and paste the results page address here.</string>
+    <string name="set_custom_engines">Your search engines</string>
+    <string name="set_custom_engine_add">Add search engine</string>
     <string name="set_restore_tabs">Restore tabs</string>
     <string name="set_pc_default">Always desktop mode</string>
     <string name="set_open_in_apps">Open links in apps</string>

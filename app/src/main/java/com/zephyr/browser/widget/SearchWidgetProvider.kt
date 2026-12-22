@@ -36,7 +36,7 @@ class SearchWidgetProvider : AppWidgetProvider() {
 
         fun updateWidget(context: Context, appWidgetId: Int) {
             val engine = SearchEngines.byId(engineFor(context, appWidgetId))
-            val name = try { context.getString(engine.nameRes) } catch (_: Exception) { "" }
+            val name = try { com.zephyr.browser.SearchEngines.label(context, engine) } catch (_: Exception) { "" }
             val theme = themeFor(context, appWidgetId)
             val views = RemoteViews(context.packageName, R.layout.widget_search).apply {
                 // Only a handful of view methods may be driven from here, and

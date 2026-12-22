@@ -309,7 +309,10 @@
     <string name="set_search_engine">Motore di ricerca</string>
     <string name="set_custom_engine">Motore di ricerca personalizzato</string>
     <string name="set_custom_engine_name">Nome</string>
-    <string name="set_custom_engine_url">URL con %s come query di ricerca</string>
+    <string name="set_custom_engine_url">Indirizzo di ricerca, es. https://site.com/search?q=</string>
+    <string name="set_custom_engine_bad">Nessuna ricerca trovata in questo indirizzo. Cerca qualcosa sul sito e incolla qui l\'indirizzo della pagina dei risultati.</string>
+    <string name="set_custom_engines">I tuoi motori di ricerca</string>
+    <string name="set_custom_engine_add">Aggiungi motore</string>
     <string name="set_restore_tabs">Ripristina schede</string>
     <string name="set_pc_default">Sempre in modalità desktop</string>
     <string name="set_open_in_apps">Apri link nelle app</string>
