@@ -105,6 +105,12 @@ class TabManager(private val context: Context) {
         var homeSlot: Int = -1
         var homeSlotUrl: String? = null
         var homeSlotBack: Boolean = false
+        /** The WebView has reached [homeSlot] since the last time it was before it. */
+        var homeSlotReached: Boolean = false
+        /** The last entry that page added by itself, untouched. The WebView's Back passes over
+         *  such entries, so all of them up to here are one step, with home before it. */
+        var homeSlotEnd: Int = -1
+        var homeSlotOpenedAt: Long = 0
         /** The live page the home screen covers (null when there is none). */
         val pageUnderHome: String?
             get() = if (!isHome) null else webView?.url?.takeIf { it.startsWith("http") } ?: savedUnder
@@ -557,6 +563,19 @@ class TabManager(private val context: Context) {
         val base = PageTheme.baseColor(effectiveAppearance(tab), tab.incognito)
         wv.setBackgroundColor(if (tab.hasDrawn || base != 0xFFFFFFFF.toInt()) base
             else ThemePalette.color(context, R.attr.zBackground, base))
+    }
+
+    /** A page opened from home may change its own address (a redirect, history.replaceState):
+     *  it is the same entry, and home stays the step before it. A link followed from an
+     *  earlier page puts another page in that place, which home does not precede. */
+    fun onHistoryChanged(wv: WebView, url: String) {
+        val tab = tabs.firstOrNull { it.webView === wv && it.homeSlot >= 1 } ?: return
+        val at = wv.copyBackForwardList().currentIndex
+        if (at < tab.homeSlot) { tab.homeSlotReached = false; return }
+        if (at == tab.homeSlot && tab.homeSlotReached) tab.homeSlotUrl = url
+        tab.homeSlotReached = true
+        val touched = (wv as? com.zephyr.browser.ui.SelWebView)?.touchedAt ?: 0L
+        if (at == tab.homeSlotEnd + 1 && touched < tab.homeSlotOpenedAt) tab.homeSlotEnd = at
     }
 
     fun onFirstDraw(wv: WebView) {

@@ -171,7 +171,7 @@ open class BrowserClient(
     override fun onPageCommitVisible(view: WebView, url: String) {
         CosmeticFilter.apply(view, url)
         activity.tabs.onFirstDraw(view)
-        if (activity.isCurrentView(view)) activity.onPageCommitVisible()
+        if (activity.isCurrentView(view)) activity.onPageArrived(view)
     }
 
     override fun onPageFinished(view: WebView, url: String) {
@@ -186,6 +186,7 @@ open class BrowserClient(
     override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
         // back/forward and same-document navigations do not pass shouldInterceptRequest
         if (url != null && url.startsWith("http")) mainFrameUrl[view] = url
+        activity.tabs.onHistoryChanged(view, url ?: view.url ?: "")
         if (activity.isCurrentView(view)) activity.onVisitedHistory(url ?: view.url ?: "")
     }
 

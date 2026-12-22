@@ -1143,6 +1143,9 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         if (covered != null) {
             tab.homeSlot = covered.copyBackForwardList().currentIndex + 1
             tab.homeSlotUrl = url
+            tab.homeSlotReached = false
+            tab.homeSlotEnd = tab.homeSlot
+            tab.homeSlotOpenedAt = android.os.SystemClock.uptimeMillis()
             tab.homeSlotBack = tab.homeLink == TabManager.HOME_AFTER   // home BEFORE a first page: nothing behind it
         }
         tab.homeLink = TabManager.HOME_NONE   // A new page replaces the home entry
@@ -1249,8 +1252,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         if (tab.isHome) {
             // home between two pages: Back goes to the page before it
             if (tab.homeLink == TabManager.HOME_BEFORE && atHomeSlot(tab, 0) && tab.homeSlotBack) {
-                tab.webView?.let { try { it.onResume() } catch (_: Exception) {}; it.goBack() }
-                return returnToPageUnderHome(tab)
+                return stepFromHome(tab, tab.homeSlot - 1)
             }
             return tab.homeLink == TabManager.HOME_AFTER && returnToPageUnderHome(tab)
         }
@@ -1297,14 +1299,31 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         return true
     }
 
+    /** Home stands between two pages of the tab, and the WebView is on the other one:
+     *  home stays until the wanted page draws, or that other page would show. */
+    private fun stepFromHome(tab: TabManager.Tab, index: Int): Boolean {
+        val wv = tab.webView ?: return false
+        val list = wv.copyBackForwardList()
+        val at = index.coerceAtMost(list.size - 1)
+        val url = list.getItemAtIndex(at)?.url ?: return false
+        tab.homeLink = TabManager.HOME_NONE
+        tab.savedUnder = null
+        tab.pageUrlSnapshot = url
+        holdHomeFor(tab)
+        attachPageView(wv)
+        wv.goBackOrForward(at - list.currentIndex)
+        updateOmniboxForTab(tab)
+        uncoverLater(wv, 2000)
+        return true
+    }
+
     /** @return false when there is no step forward. */
     internal fun historyForward(): Boolean {
         val tab = tabs.current ?: return false
         if (tab.isHome) {
             // home between two pages: Forward goes to the page opened from it
             if (tab.homeLink == TabManager.HOME_AFTER && atHomeSlot(tab, -1)) {
-                tab.webView?.let { try { it.onResume() } catch (_: Exception) {}; it.goForward() }
-                return returnToPageUnderHome(tab)
+                return stepFromHome(tab, tab.homeSlotEnd)
             }
             return tab.homeLink == TabManager.HOME_BEFORE && returnToPageUnderHome(tab)
         }
@@ -1326,7 +1345,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         val slot = tab.homeSlot
         if (slot < 1) return false
         val list = tab.webView?.copyBackForwardList() ?: return false
-        if (list.currentIndex != slot + offset) return false
+        if (if (offset == 0) list.currentIndex !in slot..tab.homeSlotEnd else list.currentIndex != slot + offset) return false
         val item = list.getItemAtIndex(slot)
         val ok = item != null && (item.originalUrl == tab.homeSlotUrl || item.url == tab.homeSlotUrl)
         if (!ok) { tab.homeSlot = -1; tab.homeSlotUrl = null }   // that entry was replaced
@@ -1486,9 +1505,15 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
 
     /** The tab whose new page the home screen waits for (see navigate). */
     internal var homeHeldFor: TabManager.Tab? = null
+    /** Counts the holds, so that a late answer does not end the next one. */
+    private var homeHold = 0
+    /** The page waited for has begun; what ends before that is the page it replaces. */
+    private var heldPageStarted = false
 
     private fun holdHomeFor(tab: TabManager.Tab) {
         homeHeldFor = tab
+        homeHold++
+        heldPageStarted = false
         // the cancelled pause pass would otherwise stop media of the arriving page
         suspendMediaSecondPass?.let { main.removeCallbacks(it) }
         suspendMediaSecondPass = null
@@ -1503,7 +1528,25 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     /** The document being shown is an error page of the WebView. */
     private var mainFrameFailed = false
 
-    fun onPageCommitVisible() {
+    /** The new page has arrived, but the WebView goes on showing the old one until the new
+     *  one has painted ([onPagePainted]); a page that never says so is not waited for long. */
+    fun onPageArrived(view: WebView) = uncoverLater(view, 1500)
+
+    /** What covers the page (home, the error screen) goes after [ms] at the latest. */
+    private fun uncoverLater(view: WebView, ms: Long) {
+        val hold = homeHold
+        main.postDelayed({ if (hold == homeHold) uncover(view) }, ms)
+    }
+
+    private fun onPagePainted(view: WebView) {
+        val hold = homeHold
+        view.postVisualStateCallback(hold.toLong(), object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) { if (hold == homeHold) uncover(view) }
+        })
+    }
+
+    private fun uncover(view: WebView) {
+        if (!isCurrentView(view)) return
         releaseHome()
         if (!mainFrameFailed) hideError()
     }
@@ -1660,6 +1703,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         // An error screen stays until this page draws: under it is the WebView's own
         // error page, or the home screen
         mainFrameFailed = false
+        heldPageStarted = true
         // The «one autofill prompt per page» key lasts one page load
         forms.autofillPromptKey = null
         val tab = tabs.current ?: return
@@ -1713,8 +1757,8 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
     }
 
     fun onPageFinished(view: WebView, url: String) {
-        releaseHome()   // A page that never reported a visible commit
-        if (!mainFrameFailed) hideError()
+        if (homeHeldFor != null && homeHeldFor === tabs.current && !heldPageStarted) return   // the old page, cut short
+        uncoverLater(view, 800)   // a page that has nothing to paint
         val tab = tabs.current ?: return
         val underHome = homeCovers(tab)
         if (!underHome) tab.pageUrlSnapshot = url
@@ -3202,6 +3246,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
                 MediaControls.onState(this, tab.id, e.playing, e.title, e.artist, e.artwork, e.duration, e.position,
                     tab.title, Urls.domainOf(tab.pageUrlSnapshot).ifEmpty { e.host })
             }
+            is PageChannel.Event.Painted -> tab.webView?.let { if (heldPageStarted) onPagePainted(it) }
             is PageChannel.Event.BottomColor -> {
                 val c = SiteColor.parse(e.css)
                 if (c != 0) tab.siteColor = c

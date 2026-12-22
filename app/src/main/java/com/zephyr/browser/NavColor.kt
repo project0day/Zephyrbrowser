@@ -237,6 +237,10 @@ object NavColor {
   document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') { last = null; soon(50); } });
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){ soon(50); }); } catch (e) {}
   __zInsets(Z_TOP, Z_BOTTOM);
+  // what covers the old page waits for this: the WebView goes on showing the old one until then
+  function painted(){ tell({t:'painted'}); }
+  try { new PerformanceObserver(function(l, o){ o.disconnect(); painted(); }).observe({ type: 'paint', buffered: true }); } catch (e) {}
+  addEventListener('pageshow', function(e){ if (e.persisted) requestAnimationFrame(painted); });
   // this may run before the document has its root
   if (!document.documentElement) new MutationObserver(function(l, o){
     if (document.documentElement) { o.disconnect(); pad(); }

@@ -32,6 +32,7 @@ object PageChannel {
         class MediaFound(val url: String) : Event()
         class EmbedFound(val url: String) : Event()
         class BottomColor(val css: String) : Event()
+        object Painted : Event()
         class ThemeColor(val css: String) : Event()
         class Favicon(val url: String) : Event()
         class Scroll(val canUp: Boolean) : Event()
@@ -64,6 +65,7 @@ object PageChannel {
                 o.optInt("w"), o.optInt("hh"))
             "mediaFound" -> Event.MediaFound(o.optString("u"))
             "embed" -> Event.EmbedFound(o.optString("u"))
+            "painted" -> Event.Painted
             "bottomColor" -> Event.BottomColor(o.optString("c"))
             "themeColor" -> Event.ThemeColor(o.optString("c"))
             "favicon" -> Event.Favicon(o.optString("u"))

@@ -46,6 +46,16 @@ class SelWebView(ctx: Context, private val handler: ((Int, String) -> Unit)?) : 
      */
     var keepVisible: Boolean = false
 
+    /** When a finger last left the page (uptime ms). */
+    var touchedAt = 0L
+        private set
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_UP) touchedAt = event.eventTime
+        return super.onTouchEvent(event)
+    }
+
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(if (keepVisible) android.view.View.VISIBLE else visibility)
     }
