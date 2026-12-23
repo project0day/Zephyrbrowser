@@ -118,6 +118,8 @@
     <string name="set_site_color">Barre aux couleurs du site</string>
     <string name="h_site_color">La barre d\'outils et la barre d\'état prennent la couleur que le site déclare pour lui-même</string>
     <string name="set_progress_glow">Barre de chargement animée</string>
+    <string name="set_progress_ring">Chargement autour de la barre</string>
+    <string name="h_progress_ring">La lumière suit le contour de la barre flottante. Désactivé : une ligne en dessous</string>
     <string name="h_progress_glow">Une barre lumineuse de la couleur d\'accent indique le chargement de la page</string>
     <string name="set_haptics">Retour haptique</string>
     <string name="h_haptics">Une légère vibration pour les gestes, les appuis longs et la fermeture des onglets</string>

@@ -168,6 +168,8 @@ class AppearancePrefsFragment : PrefsScreen() {
             getString(R.string.h_tab_animations), Prefs.tabAnimations) { Prefs.setTabAnimations(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_flash_on, getString(R.string.set_progress_glow),
             getString(R.string.h_progress_glow), Prefs.progressGlow) { Prefs.setProgressGlow(it) })
+        col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_reload, getString(R.string.set_progress_ring),
+            getString(R.string.h_progress_ring), Prefs.progressRing) { Prefs.setProgressRing(it) })
         col.addView(SettingsUi.switchRow(ctx, R.drawable.ic_notification, getString(R.string.set_haptics),
             getString(R.string.h_haptics), Prefs.haptics) { Prefs.setHaptics(it) })
     }

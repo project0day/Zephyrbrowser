@@ -21,7 +21,7 @@ internal class BrowserChrome(private val activity: MainActivity) {
     val topHaze by lazy { EdgeHaze(atTop = true, fadePx = activity.dp(28)) }
 
     /** The address bar is one pill over the page instead of a bar above it. */
-    private val floatingBar: Boolean
+    val floatingBar: Boolean
         get() = Prefs.floatingBar && !Prefs.bottomSearchBar && Build.VERSION.SDK_INT >= 30
 
     /** Puts the address bar over the content stage (floating), above or below it. */
@@ -113,6 +113,31 @@ internal class BrowserChrome(private val activity: MainActivity) {
     /** The pill stands out from the haze of the same [color] around it. */
     private fun floatingColor(color: Int): Int =
         ThemePalette.mix(color, 0xFFFFFFFF.toInt(), if (ThemePalette.isDarkColor(color)) 0.10f else 0.6f)
+
+    /** The load ring's color: the bar's own hue when a site colors it, else the
+     *  accent — always far enough from the pill to be seen on it. */
+    fun loadColor(): Int {
+        val pill = floatingColor(when {
+            chromeIsPrivate() -> PrivateColors.TOP
+            chromeColor != 0 -> chromeColor
+            else -> resolveThemeColor(R.attr.zToolbar)
+        }) or 0xFF000000.toInt()
+        val accent = if (chromeIsPrivate()) PrivateColors.ACCENT else com.zephyr.browser.settings.SettingsUi.accent(activity)
+        val hsl = FloatArray(3)
+        androidx.core.graphics.ColorUtils.colorToHSL(chromeColor, hsl)
+        var color = accent or 0xFF000000.toInt()
+        if (chromeColor != 0 && hsl[1] > 0.25f) {   // a grey bar has no hue to take
+            hsl[1] = maxOf(hsl[1], 0.8f)
+            color = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
+        }
+        androidx.core.graphics.ColorUtils.colorToHSL(color, hsl)
+        val step = if (ThemePalette.isDarkColor(pill)) 0.05f else -0.05f
+        while (androidx.core.graphics.ColorUtils.calculateContrast(color, pill) < 2.5 && hsl[2] in 0.1f..0.9f) {
+            hsl[2] += step
+            color = androidx.core.graphics.ColorUtils.HSLToColor(hsl)
+        }
+        return color
+    }
 
     /** With the site's color on, a page that declares none gives the haze its background's; 0 = the theme's color. */
     private fun pageHaze(): Int {

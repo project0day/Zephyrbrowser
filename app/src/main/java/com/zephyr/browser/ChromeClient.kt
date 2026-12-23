@@ -122,9 +122,8 @@ class ChromeClient(private val activity: MainActivity) : WebChromeClient() {
         }
     }
 
-    /** Drive the hairline progress bar under the omnibox. */
     override fun onProgressChanged(view: WebView?, newProgress: Int) {
-        if (view != null) activity.onPageProgress(view, newProgress)
+        if (view != null) activity.loadProgress.onProgress(view, newProgress)
         super.onProgressChanged(view, newProgress)
     }
 

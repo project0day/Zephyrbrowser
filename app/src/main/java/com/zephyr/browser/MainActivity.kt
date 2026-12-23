@@ -1055,6 +1055,7 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
         if (tab != null && tab === floating.floatingTab) floating.detachFloatingUi()
         webContainer.removeAllViews()
         hideError()
+        loadProgress.follow(tab?.webView)
         if (tab == null) {
             showHome()
             return
@@ -2448,71 +2449,8 @@ class MainActivity : AppCompatActivity(), SystemBars.Host {
 
     // Page-load progress + offline notice ----------------
 
-    private var pageProgress: android.widget.ProgressBar? = null
-
-    /**
-     * WebViews whose document is really loading, between onPageStarted and
-     * onPageFinished. WebView also reports progress for same-document navigations
-     * (history.replaceState / #hash changes a page makes while scrolling); those
-     * are not loads and must not flash the bar.
-     */
-    private val documentLoads: MutableSet<WebView> =
-        java.util.Collections.newSetFromMap(java.util.WeakHashMap())
-
-    fun markDocumentLoad(view: WebView, loading: Boolean) {
-        if (loading) documentLoads.add(view) else documentLoads.remove(view)
-    }
-
-    /** Progress of [view]: drives the bar only for the tab on screen and a real load. */
-    fun onPageProgress(view: WebView, percent: Int) {
-        if (!isCurrentView(view)) return
-        if (percent < 100 && view !in documentLoads) return
-        onPageProgress(percent)
-    }
+    internal val loadProgress = LoadProgress(this)
     private var offlineBar: LinearLayout? = null
-
-    /**
-     * Chrome-style hairline under the omnibox. Fills left to right while the
-     * page loads, then fades out — the browser had no loading feedback at all.
-     */
-    private fun onPageProgress(percent: Int) {
-        val bar = pageProgress ?: findViewById<android.widget.ProgressBar>(R.id.pageProgress)
-            ?.also {
-                pageProgress = it
-                it.progressTintList = android.content.res.ColorStateList.valueOf(
-                    com.zephyr.browser.settings.SettingsUi.accent(this))
-                it.progressBackgroundTintList =
-                    android.content.res.ColorStateList.valueOf(0x00000000)
-            } ?: return
-        if (percent in 1..99) {
-            if (bar.visibility != View.VISIBLE) {
-                // The look is chosen per load — the setting and the accent may have
-                // changed since the last one
-                val accent = com.zephyr.browser.settings.SettingsUi.accent(this)
-                if (Prefs.progressGlow) {
-                    bar.progressDrawable = com.zephyr.browser.ui.GlowProgressDrawable(accent)
-                } else if (bar.progressDrawable is com.zephyr.browser.ui.GlowProgressDrawable) {
-                    bar.progressDrawable = androidx.core.content.ContextCompat.getDrawable(
-                        this, android.R.drawable.progress_horizontal)
-                    bar.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x00000000)
-                }
-                bar.progressTintList = if (Prefs.progressGlow) null
-                    else android.content.res.ColorStateList.valueOf(accent)
-                bar.visibility = View.VISIBLE
-                bar.alpha = 1f
-                bar.progress = 0
-            }
-            bar.animate().cancel()
-            // animate to the new value so the line glides instead of jumping
-            android.animation.ObjectAnimator.ofInt(bar, "progress", bar.progress, percent)
-                .setDuration(180).start()
-        } else if (percent >= 100) {
-            android.animation.ObjectAnimator.ofInt(bar, "progress", bar.progress, 100)
-                .setDuration(120).start()
-            bar.animate().alpha(0f).setStartDelay(160).setDuration(200)
-                .withEndAction { bar.visibility = View.GONE; bar.progress = 0 }.start()
-        }
-    }
 
     /** True when the device currently has a usable network. */
     fun isOnline(): Boolean {

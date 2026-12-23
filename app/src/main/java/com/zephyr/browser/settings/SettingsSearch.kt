@@ -80,6 +80,7 @@ object SettingsSearch {
             Entry(s(R.string.set_tab_animations), "appearance.anim", appearance, s(R.string.set_effects) + " " + s(R.string.h_tab_animations)),
             Entry(s(R.string.set_site_color), "appearance.pages", appearance, s(R.string.set_effects) + " " + s(R.string.h_site_color)),
             Entry(s(R.string.set_progress_glow), "appearance.anim", appearance, s(R.string.set_effects) + " " + s(R.string.h_progress_glow)),
+            Entry(s(R.string.set_progress_ring), "appearance.anim", appearance, s(R.string.set_effects) + " " + s(R.string.h_progress_ring)),
             Entry(s(R.string.set_haptics), "appearance.anim", appearance, s(R.string.set_effects) + " " + s(R.string.h_haptics)),
             Entry(s(R.string.weather_city), "home.weather", s(R.string.set_home_screen), ""),
             Entry(s(R.string.home_previews_title), "home.sections", s(R.string.set_home_screen), s(R.string.home_previews_sum)),

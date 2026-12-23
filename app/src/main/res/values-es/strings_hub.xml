@@ -118,6 +118,8 @@
     <string name="set_site_color">Barra con el color del sitio</string>
     <string name="h_site_color">La barra de herramientas y la barra de estado adoptan el color que define el propio sitio</string>
     <string name="set_progress_glow">Barra de carga animada</string>
+    <string name="set_progress_ring">Carga alrededor de la barra</string>
+    <string name="h_progress_ring">La luz recorre el contorno de la barra flotante. Desactivado: una línea debajo</string>
     <string name="h_progress_glow">Una barra luminosa en el color de acento muestra la carga de la página</string>
     <string name="set_haptics">Respuesta háptica</string>
     <string name="h_haptics">Una leve vibración en los gestos, las pulsaciones largas y al cerrar pestañas</string>

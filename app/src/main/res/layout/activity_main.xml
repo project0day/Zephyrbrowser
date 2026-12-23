@@ -245,11 +245,7 @@
                     android:src="@drawable/ic_close" />
             </LinearLayout>
 
-            <!-- v1.7.38: Chrome-style hairline page-load progress (user: «можно
-                 добавить очень тонкую линию процесса загрузки как у Chrome»).
-                 v1.9.23 (user: «почему загрузка толкает сайт вниз, поверх нельзя?»):
-                 it OVERLAYS the page on the omnibox edge instead of taking a row of
-                 the layout; the gravity follows the bar (applyBottomSearchBarPosition). -->
+            <!-- Page-load line of the full-width bar: over the page's edge, so the page does not move -->
             <ProgressBar
                 android:id="@+id/pageProgress"
                 style="?android:attr/progressBarStyleHorizontal"

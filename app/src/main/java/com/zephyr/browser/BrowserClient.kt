@@ -155,7 +155,7 @@ open class BrowserClient(
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         // A hidden popup is judged first (an ad is closed unseen)
         if (activity.popupGuard.onPageStarted(view, url)) return
-        activity.markDocumentLoad(view, true)
+        activity.loadProgress.markDocumentLoad(view, true)
         if (url.startsWith("http")) mainFrameUrl[view] = url
         // A new document — the old page's script menu commands are gone
         activity.tabs.tabs.firstOrNull { it.webView === view }?.scriptCommands?.clear()
@@ -176,7 +176,7 @@ open class BrowserClient(
 
     override fun onPageFinished(view: WebView, url: String) {
         activity.tabs.onPageFinished(view)   // Ends a cache-first restore
-        activity.markDocumentLoad(view, false)
+        activity.loadProgress.markDocumentLoad(view, false)
         CosmeticFilter.apply(view, url)
         // Page events of WebViews not on screen do not drive the UI
         if (activity.isCurrentView(view)) activity.onPageFinished(view, url)

@@ -75,6 +75,11 @@ object NavColor {
     e.style.setProperty(p, v, 'important');
     m.set[p] = e.style.getPropertyValue(p);
   }
+  // fixed with no edge given: it stays where the page put it, already clear of our bar
+  function inFlow(e){
+    try { var s = e.computedStyleMap(); return String(s.get('top')) === 'auto' && String(s.get('bottom')) === 'auto'; }
+    catch (x) { return false; }
+  }
   // whether the window is what [e] is fixed (or sticks) to
   function byWindow(e, sticky){
     for (var p = e.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
@@ -114,7 +119,7 @@ object NavColor {
     if (!sticky && s.position !== 'fixed' || s.display === 'none' || parseInt(s.zIndex) < 0) return;
     var h = innerHeight, t = parseFloat(s.top), b = parseFloat(s.bottom);
     var atTop = t >= -1 && t < h * 0.35, atBottom = b >= -1 && b < h * 0.2;
-    if (!atTop && !atBottom || !byWindow(e, sticky)) return;
+    if (!atTop && !atBottom || !byWindow(e, sticky) || !sticky && inFlow(e)) return;
     still(e, s, function(){ move(e, cls, s, sticky, h, t, b, atTop, atBottom); });
   }
   function move(e, cls, s, sticky, h, t, b, atTop, atBottom){

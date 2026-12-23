@@ -118,6 +118,8 @@
     <string name="set_site_color">Панель в цвет сайта</string>
     <string name="h_site_color">Панель и строка состояния принимают цвет, который задаёт сам сайт</string>
     <string name="set_progress_glow">Анимированная полоса загрузки</string>
+    <string name="set_progress_ring">Загрузка вокруг таблетки</string>
+    <string name="h_progress_ring">Свет бежит по контуру плавающей панели. Выключено: полоса под ней</string>
     <string name="h_progress_glow">Светящаяся полоса в цвете акцента показывает загрузку страницы</string>
     <string name="set_haptics">Вибрация-отклик</string>
     <string name="h_haptics">Лёгкий отклик на жесты, долгое нажатие и закрытие вкладок</string>

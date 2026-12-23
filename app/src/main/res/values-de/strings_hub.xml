@@ -118,6 +118,8 @@
     <string name="set_site_color">Symbolleiste in der Farbe der Website</string>
     <string name="h_site_color">Symbolleiste und Statusleiste übernehmen die Farbe, die die Website für sich festlegt</string>
     <string name="set_progress_glow">Animierte Ladeleiste</string>
+    <string name="set_progress_ring">Laden rund um die Adressleiste</string>
+    <string name="h_progress_ring">Das Licht läuft am Rand der schwebenden Leiste entlang. Aus: eine Linie darunter</string>
     <string name="h_progress_glow">Eine leuchtende Leiste in der Akzentfarbe zeigt das Laden der Seite an</string>
     <string name="set_haptics">Vibrationsfeedback</string>
     <string name="h_haptics">Ein leichtes Feedback bei Wischgesten, langem Drücken und beim Schließen von Tabs</string>

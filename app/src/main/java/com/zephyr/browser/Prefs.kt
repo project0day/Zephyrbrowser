@@ -200,6 +200,7 @@ object Prefs {
         val tabAnimations = booleanPreferencesKey("tab_animations")
         val siteColor = booleanPreferencesKey("site_color")
         val progressGlow = booleanPreferencesKey("progress_glow")
+        val progressRing = booleanPreferencesKey("progress_ring")
         val sslQuietSub = booleanPreferencesKey("ssl_quiet_subresources")
         val actionSheets = booleanPreferencesKey("action_sheets_v2")
         val dlSummary = booleanPreferencesKey("dl_summary")
@@ -466,6 +467,8 @@ object Prefs {
     var tabAnimations: Boolean = true; private set      // a tab card grows into the page
     var siteColor: Boolean = false; private set          // toolbar + status bar take the site's theme-color
     var progressGlow: Boolean = true; private set       // shimmering accent load bar
+    /** The load runs around the floating address bar; off = the line under it */
+    var progressRing: Boolean = true; private set
     var actionSheets: Boolean = true; private set       // One action sheet for page long-press, downloads and files
     var sslQuietSub: Boolean = true; private set        // Bad-cert subresources blocked without a dialog
     var dlSummary: Boolean = true; private set          // Space summary on top of Downloads
@@ -817,6 +820,7 @@ object Prefs {
             tabAnimations = p[K.tabAnimations] ?: true
             siteColor = p[K.siteColor] ?: false
             progressGlow = p[K.progressGlow] ?: true
+            progressRing = p[K.progressRing] ?: true
             sslQuietSub = p[K.sslQuietSub] ?: true
             actionSheets = p[K.actionSheets] ?: true
             dlSummary = p[K.dlSummary] ?: true
@@ -1227,6 +1231,7 @@ object Prefs {
     fun setTabAnimations(on: Boolean) { tabAnimations = on; mutate(K.tabAnimations, on) }
     fun setSiteColor(on: Boolean) { siteColor = on; mutate(K.siteColor, on) }
     fun setProgressGlow(on: Boolean) { progressGlow = on; mutate(K.progressGlow, on) }
+    fun setProgressRing(on: Boolean) { progressRing = on; mutate(K.progressRing, on) }
     fun setSslQuietSub(on: Boolean) { sslQuietSub = on; mutate(K.sslQuietSub, on) }
     fun setActionSheets(on: Boolean) { actionSheets = on; mutate(K.actionSheets, on) }
     fun setDlSummary(on: Boolean) { dlSummary = on; mutate(K.dlSummary, on) }

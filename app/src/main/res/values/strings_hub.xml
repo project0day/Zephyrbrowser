@@ -118,6 +118,8 @@
     <string name="set_site_color">Toolbar in the site\'s color</string>
     <string name="h_site_color">The toolbar and status bar take the color the site declares for itself</string>
     <string name="set_progress_glow">Animated loading bar</string>
+    <string name="set_progress_ring">Loading around the address bar</string>
+    <string name="h_progress_ring">The light runs along the outline of the floating bar. Off: a line under it</string>
     <string name="h_progress_glow">A glowing bar in the accent color shows page loading</string>
     <string name="set_haptics">Vibration feedback</string>
     <string name="h_haptics">A light tick on swipe gestures, long presses and closing tabs</string>
